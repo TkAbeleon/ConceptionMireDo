@@ -1,0 +1,529 @@
+/* ==========================================================================
+   MireDo — Feuilles de styles du prototype de rendu visuel (Tonic Sol-fa)
+   Style inspiré du Studio MireDo et de la partition réelle n°446 (FFPM)
+   ========================================================================== */
+
+:root {
+  --bg-workspace: #ece8df;
+  --bg-paper: #ffffff;
+  --text-ink: #111111;
+  --text-muted: #555555;
+  --text-annotation: #b33927;
+  --barline-color: #222222;
+  --beat-sep-color: #777777;
+  --border-subtle: #d5d0c7;
+  --accent: #234d70;
+  --accent-light: #f0f4f8;
+  --font-serif: "Times New Roman", "DejaVu Serif", "STIX Two Text", Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-workspace);
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  padding: 24px 16px 48px;
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
+   Barre d'outils
+   -------------------------------------------------------------------------- */
+.toolbar {
+  max-width: 900px;
+  margin: 0 auto 20px;
+  background: #ffffff;
+  padding: 12px 20px;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.logo-icon {
+  font-size: 24px;
+}
+
+.toolbar h1 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-right: auto;
+  font-family: var(--font-sans);
+}
+
+.file-info {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  background: #f4f3ef;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: #ffffff;
+  border: 1px solid #c7c2b6;
+  border-radius: 6px;
+  color: #333333;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+
+.btn:hover {
+  background: var(--accent-light);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* --------------------------------------------------------------------------
+   Page de partition (Format A4 virtuel)
+   -------------------------------------------------------------------------- */
+.page {
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  background: var(--bg-paper);
+  padding: 20mm 16mm;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
+  border-radius: 2px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --------------------------------------------------------------------------
+   En-tête de partition (Titre, Auteurs, Tonalité, Mètre)
+   -------------------------------------------------------------------------- */
+.partition-header {
+  text-align: center;
+  margin-bottom: 20px;
+  padding-bottom: 8px;
+}
+
+.partition-title {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #000000;
+  margin-bottom: 8px;
+}
+
+.partition-authors-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  color: #222222;
+  margin-bottom: 6px;
+}
+
+.author-left {
+  text-align: left;
+  flex: 1;
+}
+
+.author-center {
+  text-align: center;
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.author-right {
+  text-align: right;
+  flex: 1;
+}
+
+.partition-musical-meta {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  margin-top: 4px;
+}
+
+.meta-left {
+  display: flex;
+  gap: 24px;
+  align-items: baseline;
+}
+
+.meta-key {
+  font-weight: 900;
+  font-size: 16px;
+}
+
+.meta-time {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 1px;
+}
+
+.meta-tempo {
+  font-style: italic;
+  font-size: 14px;
+  color: #333;
+}
+
+/* --------------------------------------------------------------------------
+   Corps & Systèmes musicaux
+   -------------------------------------------------------------------------- */
+.partition-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  flex: 1;
+}
+
+.system-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.system {
+  display: flex;
+  align-items: stretch;
+  position: relative;
+}
+
+/* Accolade du système (chœur SATB) */
+.system-brace {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.brace-symbol {
+  font-family: var(--font-serif);
+  font-size: 78px;
+  font-weight: 300;
+  line-height: 0.8;
+  color: #111;
+  transform: scaleY(1.55) translateX(3px);
+}
+
+/* Étiquettes de voix (S, A, T, B) */
+.system-voice-labels {
+  display: flex;
+  flex-direction: column;
+  width: 18px;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.voice-labels-header {
+  height: 18px;
+}
+
+.system-voice-label {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 12px;
+  color: #333;
+}
+
+.system-voice-label.voice-pair-sep {
+  border-bottom: 1.5px solid #bbb;
+}
+
+/* Conteneur des mesures du système */
+.system-measures {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  border-left: 1.5px solid var(--barline-color);
+}
+
+/* --------------------------------------------------------------------------
+   Mesure
+   -------------------------------------------------------------------------- */
+.measure {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-width: 0;
+}
+
+/* Anacrouse plus compacte */
+.measure.is-pickup {
+  flex: 0.35;
+  min-width: 32px;
+}
+
+/* En-tête de mesure (annotations, modulations de ton) */
+.measure-header {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 2px;
+}
+
+.measure-annotations {
+  display: flex;
+  gap: 4px;
+}
+
+.measure-badge {
+  font-family: var(--font-serif);
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.badge-key {
+  font-weight: 900;
+  font-size: 12px;
+  color: #000;
+}
+
+.badge-dynamic {
+  font-style: italic;
+  color: var(--text-annotation);
+}
+
+.badge-text {
+  color: var(--accent);
+}
+
+/* Corps de mesure */
+.measure-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.measure-voice-row {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: 3px 0;
+  min-height: 24px;
+}
+
+.measure-voice-row.voice-pair-sep {
+  border-bottom: 1.5px solid #bbb;
+}
+
+/* Barres de mesure */
+.barline-single {
+  border-right: 1.5px solid var(--barline-color);
+}
+
+.barline-double {
+  border-right: 3.5px double var(--barline-color);
+}
+
+.barline-final {
+  border-right: 4.5px solid var(--barline-color);
+  position: relative;
+}
+
+.barline-final::after {
+  content: "";
+  position: absolute;
+  right: 4.5px;
+  top: 18px;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--barline-color);
+}
+
+/* --------------------------------------------------------------------------
+   Unités rythmiques (Temps) et Sous-divisions
+   -------------------------------------------------------------------------- */
+.units-container {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 2px;
+}
+
+.beat-sep {
+  font-family: var(--font-serif);
+  font-weight: bold;
+  font-size: 12px;
+  color: var(--beat-sep-color);
+  user-select: none;
+  padding: 0 1px;
+}
+
+.unit {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+
+.subunit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.subunit-dot {
+  font-family: var(--font-serif);
+  font-size: 13px;
+  font-weight: bold;
+  color: #444;
+  margin: 0 1px;
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   Événements musicaux (Notes, Silences, Prolongations)
+   -------------------------------------------------------------------------- */
+.event {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 12px;
+  position: relative;
+}
+
+.event-note {
+  font-weight: 600;
+  color: var(--text-ink);
+}
+
+/* Note soulignée pour mélisme (plusieurs notes sur une même syllabe) */
+.event-melisma {
+  border-bottom: 1.5px solid #111;
+  padding-bottom: 1px;
+}
+
+/* Transition de modulation (ex: petit m en exposant devant l) */
+.transition-indicator {
+  font-size: 9px;
+  position: relative;
+  top: -0.45em;
+  font-weight: normal;
+  font-style: italic;
+  margin-right: 1px;
+}
+
+.event-rest {
+  font-weight: 500;
+  color: #666;
+  font-size: 14px;
+}
+
+.event-hold {
+  font-weight: 700;
+  color: #333;
+  font-size: 17px;
+}
+
+.event-empty {
+  visibility: hidden;
+}
+
+/* Octaves */
+.octave-sup {
+  font-size: 11px;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+  top: -0.55em;
+  font-weight: 700;
+}
+
+.octave-sub {
+  font-size: 11px;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+  bottom: -0.35em;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   Paroles sous chaque système
+   -------------------------------------------------------------------------- */
+.system-lyrics {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  color: #111;
+  padding-left: 28px;
+  margin-top: 3px;
+  letter-spacing: 0.3px;
+  word-spacing: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Pied de page
+   -------------------------------------------------------------------------- */
+.partition-footer {
+  margin-top: 30px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.app-footer {
+  max-width: 900px;
+  margin: 16px auto 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.app-footer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+/* Impression */
+@media print {
+  body {
+    background: #ffffff;
+    padding: 0;
+  }
+  .toolbar, .app-footer {
+    display: none !important;
+  }
+  .page {
+    box-shadow: none;
+    padding: 10mm 12mm;
+    max-width: 100%;
+    min-height: auto;
+  }
+}

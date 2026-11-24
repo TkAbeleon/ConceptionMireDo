@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MireDo — Prototype de rendu visuel (Tonic Sol-fa)</title>
+  <link rel="stylesheet" href="render.css">
+</head>
+<body>
+
+  <!-- Barre d'outils -->
+  <header class="toolbar">
+    <span class="logo-icon">🎵</span>
+    <h1>MireDo — Rendu visuel Tonic Sol-fa</h1>
+    <span class="file-info" id="fileInfo">sample.json</span>
+    <button class="btn" id="btnImport" title="Importer un fichier JSON MireDo">
+      📂 Importer JSON
+    </button>
+    <button class="btn" id="btnReset" title="Recharger le fichier de démonstration">
+      🔄 Réinitialiser
+    </button>
+    <button class="btn" id="btnPrint" title="Imprimer ou exporter en PDF">
+      🖨️ Imprimer
+    </button>
+    <input type="file" id="fileInput" accept=".json" style="display: none;">
+  </header>
+
+  <!-- Zone de rendu (Page A4) -->
+  <div class="page" id="renderArea">
+    <div class="loading">Chargement de la partition…</div>
+  </div>
+
+  <!-- Pied de page de l'application -->
+  <footer class="app-footer">
+    <p>
+      MireDo — Prototype de démonstration de rendu visuel | Format JSON v1.0.0 |
+      <a href="https://miredo-solfa-studio.onrender.com/" target="_blank" rel="noopener">Studio de référence MireDo</a>
+    </p>
+  </footer>
+
+  <script src="render.js"></script>
+</body>
+</html>
