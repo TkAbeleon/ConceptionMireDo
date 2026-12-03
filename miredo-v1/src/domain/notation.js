@@ -44,7 +44,7 @@ export function parseVoiceNotation(source, voiceId) {
   const closeMeasure = (bar) => {
     // A trailing separator opens the final (possibly empty) unit.
     // The barline closes that unit; it never creates a unit after the bar.
-    if (unitSource.trim() || separatorPending) flushUnit(true);
+    if (unitSource.trim() || separatorPending || (current.leadingColon && !current.units.length)) flushUnit(true);
     if (current.units.length) {
       current.endBar = bar;
       measures.push(current);
@@ -82,7 +82,7 @@ export function parseVoiceNotation(source, voiceId) {
     i += 1;
   }
 
-  if (unitSource.trim() || separatorPending) flushUnit(true);
+  if (unitSource.trim() || separatorPending || (current.leadingColon && !current.units.length)) flushUnit(true);
   if (current.units.length) measures.push(current);
   return { measures, diagnostics };
 }
@@ -377,6 +377,7 @@ export function rebuildPartitionFromNotation(partition) {
       leadingColon: firstParsed?.leadingColon ?? false,
       leadingColonByVoice: Object.fromEntries(partition.voices.map((voice) => [voice.id, Boolean(parsedVoices.get(voice.id)?.[measureIndex]?.leadingColon)])),
       syntheticLeadingColon: Boolean(prior?.syntheticLeadingColon),
+      syntheticLeadingColonByVoice: structuredClone(prior?.syntheticLeadingColonByVoice ?? {}),
       endBar: firstParsed?.endBar ?? '|',
     };
   });
