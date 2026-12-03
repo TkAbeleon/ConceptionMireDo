@@ -289,7 +289,8 @@ $('#add-voice').addEventListener('click', () => {
 });
 $('#add-measure').addEventListener('click', () => {
   const beats = partition.metadata.timeSignature?.numerator ?? 4;
-  const signature = partition.metadata.timeSignature ?? { numerator: beats, denominator: 4 };\n  const emptyMeasure = emptyMeasureNotation(signature);
+  const signature = partition.metadata.timeSignature ?? { numerator: beats, denominator: 4 };
+  const emptyMeasure = emptyMeasureNotation(signature);
   for (const voice of partition.voices) partition.sourceByVoice[voice.id] = `${partition.sourceByVoice[voice.id] ?? ''}${emptyMeasure}`;
   rebuildPartitionFromNotation(partition);
   renderAll();
