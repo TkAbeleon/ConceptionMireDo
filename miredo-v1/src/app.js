@@ -301,6 +301,8 @@ $('#add-measure').addEventListener('click', () => {
   const emptyMeasure = emptyMeasureNotation(signature);
   for (const voice of partition.voices) partition.sourceByVoice[voice.id] = `${partition.sourceByVoice[voice.id] ?? ''}${emptyMeasure}`;
   rebuildPartitionFromNotation(partition);
+  const createdMeasure = partition.measures[partition.measures.length - 1];
+  if (createdMeasure) createdMeasure.syntheticLeadingColon = true;
   renderAll();
   changed();
 });
