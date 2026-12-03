@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Éditeur de partition MireDo — Tonic Sol-fa</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="miredo.js" defer></script>
+  <script src="exemple-446.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> NOTATION TONIC SOL-FA · FICHIER .MRD</div>
+      <h1>Éditeur de partition MireDo</h1>
+      <p class="intro">Version complète du générateur de tableaux rythmiques : saisie Sol-fa multi-voix conforme aux règles
+        validées du dépôt ConceptionMireDo, aperçu au rendu des partitions réelles et enregistrement au format de travail
+        JSON MireDo (<code>.mrd</code>).</p>
+    </header>
+
+    <section class="toolbar" aria-label="Fichier">
+      <button type="button" class="secondary-button" id="new-partition">Nouvelle partition</button>
+      <button type="button" class="secondary-button" id="open-file">Ouvrir un .mrd / .json</button>
+      <button type="button" class="secondary-button" id="save-mrd">Enregistrer (.mrd)</button>
+      <button type="button" class="secondary-button" id="load-example">Charger l’exemple 446</button>
+      <button type="button" class="secondary-button" id="print-button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+        Imprimer / PDF
+      </button>
+      <input type="file" id="file-input" accept=".mrd,.json,application/json" hidden>
+      <span class="draft-note" id="draft-note" hidden>Brouillon local restauré — <button type="button" class="text-button" id="clear-draft">recharger l’exemple</button></span>
+    </section>
+
+    <section class="panel" aria-labelledby="meta-title">
+      <div class="panel-heading"><h2 id="meta-title">Partition</h2>
+        <p>Titre, auteurs, référence tonale et préférences de saisie. La référence tonale est déclarée avec les lettres
+          latines et n’impose ni gamme ni mode : MireDo reste fidèle aux graphies écrites.</p></div>
+      <div class="meta-grid">
+        <label>Numéro <input id="number" type="text" placeholder="446"></label>
+        <label class="span2">Titre <input id="title" type="text" placeholder="Atolotro anao ny tenako, ry Raiko"></label>
+        <label>Parolier <input id="lyricist" type="text"></label>
+        <label>Compositeur <input id="composer" type="text"></label>
+        <label>Mètre poétique <input id="meter" type="text" placeholder="13.12.13.12"></label>
+        <label>Référence tonale
+          <select id="key">
+            <option>C</option><option>Db</option><option>D</option><option>Eb</option><option>E</option>
+            <option>F</option><option>Gb</option><option>G</option><option>Ab</option><option>A</option>
+            <option>Bb</option><option>B</option>
+          </select>
+        </label>
+        <label>Libellé de tonalité <input id="keyLabel" type="text" value="Do dia"></label>
+        <label>Tempo (noire = ) <input id="bpm" type="number" min="20" max="300" placeholder="76"></label>
+        <label>Graphie de saisie
+          <select id="graphyMode">
+            <option value="numeric">numérique — d1, d_1 (recommandée)</option>
+            <option value="traditional">traditionnelle — d’, d,</option>
+          </select>
+        </label>
+        <label>Rendu des octaves
+          <select id="octaveRender">
+            <option value="traditional">traditionnel — s, / d’</option>
+            <option value="numeric">numérique — s₁ / d¹</option>
+          </select>
+        </label>
+        <label class="check-label"><input id="showBracket" type="checkbox" checked> Crochet de système</label>
+      </div>
+    </section>
+
+    <div class="two-panels">
+      <section class="panel" aria-labelledby="voices-title">
+        <div class="panel-heading"><h2 id="voices-title">Voix</h2>
+          <p>Structure libre : le nom, la référence de portée (0 = clé de Sol, -1 = clé de Fa) et le registre restent
+            trois informations distinctes.</p></div>
+        <div id="voice-list" class="voice-list"></div>
+        <button type="button" class="secondary-button" id="add-voice">Ajouter une voix</button>
+      </section>
+
+      <section class="panel" aria-labelledby="modulations-title">
+        <div class="panel-heading"><h2 id="modulations-title">Modulations</h2>
+          <p>Changement de référence tonale à une mesure donnée. La note de transition écrite avant la nouvelle note,
+            par exemple <code>(m)l</code>, se saisit directement dans les cellules.</p></div>
+        <div id="keychange-list" class="kc-list"></div>
+        <div class="kc-form">
+          <label>Mesure <input id="kc-measure" type="number" min="1" value="1"></label>
+          <label>Tonalité
+            <select id="kc-tone">
+              <option>C</option><option>Db</option><option>D</option><option>Eb</option><option>E</option>
+              <option>F</option><option>Gb</option><option>G</option><option>Ab</option><option>A</option>
+              <option>Bb</option><option>B</option>
+            </select>
+          </label>
+          <button type="button" class="secondary-button" id="add-keychange">Indiquer</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="measures-title">
+      <div class="panel-heading"><h2 id="measures-title">Mesures</h2>
+        <p>La signature et la disposition sont deux notions distinctes : les regroupements par défaut suivent la
+          disposition habituelle du Tonic Sol-fa, et chaque petite barre reste modifiable dans la grille.</p></div>
+      <form class="add-fields" id="add-measures">
+        <label for="add-signature">Signature</label>
+        <select id="add-signature" aria-label="Signature des nouvelles mesures">
+          <option value="2/4">2/4</option>
+          <option value="3/4">3/4</option>
+          <option value="4/4" selected>4/4</option>
+          <option value="5/4">5/4</option>
+          <option value="6/4">6/4</option>
+          <option value="7/4">7/4</option>
+          <option value="3/8">3/8</option>
+          <option value="6/8">6/8</option>
+          <option value="9/8">9/8</option>
+        </select>
+        <label for="add-count">Quantité</label>
+        <input id="add-count" type="number" min="1" max="60" value="4" inputmode="numeric">
+        <button class="primary-button" type="submit"><span aria-hidden="true">＋</span> Ajouter</button>
+      </form>
+      <div class="measure-list" id="measure-chips" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="grid-title">
+      <div class="panel-heading"><h2 id="grid-title">Grille de saisie Sol-fa</h2>
+        <p>Chaque ligne est une voix, chaque colonne est une unité native. <kbd>Tab</kbd> passe à l’unité suivante,
+          <kbd>Entrée</kbd> à la même unité de la voix suivante. Cliquer sur un séparateur bascule
+          <strong>:</strong> / petite barre <strong>|</strong>.</p></div>
+      <div class="grid-scroll" id="grid-scroll">
+        <div class="score-grid" id="score-grid" role="grid" aria-label="Grille de saisie des unités Sol-fa par voix et par mesure"></div>
+      </div>
+      <details class="help">
+        <summary>Syntaxe de saisie d’une unité</summary>
+        <div class="help-body">
+          <ul>
+            <li><strong>Degrés</strong> : <code>d r m f s l t</code> (d = 0 sur l’axe chromatique ℤ).</li>
+            <li><strong>Altérations</strong> : <code>di ri mi fi si li ti</code> (+1 demi-ton) ; formes descendantes
+              <code>da de do, ra re ro, ma me mo, fa fe fo, sa se so, la le lo, ta te to</code> (−1 demi-ton).
+              Toutes les formes valides sont acceptées, la graphie saisie est conservée.</li>
+            <li><strong>Octaves</strong> (graphie numérique recommandée) : <code>d1</code> octave au-dessus,
+              <code>d_1</code> octave en dessous, <code>d2</code>, <code>s_2</code>… En graphie traditionnelle :
+              <code>d'</code>, <code>d''</code>, <code>d,</code>, <code>d,,</code>.</li>
+            <li><strong>Prolongation</strong> : <code>-</code> prolonge la note précédente, y compris à travers
+              <code>:</code>, la petite barre et la barre de mesure.</li>
+            <li><strong>Divisions</strong> : <code>.</code> avance d’une moitié d’unité, <code>,</code> d’un quart ;
+              un espace ramène au début de la seconde moitié (<code>d,d .d ,d</code> = quatre quarts).
+              Sans signe : répartition implicite égale (<code>ddd</code> = triolet, trois tiers).</li>
+            <li><strong>Sextolet</strong> : forme documentée <code>,,.,,</code> — six positions égales, par exemple
+              <code>d,d,d.d,d,d</code>.</li>
+            <li><strong>Silences</strong> : une portion délimitée par une division explicite qui ne porte ni note ni
+              prolongation reste vide (aucun symbole autonome de silence dans la convention).</li>
+            <li><strong>Mélisme</strong> : <code>[m s]</code> souligne les notes chantées sur une même syllabe
+              (convention d’éditeur reprise du prototype v1).</li>
+            <li><strong>Transition de tonalité</strong> : <code>(m)l</code> écrit l’ancienne syllabe en petit devant
+              la note déjà écrite dans la nouvelle tonalité (indication de lecture, jamais une note jouée).</li>
+          </ul>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="lyrics-title">
+      <div class="panel-heading"><h2 id="lyrics-title">Paroles sous les systèmes</h2>
+        <p>Texte commun présenté sous chaque système, comme dans les partitions réelles. Les couplets et les paroles
+          propres à une voix restent portés par le bloc <code>lyrics</code> du fichier.</p></div>
+      <div id="lyrics-list" class="lyrics-list"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="diag-title">
+      <div class="panel-heading"><h2 id="diag-title">Contrôles</h2>
+        <p id="diagnostics-summary">0 erreur · 0 avertissement</p></div>
+      <div id="diagnostics-list" class="diagnostics-list"></div>
+    </section>
+
+    <section class="preview-section" aria-labelledby="preview-title">
+      <div class="section-heading preview-heading">
+        <div>
+          <h2 id="preview-title">Aperçu de la partition</h2>
+          <p id="preview-summary">0 mesure</p>
+        </div>
+      </div>
+      <div class="preview-card">
+        <div class="preview-scroll" id="preview-area"></div>
+        <div class="preview-footer">
+          <span><i class="legend-major" aria-hidden="true"></i> Barre de mesure : traverse toutes les voix</span>
+          <span><b class="legend-small" aria-hidden="true">|</b> Petite barre (<code>!</code>) : regroupement de la mesure</span>
+          <span><b class="legend-colon" aria-hidden="true">:</b> Séparateur d’unités principales</span>
+          <span><b class="legend-dash" aria-hidden="true">–</b> Prolongation (code ℤ -2)</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">Outil local du projet MireDo · les règles musicales suivent les documents validés du dépôt
+      ConceptionMireDo · aucune donnée ne quitte cette page (brouillon enregistré dans le navigateur).</footer>
+  </main>
+</body>
+</html>
