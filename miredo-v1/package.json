@@ -4,6 +4,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --check src/app.js && node --check src/ui/render.js && node --check src/domain/model.js && node --check src/domain/notation.js && node --check src/domain/pitch.js && node --check src/services/json-files.js && node --test"
+    "test": "node --check src/app.js && node --check src/ui/render.js && node --check src/domain/model.js && node --check src/domain/notation.js && node --check src/domain/pitch.js && node --check src/domain/timeline.js && node --check src/services/json-files.js && node --check src/services/player.js && node --test"
   }
 }

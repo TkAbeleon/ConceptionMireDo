@@ -46,6 +46,28 @@
           </div>
         </div>
 
+        <section class="player-bar card" aria-label="Lecteur audio de la partition">
+          <div class="player-transport">
+            <button id="player-play" class="player-button player-play-button" type="button" aria-label="Lire la partition">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M8 5v14l11-7z"/><g class="icon-pause"><path d="M7 5h4v14H7z"/><path d="M13 5h4v14h-4z"/></g>
+            </button>
+            <button id="player-stop" class="player-button" type="button" aria-label="Arrêter la lecture">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
+            </button>
+          </div>
+          <label class="player-tempo" for="player-bpm">Tempo
+            <span class="player-tempo-value"><input id="player-bpm" type="number" min="30" max="208" step="1" value="80"> <span>♩ / min</span></span>
+          </label>
+          <label class="player-volume" for="player-volume">Volume
+            <input id="player-volume" type="range" min="0" max="100" step="1" value="70">
+          </label>
+          <div class="player-voices" id="player-voices" aria-label="Voix entendues pendant la lecture"></div>
+          <div class="player-progress">
+            <span id="player-position">Prêt · mesure 1</span>
+            <div class="player-track" aria-hidden="true"><div class="player-track-fill" id="player-progress-fill"></div></div>
+          </div>
+        </section>
+
         <section id="score" class="score" data-mode="render" aria-live="polite"></section>
         <div class="below-score">
           <button id="add-measure" class="text-button" type="button">＋ Ajouter une mesure</button>
