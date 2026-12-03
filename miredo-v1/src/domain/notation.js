@@ -281,8 +281,27 @@ export function rebuildPartitionFromNotation(partition) {
   const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
     const parsedMeasureList = [...parsedVoices.values()].map((items) => items[measureIndex]);
     const parsedUnitCount = Math.max(0, ...parsedMeasureList.map((measure) => measure?.units.length ?? 0));
-    const unitCount = parsedUnitCount || Number(partition.measures[measureIndex]?.signature?.numerator) || 1;
+    const prior = previousMeasures[measureIndex];
+    const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
+    const unitCount = parsedUnitCount || Number(signature.numerator) || 1;
     const units = Array.from({ length: unitCount }, (_, unitIndex) => ({ index: unitIndex + 1, voices: {} }));
+
+    // Les frontières d'unités et les regroupements sont communs à la mesure.
+    // Des séparateurs différents selon les voix sont signalés, jamais réécrits.
+    for (let boundary = 1; boundary < unitCount; boundary += 1) {
+      const explicit = partition.voices.map((voice) => {
+        const sourceMeasure = parsedVoices.get(voice.id)?.[measureIndex];
+        const actual = sourceMeasure?.units?.[boundary]?.separatorBefore;
+        return actual === '!' || actual === ':' ? actual : defaultSeparatorForSignature(signature, boundary);
+      });
+      const distinct = [...new Set(explicit)];
+      if (distinct.length > 1) {
+        diagnostics.push({
+          voiceId: 'Mesure ' + (measureIndex + 1),
+          message: 'Le séparateur avant l’unité ' + (boundary + 1) + ' diffère entre les voix. Les séparateurs : et ! doivent être communs à la mesure.'
+        });
+      }
+    }
     for (const voice of partition.voices) {
       const parsedMeasure = parsedVoices.get(voice.id)?.[measureIndex];
       for (let unitIndex = 0; unitIndex < unitCount; unitIndex += 1) {
@@ -296,13 +315,11 @@ export function rebuildPartitionFromNotation(partition) {
     }
     units.forEach((unit) => { unit.separatorBefore = unit.voices[partition.voices[0]?.id]?.separatorBefore ?? 'start'; });
     const firstParsed = parsedMeasureList.find(Boolean);
-    const prior = previousMeasures[measureIndex];
     return {
       index: measureIndex + 1,
-      signature: structuredClone(prior?.signature ?? {
-        numerator: partition.metadata.timeSignature?.numerator ?? 4,
-        denominator: partition.metadata.timeSignature?.denominator ?? 4,
-        display: `${partition.metadata.timeSignature?.numerator ?? 4}/${partition.metadata.timeSignature?.denominator ?? 4}`,
+      signature: structuredClone(signature.display ? signature : {
+        ...signature,
+        display: `${signature.numerator}/${signature.denominator}`,
       }),
       units,
       leadingColon: firstParsed?.leadingColon ?? false,
