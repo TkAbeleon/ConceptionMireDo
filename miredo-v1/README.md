@@ -4,7 +4,7 @@ Prototype autonome de saisie et de rendu de partitions en notation Tonic Sol-fa.
 
 ## Utilisation
 
-Ouvrir `index.html` dans un navigateur moderne. Le mode **Rendu** montre la partition en systèmes. En mode **Édition**, les mêmes cellules de la partition deviennent saisissables directement. Le curseur suit les conventions de la grille Solfamaxa: `Tab` passe à l’unité suivante et `Entrée` à la même unité de la voix suivante. Les données sont conservées comme brouillon local et peuvent être ouvertes ou enregistrées dans un fichier `.json` MireDo.
+Ouvrir `index.html` dans un navigateur moderne. Le mode **Rendu** montre la partition en systèmes. En mode **Édition**, les mêmes cellules de la partition deviennent saisissables directement. Le curseur suit les conventions de la grille Solfamaxa: `Tab` passe à l’unité suivante et `Entrée` à la même unité de la voix suivante. La signature choisie dans « Nouvelle mesure » s’applique à la prochaine mesure ajoutée; chaque mesure garde ensuite sa propre signature et sa structure. Les données sont conservées comme brouillon local et peuvent être ouvertes ou enregistrées dans un fichier `.json` MireDo.
 
 ## Saisie clavier v1
 
@@ -42,7 +42,7 @@ Le moteur répartit les événements à intervalles rationnels, afin que les pos
 
 Le fichier enregistré garde `document.format: "mrd"` et la version `0.1`. La partition conserve ses métadonnées, voix, mesures, paroles, annotations et mise en page. `partition.notation.sourceByVoice` contient le texte saisi pour chaque voix; les unités contiennent aussi les événements normalisés avec leurs positions fractionnaires.
 
-La source par voix fait foi pour l’édition. Les événements normalisés sont conservés pour rendre la partition et permettre à d’autres outils MireDo de travailler sur les positions musicales sans reparcourir le texte.
+La source par voix fait foi pour l’édition. Les événements normalisés sont conservés pour rendre la partition et permettre à d’autres outils MireDo de travailler sur les positions musicales sans reparcourir le texte. Pour une mesure vide, les unités vides restent présentes dans la source: leurs cellules peuvent être remplies indépendamment. En 4/4 et 6/4, le séparateur `!` est placé au milieu de la mesure; il se rend comme petite barre sur la voix concernée. Les grandes barres de fin de mesure traversent toutes les voix.
 
 ## Repères tirés de la plateforme de référence
 

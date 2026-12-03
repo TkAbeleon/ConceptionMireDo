@@ -1,6 +1,6 @@
 import { REFERENCES } from './domain/pitch.js';
 import { createPartition, eventAt, setMelisma, setLyric, lyricAt, addCouplet, removeCouplet, addVoice, removeVoice, addModulation } from './domain/model.js';
-import { rebuildPartitionFromNotation, replaceUnitSeparator, replaceUnitSource, traditionalPitch } from './domain/notation.js';
+import { emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator, replaceUnitSource, traditionalPitch } from './domain/notation.js';
 import { renderScore } from './ui/render.js';
 import { saveToLocal, restoreLocal, openJson, chooseJsonFile, saveJson } from './services/json-files.js';
 
@@ -26,7 +26,7 @@ function initializeControls() {
   $('#time-denominator').innerHTML = [2, 4, 8, 16].map((value) => `<option value="${value}">${value}</option>`).join('');
   $('#title-input').value = partition.title;
   $('#reference-tone').value = partition.metadata.referenceTone ?? 'C';
-  const signature = partition.measures[0]?.signature ?? { numerator: 4, denominator: 4 };
+  const signature = partition.metadata.timeSignature ?? partition.measures[0]?.signature ?? { numerator: 4, denominator: 4 };
   $('#time-numerator').value = String(signature.numerator);
   $('#time-denominator').value = String(signature.denominator);
   renderAll();
@@ -274,8 +274,6 @@ function updateSignature() {
   const numerator = Number($('#time-numerator').value);
   const denominator = Number($('#time-denominator').value);
   partition.metadata.timeSignature = { numerator, denominator };
-  for (const measure of partition.measures) measure.signature = { numerator, denominator, display: `${numerator}/${denominator}` };
-  renderScore(partition, selection, elements, selectedCouplet);
   changed();
 }
 
@@ -286,7 +284,8 @@ $('#add-voice').addEventListener('click', () => {
   changed();
 });
 $('#add-measure').addEventListener('click', () => {
-  const emptyMeasure = `${':'.repeat((partition.metadata.timeSignature?.numerator ?? 4) + 1)}|`;
+  const beats = partition.metadata.timeSignature?.numerator ?? 4;
+  const emptyMeasure = emptyMeasureNotation(beats);
   for (const voice of partition.voices) partition.sourceByVoice[voice.id] = `${partition.sourceByVoice[voice.id] ?? ''}${emptyMeasure}`;
   rebuildPartitionFromNotation(partition);
   renderAll();

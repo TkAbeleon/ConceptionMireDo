@@ -1,5 +1,5 @@
 import { PITCHES, eventCode } from './pitch.js';
-import { sourcePitch } from './notation.js';
+import { emptyMeasureNotation, sourcePitch } from './notation.js';
 
 export const DEFAULT_VOICES = [
   { id: 'soprano', name: 'Soprano', referencePortee: { mode: 'numeric', value: 0 } },
@@ -113,7 +113,7 @@ export function addVoice(partition) {
   const number = partition.voices.length + 1;
   const voice = { id: `voice-${crypto.randomUUID().slice(0, 8)}`, name: `Voix ${number}`, referencePortee: { mode: 'numeric', value: 0 } };
   partition.voices.push(voice);
-  partition.sourceByVoice[voice.id] = '|d:d!d:d|';
+  partition.sourceByVoice[voice.id] = partition.measures.map((measure) => emptyMeasureNotation(measure.signature?.numerator ?? 4, measure.endBar ?? '|')).join('');
   for (const measure of partition.measures) for (const unit of measure.units) unit.voices[voice.id] = { division: 1, events: { '0/1': null } };
 }
 

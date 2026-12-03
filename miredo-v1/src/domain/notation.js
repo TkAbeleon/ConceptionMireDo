@@ -212,6 +212,13 @@ export function sourcePitch(event) {
   return `${event.label ?? 'd'}${octave > 0 ? octave : octave < 0 ? `_${Math.abs(octave)}` : ''}`;
 }
 
+export function emptyMeasureNotation(unitCount, endBar = '|') {
+  const count = Math.max(1, Number(unitCount) || 1);
+  const separators = Array(count - 1).fill(':');
+  if (count >= 4 && count % 2 === 0) separators[count / 2 - 1] = '!';
+  return `:${separators.join('')}:${endBar}`;
+}
+
 function serializeVoiceMeasures(measures) {
   return measures.map((measure) => {
     const body = measure.units.map((unit, index) => {
@@ -231,6 +238,7 @@ export function replaceUnitSource(source, measureIndex, unitIndex, raw) {
   while (measure.units.length <= unitIndex) {
     measure.units.push({ raw: '', separatorBefore: measure.units.length ? ':' : 'start' });
   }
+  if (unitIndex === 0 && measure.leadingColon && measure.units[0]?.raw === '') measure.leadingColon = false;
   measure.units[unitIndex].raw = String(raw ?? '').replace(/\s+/g, '');
   return serializeVoiceMeasures(measures);
 }

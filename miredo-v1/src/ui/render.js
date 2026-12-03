@@ -22,7 +22,10 @@ function systemRanges(partition, availableWidth, mode) {
     const width = Math.max(1.8, ...partition.voices.map((voice) => tokenWidth(unit.voices[voice.id], mode))) * 21 + 6;
     const separator = index < measure.units.length - 1 ? SEP_WIDTH : 0;
     return sum + width + separator;
-  }, 0) + (measure.leadingColon || Object.values(measure.leadingColonByVoice ?? {}).some(Boolean) ? SEP_WIDTH : 0);
+  }, 0) + (partition.voices.some((voice) => {
+    const mark = measure.leadingColonByVoice ? measure.leadingColonByVoice[voice.id] : measure.leadingColon;
+    return Boolean(mark) && measure.units[0]?.voices[voice.id]?.raw !== '';
+  }) ? SEP_WIDTH : 0);
   const ranges = [];
   let start = 0;
   while (start < partition.measures.length) {
@@ -47,7 +50,10 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
   measures.forEach((measure, localMeasure) => {
     const measureIndex = start + localMeasure;
     const current = { start: columns.length, units: [], separators: [] };
-    const hasLeadingColon = measure.leadingColon || Object.values(measure.leadingColonByVoice ?? {}).some(Boolean);
+    const hasLeadingColon = partition.voices.some((voice) => {
+      const mark = measure.leadingColonByVoice ? measure.leadingColonByVoice[voice.id] : measure.leadingColon;
+      return Boolean(mark) && measure.units[0]?.voices[voice.id]?.raw !== '';
+    });
     if (hasLeadingColon) {
       columns.push({ type: 'separator', measureIndex, leading: true });
       current.leading = columns.length + 1;
@@ -122,13 +128,13 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
 
   const firstNumber = measures[0]?.index ?? start + 1;
   const lastNumber = measures[measures.length - 1]?.index ?? end;
-  const signatures = [...new Set(measures.map((measure) => measure.signature?.display ?? '4/4'))].join(' · ');
+  const signatures = measures.map((measure) => `M${measure.index} ${measure.signature?.display ?? '4/4'}`).join(' · ');
   const changes = measures.flatMap((measure) => {
     const tone = modulationAt(partition, measure.index);
     return tone ? [`M${measure.index} → ${tone}`] : [];
   });
   const changeText = changes.length ? ` · ${changes.join(' · ')}` : '';
-  return `<article class="notation-system"><header class="notation-system-header"><span>Système ${systemNumber}</span><span>Mesures ${firstNumber}–${lastNumber} · ${html(signatures)} · ${partition.voices.length} voix${html(changeText)}</span></header><div class="notation-system-rows" style="grid-template-columns:${gridTemplate};grid-template-rows:repeat(${rowCount},30px)">${cells.join('')}</div></article>`;
+  return `<article class="notation-system"><header class="notation-system-header"><span>Système ${systemNumber} · mesures ${firstNumber}–${lastNumber}</span><span>${html(signatures)} · ${partition.voices.length} voix${html(changeText)}</span></header><div class="notation-system-rows" style="grid-template-columns:${gridTemplate};grid-template-rows:repeat(${rowCount},30px)">${cells.join('')}</div></article>`;
 }
 
 function hasLyrics(partition, voiceId, measures, selectedCouplet) {
