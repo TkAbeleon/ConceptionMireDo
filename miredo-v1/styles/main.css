@@ -170,3 +170,176 @@ button, select { cursor: pointer; }
 .empty-unit { display: inline-block; min-width: 1em; }
 .validation-message { white-space: pre-line; }
 @media (max-width: 760px) { .notation-system-header { font-size: 9px; } .notation-unit-cell { font-size: 19px; } }
+
+
+/* Grille rythmique commune : cellules par unité, séparateurs fixes et barres partagées. */
+.score-actions { flex-wrap: wrap; }
+.bracket-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid #e4e5dc;
+  border-radius: 7px;
+  background: #fff;
+  color: #73766d;
+  font-size: 10px;
+  user-select: none;
+}
+.bracket-control input { accent-color: #8eaf52; margin: 0; }
+.notation-system { overflow-x: auto; }
+.notation-system-rows {
+  align-items: stretch;
+  width: max-content;
+  min-width: 100%;
+  padding: 9px 12px 11px;
+  position: relative;
+}
+.notation-voice-label,
+.notation-unit-cell,
+.notation-separator,
+.notation-lyric-cell {
+  min-height: 42px;
+  border-bottom: 1px solid #f0f0eb;
+}
+.notation-voice-label {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: visible;
+  z-index: 2;
+  background: #fff;
+}
+.notation-voice-label .remove-voice {
+  border-radius: 4px;
+  padding: 0 3px;
+}
+.notation-brace {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 1px 2px;
+  pointer-events: none;
+  z-index: 2;
+}
+.notation-brace svg {
+  width: 16px;
+  height: 100%;
+  overflow: visible;
+}
+.notation-brace path {
+  fill: none;
+  stroke: #4d5147;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.notation-unit-cell {
+  min-width: 78px;
+  width: auto;
+  justify-content: flex-start;
+  padding: 3px 7px;
+  overflow: visible;
+  border-left: 0;
+  background: #fff;
+}
+.notation-system-rows.is-editing .notation-unit-cell {
+  border: 1px dashed #cbd2c0;
+  border-radius: 5px;
+  background: #fdfefb;
+}
+.notation-system-rows.is-editing .notation-unit-cell:focus-within {
+  border-color: #93ad67;
+  background: #f7faef;
+  box-shadow: 0 0 0 2px rgba(142,175,82,.12);
+}
+.notation-edit-cell {
+  display: block;
+  width: 100%;
+  min-width: 1em;
+  min-height: 30px;
+  padding: 3px 1px;
+  font: 18px/1.3 Georgia, "Times New Roman", serif;
+  color: #282b23;
+  white-space: pre;
+  outline: none;
+  cursor: text;
+}
+.notation-edit-cell:empty::before {
+  content: "\00a0";
+}
+.notation-system-rows.is-rendering .notation-unit-cell {
+  padding-left: 7px;
+  padding-right: 7px;
+}
+.notation-separator {
+  min-width: 17px;
+  justify-content: center;
+  padding: 0;
+  z-index: 2;
+  background: #fff;
+  user-select: none;
+  pointer-events: none;
+}
+.notation-separator.is-unit {
+  font: 700 20px/1 Georgia, "Times New Roman", serif;
+  color: #30342c;
+}
+.notation-separator.is-half {
+  font-size: 0;
+}
+.notation-leading-separator {
+  font: 700 20px/1 Georgia, "Times New Roman", serif;
+}
+.mrd-half-separator {
+  width: 17px;
+  height: 100%;
+  min-height: 34px;
+  flex: 0 0 17px;
+  position: relative;
+}
+.mrd-half-separator::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 15%;
+  height: 70%;
+  width: 1.3px;
+  background: #30342c;
+}
+.notation-major-bar {
+  min-width: 17px;
+  z-index: 3;
+  align-items: stretch;
+  background: transparent;
+}
+.notation-major-bar i {
+  width: 1.4px;
+  height: calc(100% - 8px);
+  margin-top: 4px;
+  background: #35382f;
+}
+.notation-major-bar.is-double { gap: 3px; }
+.notation-major-bar.is-double i { width: 1px; }
+.notation-lyric-cell {
+  min-width: 78px;
+  padding: 1px 5px 2px;
+  border-bottom: 0;
+  color: #82724e;
+  font: 11px/1.3 system-ui, sans-serif;
+}
+.notation-unit-cell .mrd-note {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 600;
+}
+.notation-unit-cell .mrd-note sup,
+.notation-unit-cell .mrd-note sub {
+  font-size: .58em;
+  line-height: 0;
+}
+@media (max-width: 760px) {
+  .score-toolbar { flex-direction: column; }
+  .score-actions { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+  .notation-system-rows { padding-left: 8px; padding-right: 8px; }
+  .notation-edit-cell { font-size: 17px; }
+}
