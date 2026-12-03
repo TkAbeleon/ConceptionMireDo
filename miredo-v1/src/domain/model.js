@@ -228,7 +228,11 @@ function reconstructSource(partition) {
       const events = data.events ?? data;
       return Object.entries(events)
         .sort(([a], [b]) => fractionValue(a) - fractionValue(b))
-        .map(([, event]) => event?.code === -1 ? '' : event?.code === -2 ? '-' : sourcePitch(event ?? {}))
+        .map(([, event]) => {
+          if (!event || event.code === -1 || event.kind === 'silence') return '';
+          if (event.code === -2 || event.kind === 'prolongation') return '-';
+          return event.written ?? sourcePitch(event);
+        })
         .join('.');
     });
     const separators = units.map((_, index) => index > 0 ? (measure.units[index].separatorBefore ?? defaultSeparatorForSignature(measure.signature ?? { numerator: units.length, denominator: 4 }, index)) : '').join('');
