@@ -67,6 +67,21 @@ La répartition implicite sans `.` ni `,` partage l’unité entre les notes et 
 
 La documentation n’a pas encore tranché toutes les combinaisons de groupes non binaires, subdivisions, silences et prolongations. Le prototype n’invente pas de règle générale pour ces cas ouverts.
 
+## Lecteur audio
+
+Un lecteur intégré permet d’écouter la partition. Il utilise l’API Web Audio, la bibliothèque audio native du navigateur ; aucune dépendance externe n’est ajoutée et le prototype reste autonome.
+
+- **Transport** : lire / mettre en pause, arrêter, reprendre à la position en pause.
+- **Tempo** : exprimé en noires par minute (30 à 208), conformément à la référence conventionnelle du tempo ; le changement est pris en compte immédiatement.
+- **Volume** : réglage global de la lecture, sans effet sur les données du fichier.
+- **Voix** : chaque voix peut être rendue muette individuellement pendant la lecture ; les timbres simples diffèrent légèrement par rang de voix pour distinguer les lignes.
+- **Hauteurs** : la lecture suit l’axe chromatique entier validé. La valeur 0 de l’axe est placée sur MIDI 60 (do médium) selon la référence tonale déclarée ; les déplacements d’octave écrits (`d1`, `d_1`) s’appliquent tels quels. Ce placement d’octave de base est un choix de lecture provisoire : le rendu d’octave reste « à préciser » côté conception.
+- **Modulations** : les changements de référence déclarés s’appliquent à partir de la mesure choisie, comme dans le rendu écrit.
+- **Durées** : fractions exactes rapportées à l’unité native (en noires, une unité vaut 4/dénominateur de la signature) ; les prolongations sont fusionnées avec la note précédente, y compris à travers `:`, `!` et les barres de mesure ; les silences sont respectés.
+- **Suivi visuel** : la note en cours est surlignée dans la partition et la progression indique la mesure et l’unité courantes.
+
+Le lecteur interprète l’état de la partition au moment du démarrage de la lecture. Les réglages de lecture (tempo, volume, voix muettes) ne sont pas enregistrés dans le JSON : ils concernent l’interprétation, pas la notation. Les nuances, articulations et autres indications d’expression restent hors du périmètre du premier modèle rythmique.
+
 ## Structure de fichier
 
 Le JSON enregistré conserve `document.format: "mrd"`, la version de travail `0.1`, les métadonnées, les voix, les mesures communes, les unités, les positions fractionnaires, les paroles, les annotations, la mise en page et `partition.notation.sourceByVoice`.
@@ -77,14 +92,16 @@ Le format natif `.mrd` n’est pas encore un schéma normatif. Toute évolution 
 
 ## Tests
 
-Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous les modules JavaScript puis lance les tests du parseur et des correspondances de hauteur.
+Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous les modules JavaScript puis lance les tests du parseur, des correspondances de hauteur et de la chronologie de lecture (hauteurs, durées, prolongations, modulations).
 
 ## Organisation du code
 
 - `src/domain/notation.js` : lecture de la source, durées, octaves, séparateurs et reconstruction.
 - `src/domain/model.js` : partition, voix, paroles, annotations et conversion JSON.
 - `src/domain/pitch.js` : correspondances Sol-fa, codes numériques et rendu des octaves.
+- `src/domain/timeline.js` : chronologie audible de la partition (hauteurs MIDI, durées en noires, modulations).
 - `src/ui/render.js` : grille partagée, cellules, barres, crochet, notes et paroles.
 - `src/services/json-files.js` : brouillon local, ouverture et enregistrement JSON.
+- `src/services/player.js` : lecteur audio Web Audio (planification, tempo, voix, enveloppes).
 - `src/app.js` : événements de l’interface et synchronisation du modèle.
-- `styles/main.css` : style du compositeur et rendu de partition.
+- `styles/main.css` : style du compositeur, rendu de partition et barre du lecteur.
