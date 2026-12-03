@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Générateur de tableaux rythmiques</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="page-header">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> OUTIL DE MISE EN PAGE</div>
+      <h1>Générateur de tableaux rythmiques</h1>
+      <p class="intro">Composez une succession de mesures sur plusieurs lignes, avec des grandes barres communes et des petites barres propres à chaque ligne.</p>
+    </header>
+
+    <section class="control-panel" aria-label="Configuration du tableau">
+      <div class="control-block line-control">
+        <div class="control-heading">
+          <label for="line-count">Nombre de lignes</label>
+          <span class="control-hint">De 1 à 30</span>
+        </div>
+        <div class="number-control">
+          <button class="step-button" id="line-minus" type="button" aria-label="Retirer une ligne">−</button>
+          <input id="line-count" type="number" min="1" max="30" value="4" inputmode="numeric">
+          <button class="step-button" id="line-plus" type="button" aria-label="Ajouter une ligne">+</button>
+        </div>
+      </div>
+
+      <div class="control-divider" aria-hidden="true"></div>
+
+      <form class="control-block add-control" id="add-measures-form">
+        <div class="control-heading">
+          <label for="signature">Ajouter des mesures</label>
+          <span class="control-hint">Choisissez une signature</span>
+        </div>
+        <div class="add-fields">
+          <select id="signature" aria-label="Signature de la mesure">
+            <option value="2/4">2/4</option>
+            <option value="3/4">3/4</option>
+            <option value="4/4" selected>4/4</option>
+            <option value="6/4">6/4</option>
+          </select>
+          <label class="quantity-label" for="measure-count">Quantité</label>
+          <input id="measure-count" type="number" min="1" max="30" value="1" inputmode="numeric">
+          <button class="primary-button" type="submit"><span aria-hidden="true">＋</span> Ajouter</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="measure-section" aria-labelledby="sequence-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="sequence-title">Séquence des mesures</h2>
+          <p>Chaque mesure peut avoir sa propre signature.</p>
+        </div>
+        <button class="text-button" id="clear-measures" type="button">Tout effacer</button>
+      </div>
+      <div class="measure-list" id="measure-list" aria-live="polite">
+        <!-- Les mesures sont ajoutées ici par JavaScript. -->
+      </div>
+    </section>
+
+    <section class="preview-section" aria-labelledby="preview-title">
+      <div class="section-heading preview-heading">
+        <div>
+          <h2 id="preview-title">Aperçu du tableau</h2>
+          <p id="preview-summary">4 lignes · 1 mesure</p>
+        </div>
+        <button class="secondary-button" id="print-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+          Imprimer / PDF
+        </button>
+      </div>
+
+      <div class="preview-card">
+        <div class="preview-scroll" id="preview-scroll">
+          <div class="empty-state" id="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">＋</div>
+            <strong>Aucune mesure pour le moment</strong>
+            <span>Choisissez une signature puis cliquez sur « Ajouter ».</span>
+          </div>
+          <div class="score-layout" id="score-layout">
+            <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
+            <div class="score-grid" id="score-grid" role="grid" aria-label="Tableau rythmique avec espaces de texte éditables et repères fixes"></div>
+          </div>
+        </div>
+        <div class="preview-footer">
+          <span><i class="legend-major" aria-hidden="true"></i> Grande barre : traverse toutes les lignes</span>
+          <span><b class="legend-small" aria-hidden="true">|</b> Petite barre fixe : concerne une seule ligne</span>
+          <span><b class="legend-colon" aria-hidden="true">:</b> Repère fixe</span>
+        </div>
+      </div>
+      <p class="edit-hint"><span aria-hidden="true">✦</span> Seuls les espaces vides sont éditables : cliquez dans ces champs pour y saisir du texte. Les repères <strong>:</strong> et les petites barres <strong>|</strong> sont des cellules séparées et non modifiables.</p>
+    </section>
+
+    <footer class="page-footer">Application locale · Les modifications restent dans cette page pendant son utilisation.</footer>
+  </main>
+</body>
+</html>

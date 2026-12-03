@@ -1,0 +1,302 @@
+import { eventCode } from './pitch.js';
+
+const NOTE_RE = /^(di|ri|fi|si|ta|d|r|m|f|s|l|t)(_?\d+)?/;
+
+export function parseVoiceNotation(source, voiceId) {
+  const measures = [];
+  const diagnostics = [];
+  let current = newMeasure();
+  let unitSource = '';
+  let separatorBefore = 'start';
+  let separatorPending = false;
+
+  const flushUnit = (force = false) => {
+    if (!force && !unitSource.trim()) return;
+    const parsed = parseUnit(unitSource, diagnostics, voiceId);
+    current.units.push({
+      index: current.units.length + 1,
+      raw: unitSource.trim(),
+      separatorBefore,
+      ...parsed,
+    });
+    unitSource = '';
+    separatorPending = false;
+  };
+
+  const closeMeasure = (bar) => {
+    // A separator at the end of a measure closes the preceding unit; it does
+    // not create an extra empty unit after the barline.
+    if (unitSource.trim()) flushUnit(true);
+    if (current.units.length) {
+      current.endBar = bar;
+      measures.push(current);
+    }
+    current = newMeasure();
+    unitSource = '';
+    separatorBefore = 'start';
+    separatorPending = false;
+  };
+
+  for (let i = 0; i < source.length;) {
+    const char = source[i];
+    if (char === '|' && source[i + 1] === '|') {
+      closeMeasure('||');
+      i += 2;
+      continue;
+    }
+    if (char === '|') {
+      closeMeasure('|');
+      i += 1;
+      continue;
+    }
+    if (char === ':' || char === '!') {
+      if (!current.units.length && !unitSource.trim() && separatorBefore === 'start' && !separatorPending && !current.leadingColon) {
+        current.leadingColon = true;
+      } else {
+        flushUnit(true);
+        separatorBefore = char;
+        separatorPending = true;
+      }
+      i += 1;
+      continue;
+    }
+    unitSource += char;
+    i += 1;
+  }
+
+  if (unitSource.trim()) flushUnit(true);
+  if (current.units.length) measures.push(current);
+  return { measures, diagnostics };
+}
+
+function newMeasure() {
+  return { units: [], leadingColon: false, endBar: null };
+}
+
+function parseUnit(raw, diagnostics, voiceId) {
+  const tokens = [];
+  let underline = false;
+  for (let i = 0; i < raw.length;) {
+    const char = raw[i];
+    if (/\s/.test(char)) { i += 1; continue; }
+    if (char === '[') { underline = true; i += 1; continue; }
+    if (char === ']') { underline = false; i += 1; continue; }
+    if (char === '.' || char === ',') {
+      tokens.push({ type: char === '.' ? 'dot' : 'comma', written: char });
+      i += 1;
+      continue;
+    }
+    if (char === '-' || char === '–') {
+      tokens.push({ type: 'hold', written: char });
+      i += 1;
+      continue;
+    }
+    const noteMatch = NOTE_RE.exec(raw.slice(i));
+    if (noteMatch) {
+      const written = noteMatch[0];
+      const suffix = noteMatch[2] ?? '';
+      const label = noteMatch[1];
+      const octave = suffix ? (suffix.startsWith('_') ? -Number(suffix.slice(1)) : Number(suffix)) : 0;
+      tokens.push({ type: 'note', written, label, octave, code: eventCode(label, octave), melisma: underline });
+      i += written.length;
+      continue;
+    }
+    diagnostics.push({ voiceId, character: char, message: `Caractère « ${char} » non reconnu dans « ${raw} ».` });
+    i += 1;
+  }
+
+  tokens.forEach((token, index) => { token.index = index; });
+  const { slots, tuplet } = subdivide(tokens);
+  slots.forEach((slot) => { slot.position = fractionKey(slot.start); });
+  const events = {};
+  for (const slot of slots) {
+    const position = slot.position;
+    const token = slot.tokenIndex == null ? null : tokens[slot.tokenIndex];
+    if (!token || slot.kind === 'rest') {
+      events[position] = { code: -1, kind: 'silence' };
+    } else if (token.type === 'hold') {
+      events[position] = { code: -2, kind: 'prolongation', written: token.written };
+    } else if (token.type === 'note') {
+      events[position] = {
+        code: token.code, kind: 'note', label: token.label, octave: token.octave,
+        written: token.written, melisma: token.melisma ? { start: true, continue: true } : null,
+      };
+    }
+  }
+  return { tokens, slots, tuplet, events };
+}
+
+function subdivide(tokens) {
+  const items = tokens.map((token, tokenIndex) => ({ kind: token.type, tokenIndex }));
+  const parts = splitBy(items, 'dot');
+  const slots = [];
+  const partCount = parts.length;
+  parts.forEach((part, partIndex) => {
+    const parentStart = fraction(partIndex, partCount);
+    const parentDuration = fraction(1, partCount);
+    const subparts = splitBy(part, 'comma');
+    subparts.forEach((subpart, subpartIndex) => {
+      const subDuration = divide(parentDuration, subparts.length);
+      const subStart = add(parentStart, multiply(subDuration, subpartIndex));
+      compact(subpart, subStart, subDuration, slots);
+    });
+  });
+
+  const hasComma = items.some((item) => item.kind === 'comma');
+  let tuplet = null;
+  if (!hasComma && (partCount === 3 || partCount === 6) && parts.every((part) => part.length === 1)) tuplet = partCount;
+  if (!hasComma && partCount === 1 && (items.length === 3 || items.length === 6)) tuplet = items.length;
+  if (partCount === 2 && parts.every((part) => splitBy(part, 'comma').length === 3)) tuplet = 6;
+  return { slots, tuplet };
+}
+
+function splitBy(items, kind) {
+  const parts = [[]];
+  for (const item of items) {
+    if (item.kind === kind) parts.push([]);
+    else parts[parts.length - 1].push(item);
+  }
+  return parts;
+}
+
+function compact(items, start, duration, slots) {
+  const sounding = items.filter((item) => item.kind === 'note' || item.kind === 'hold');
+  if (!sounding.length) {
+    slots.push({ tokenIndex: null, kind: 'rest', start, duration });
+    return;
+  }
+  const pieceDuration = divide(duration, sounding.length);
+  sounding.forEach((item, index) => slots.push({
+    tokenIndex: item.tokenIndex,
+    kind: item.kind === 'hold' ? 'prolongation' : 'note',
+    start: add(start, multiply(pieceDuration, index)),
+    duration: pieceDuration,
+  }));
+}
+
+function gcd(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b) [a, b] = [b, a % b];
+  return a || 1;
+}
+
+function fraction(numerator, denominator) {
+  const d = gcd(numerator, denominator);
+  return { numerator: numerator / d, denominator: denominator / d };
+}
+
+function add(a, b) {
+  return fraction(a.numerator * b.denominator + b.numerator * a.denominator, a.denominator * b.denominator);
+}
+
+function multiply(value, scalar) {
+  return fraction(value.numerator * scalar, value.denominator);
+}
+
+function divide(value, scalar) {
+  return fraction(value.numerator, value.denominator * scalar);
+}
+
+export function fractionKey(value) {
+  return `${value.numerator}/${value.denominator}`;
+}
+
+export function traditionalPitch(event) {
+  const octave = Number(event.octave) || 0;
+  const suffix = octave > 0 ? "'".repeat(octave) : octave < 0 ? ','.repeat(Math.abs(octave)) : '';
+  return `${event.label ?? 'd'}${suffix}`;
+}
+
+export function sourcePitch(event) {
+  const octave = Number(event.octave) || 0;
+  return `${event.label ?? 'd'}${octave > 0 ? octave : octave < 0 ? `_${Math.abs(octave)}` : ''}`;
+}
+
+function serializeVoiceMeasures(measures) {
+  return measures.map((measure) => {
+    const body = measure.units.map((unit, index) => {
+      const next = measure.units[index + 1];
+      const separator = next ? (next.separatorBefore === '!' ? '!' : ':') : unit.raw === '' ? ':' : '';
+      return `${unit.raw ?? ''}${separator}`;
+    }).join('');
+    const emptyFirstUnit = measure.units[0]?.raw === '';
+    return `${measure.leadingColon || emptyFirstUnit ? ':' : ''}${body}${measure.endBar ?? '|'}`;
+  }).join('');
+}
+
+export function replaceUnitSource(source, measureIndex, unitIndex, raw) {
+  const measures = parseVoiceNotation(source, '').measures;
+  while (measures.length <= measureIndex) measures.push(newMeasure());
+  const measure = measures[measureIndex];
+  while (measure.units.length <= unitIndex) {
+    measure.units.push({ raw: '', separatorBefore: measure.units.length ? ':' : 'start' });
+  }
+  measure.units[unitIndex].raw = String(raw ?? '').replace(/\s+/g, '');
+  return serializeVoiceMeasures(measures);
+}
+
+export function replaceUnitSeparator(source, measureIndex, unitIndex, separator) {
+  const measures = parseVoiceNotation(source, '').measures;
+  const measure = measures[measureIndex];
+  if (!measure) return source;
+  while (measure.units.length <= unitIndex) measure.units.push({ raw: '', separatorBefore: measure.units.length ? ':' : 'start' });
+  if (!measure.units[unitIndex + 1]) measure.units.push({ raw: '', separatorBefore: separator === '!' ? '!' : ':' });
+  else measure.units[unitIndex + 1].separatorBefore = separator === '!' ? '!' : ':';
+  return serializeVoiceMeasures(measures);
+}
+
+export function rebuildPartitionFromNotation(partition) {
+  const previousMeasures = partition.measures ?? [];
+  const parsedVoices = new Map();
+  const diagnostics = [];
+  for (const voice of partition.voices) {
+    const parsed = parseVoiceNotation(partition.sourceByVoice[voice.id] ?? '', voice.id);
+    parsedVoices.set(voice.id, parsed.measures);
+    diagnostics.push(...parsed.diagnostics);
+  }
+  const measureCount = Math.max(1, ...[...parsedVoices.values()].map((measures) => measures.length));
+  const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
+    const parsedMeasureList = [...parsedVoices.values()].map((items) => items[measureIndex]);
+    const parsedUnitCount = Math.max(0, ...parsedMeasureList.map((measure) => measure?.units.length ?? 0));
+    const unitCount = parsedUnitCount || Number(partition.measures[measureIndex]?.signature?.numerator) || 1;
+    const units = Array.from({ length: unitCount }, (_, unitIndex) => ({ index: unitIndex + 1, voices: {} }));
+    for (const voice of partition.voices) {
+      const parsedMeasure = parsedVoices.get(voice.id)?.[measureIndex];
+      for (let unitIndex = 0; unitIndex < unitCount; unitIndex += 1) {
+        const parsedUnit = parsedMeasure?.units[unitIndex] ?? emptyUnit(unitIndex);
+        const oldEvents = previousMeasures[measureIndex]?.units[unitIndex]?.voices[voice.id]?.events ?? {};
+        for (const [position, event] of Object.entries(parsedUnit.events)) {
+          if (event.kind === 'note' && oldEvents[position]?.melisma && !event.melisma) event.melisma = oldEvents[position].melisma;
+        }
+        units[unitIndex].voices[voice.id] = { ...parsedUnit, separatorBefore: parsedUnit.separatorBefore ?? (unitIndex ? ':' : 'start') };
+      }
+    }
+    units.forEach((unit) => { unit.separatorBefore = unit.voices[partition.voices[0]?.id]?.separatorBefore ?? 'start'; });
+    const firstParsed = parsedMeasureList.find(Boolean);
+    const prior = previousMeasures[measureIndex];
+    return {
+      index: measureIndex + 1,
+      signature: structuredClone(prior?.signature ?? {
+        numerator: partition.metadata.timeSignature?.numerator ?? 4,
+        denominator: partition.metadata.timeSignature?.denominator ?? 4,
+        display: `${partition.metadata.timeSignature?.numerator ?? 4}/${partition.metadata.timeSignature?.denominator ?? 4}`,
+      }),
+      units,
+      leadingColon: firstParsed?.leadingColon ?? false,
+      leadingColonByVoice: Object.fromEntries(partition.voices.map((voice) => [voice.id, Boolean(parsedVoices.get(voice.id)?.[measureIndex]?.leadingColon)])),
+      endBar: firstParsed?.endBar ?? '|',
+    };
+  });
+  partition.measures = measures;
+  partition.diagnostics = diagnostics;
+  return partition;
+}
+
+function emptyUnit(index) {
+  return {
+    index: index + 1,
+    raw: '', separatorBefore: index ? ':' : 'start', tokens: [], tuplet: null,
+    slots: [{ tokenIndex: null, kind: 'rest', start: fraction(0, 1), duration: fraction(1, 1) }],
+    events: { '0/1': { code: -1, kind: 'silence' } },
+  };
+}

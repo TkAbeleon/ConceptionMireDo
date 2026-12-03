@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ef">
+    <title>MireDo — éditeur Sol-fa</title>
+    <link rel="stylesheet" href="./styles/main.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="MireDo accueil"><span class="brand-mark">m</span><span>MireDo <small>atelier Sol-fa</small></span></a>
+      <div class="file-actions">
+        <span id="save-status" class="save-status">Nouveau document</span>
+        <button id="open-file" class="button button-quiet" type="button">Ouvrir JSON</button>
+        <button id="save-file" class="button button-primary" type="button">Enregistrer</button>
+        <input id="file-input" type="file" accept="application/json,.json" hidden>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="editor-column" aria-label="Éditeur de partition">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">ÉDITEUR DE PARTITION</p>
+            <input id="title-input" class="title-input" aria-label="Titre de la partition" value="Nouvelle partition" maxlength="120">
+            <p class="subheading">Écrivez votre musique, unité par unité.</p>
+          </div>
+          <div class="document-badge"><span class="status-dot"></span> Document MireDo <b>0.1</b></div>
+        </div>
+
+        <section class="toolbar card mode-toolbar" aria-label="Mode d’affichage">
+          <div class="mode-switch" role="group" aria-label="Choisir le mode">
+            <button id="mode-render" class="mode-button active" type="button" aria-pressed="true">Rendu</button>
+            <button id="mode-edit" class="mode-button" type="button" aria-pressed="false">Édition</button>
+          </div>
+          <div class="tool-hint" id="tool-hint">En mode édition, saisissez les notes directement dans les cellules de la partition.</div>
+        </section>
+
+        <div class="score-toolbar">
+          <div class="score-label"><span class="music-icon">♫</span><div><b>Partition</b><small id="score-summary">4 voix · 1 mesure</small></div></div>
+          <div class="score-actions">
+            <label class="signature-control">Mesure <select id="time-numerator" aria-label="Numérateur de la signature"></select><span>/</span><select id="time-denominator" aria-label="Dénominateur de la signature"></select></label>
+            <label class="reference-control">Référence <select id="reference-tone" aria-label="Tonalité de référence"></select></label>
+          </div>
+        </div>
+
+        <section id="score" class="score" data-mode="render" aria-live="polite"></section>
+        <div class="below-score">
+          <button id="add-measure" class="text-button" type="button">＋ Ajouter une mesure</button>
+          <button id="add-voice" class="text-button" type="button">＋ Ajouter une voix</button>
+        </div>
+        <div id="validation-message" class="validation-message" role="status"></div>
+      </section>
+
+      <aside class="inspector-column" aria-label="Propriétés de la position sélectionnée">
+        <section class="inspector-card card">
+          <div class="inspector-heading"><div><p class="eyebrow">INSPECTEUR</p><h2>Position sélectionnée</h2></div><span class="inspect-icon">⌖</span></div>
+          <div id="selection-empty" class="selection-empty"><span>⌑</span><b>Aucune position sélectionnée</b><p>En mode Rendu, sélectionnez une note pour saisir ses paroles ou son mélisme.</p></div>
+          <div id="selection-details" hidden>
+            <div class="selection-path" id="selection-path"></div>
+            <label class="field-label" for="melisma-check">Mélisme</label>
+            <label class="check-row"><input id="melisma-check" type="checkbox"><span>Cette note continue la même syllabe</span></label>
+            <div class="field-divider"></div>
+            <label class="field-label" for="lyric-input">Parole à cette position</label>
+            <div class="couplet-controls"><select id="couplet-select" aria-label="Couplet de paroles"></select><button id="add-couplet" class="text-button" type="button">＋ Couplet</button><button id="remove-couplet" class="text-button" type="button" aria-label="Supprimer le couplet sélectionné">×</button></div>
+            <input id="lyric-input" class="text-input" type="text" placeholder="Saisir une syllabe…" maxlength="100">
+            <p class="field-help">Les paroles restent séparées. Pour le mélisme, vous pouvez entourer plusieurs notes avec `[ ]` dans la saisie clavier.</p>
+          </div>
+        </section>
+
+        <section class="inspector-card card modulation-card">
+          <div class="inspector-heading"><div><p class="eyebrow">TONALITÉ</p><h2>Changement de référence</h2></div><span class="key-icon">♯</span></div>
+          <p class="field-help">Optionnel. Le changement s’applique au début de la mesure choisie.</p>
+          <label class="field-label" for="modulation-measure">Mesure</label>
+          <select id="modulation-measure" class="full-select"></select>
+          <label class="field-label" for="modulation-tone">Nouvelle référence</label>
+          <div class="modulation-row"><select id="modulation-tone" class="full-select"></select><button id="set-modulation" class="button button-small" type="button">Définir</button></div>
+          <div id="modulation-list" class="modulation-list"></div>
+        </section>
+
+        <section class="inspector-card card guide-card">
+          <div class="inspector-heading"><div><p class="eyebrow">REPÈRE RAPIDE</p><h2>Division de l’unité</h2></div></div>
+          <div class="division-guide"><span>·</span><p><b>Point `.`</b><small>Parts égales de l’unité</small></p></div>
+          <div class="division-guide"><span>,</span><p><b>Virgule `,`</b><small>Divise chaque part</small></p></div>
+          <div class="division-guide"><span>!</span><p><b>Groupe de mesure</b><small>Petit trait vertical au rendu</small></p></div>
+        </section>
+      </aside>
+    </main>
+    <footer class="footer-note">MireDo · prototype local · enregistrement au format JSON</footer>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
