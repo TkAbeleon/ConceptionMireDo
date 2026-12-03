@@ -5,12 +5,26 @@
  * Les cellules vides, placées avant, entre et après ces marqueurs, sont éditables.
  * Le caractère '!' est uniquement une convention de discussion : le rendu utilise '|'.
  */
-const TEMPLATES = {
+/*
+ * Chaque tableau décrit les séparateurs FIXES entre les cellules de texte.
+ * ':' = séparateur d'unité Sol-fa.
+ * '|' = petite barre de groupe, correspondant au séparateur source '!' :
+ *       elle est dessinée dans une seule ligne, contrairement à la grande barre.
+ *
+ * Les modèles ci-dessous suivent les regroupements explicitement documentés
+ * dans « 05 - Rythme et durée » du dépôt ConceptionMireDo.
+ */
+const TEMPLATES = Object.freeze({
   '2/4': [':'],
-  '3/4': [':', ':', ':'],
+  '3/4': [':', ':'],
   '4/4': [':', '|', ':'],
-  '6/4': [':', ':', '|', ':', ':']
-};
+  '5/4': [':', ':', ':', ':'],
+  '6/4': [':', ':', '|', ':', ':'],
+  '7/4': [':', ':', ':', ':', ':', ':'],
+  '3/8': [':', ':'],
+  '6/8': [':', ':', '|', ':', ':'],
+  '9/8': [':', ':', '|', ':', ':', '|', ':', ':']
+});
 const MIN_LINES = 1;
 const MAX_LINES = 30;
 const MAX_MEASURES_PER_ADD = 30;
