@@ -42,9 +42,9 @@ export function parseVoiceNotation(source, voiceId) {
   };
 
   const closeMeasure = (bar) => {
-    // A separator at the end of a measure closes the preceding unit; it does
-    // not create an extra empty unit after the barline.
-    if (unitSource.trim()) flushUnit(true);
+    // A trailing separator opens the final (possibly empty) unit.
+    // The barline closes that unit; it never creates a unit after the bar.
+    if (unitSource.trim() || separatorPending) flushUnit(true);
     if (current.units.length) {
       current.endBar = bar;
       measures.push(current);
@@ -82,7 +82,7 @@ export function parseVoiceNotation(source, voiceId) {
     i += 1;
   }
 
-  if (unitSource.trim()) flushUnit(true);
+  if (unitSource.trim() || separatorPending) flushUnit(true);
   if (current.units.length) measures.push(current);
   return { measures, diagnostics };
 }
@@ -249,17 +249,22 @@ export function emptyMeasureNotation(signature, endBar = '|', separatorOverrides
     const override = separatorOverrides?.[index];
     return override === '!' || override === ':' ? override : defaultSeparatorForSignature(metric, index + 1);
   });
-  return `:${separators.join('')}:${endBar || '|'}`;
+  // The first ':' is the leading marker; the N-1 remaining separators
+  // divide exactly N empty units. The closing bar ends the last unit.
+  return `:${separators.join('')}${endBar || '|'}`;
 }
 
 function serializeVoiceMeasures(measures) {
   return measures.map((measure) => {
     const body = measure.units.map((unit, index) => {
       const next = measure.units[index + 1];
-      const separator = next ? (next.separatorBefore === '!' ? '!' : ':') : unit.raw === '' ? ':' : '';
+      const separator = next ? (next.separatorBefore === '!' ? '!' : ':') : '';
       return `${unit.raw ?? ''}${separator}`;
     }).join('');
     const emptyFirstUnit = measure.units[0]?.raw === '';
+    // A leading ':' is retained for a pickup/system continuation or to
+    // encode an empty first editor cell. There is no extra trailing ':':
+    // the barline closes the final unit.
     return `${measure.leadingColon || emptyFirstUnit ? ':' : ''}${body}${measure.endBar ?? '|'}`;
   }).join('');
 }
@@ -271,7 +276,8 @@ export function replaceUnitSource(source, measureIndex, unitIndex, raw) {
   while (measure.units.length <= unitIndex) {
     measure.units.push({ raw: '', separatorBefore: measure.units.length ? ':' : 'start' });
   }
-  if (unitIndex === 0 && measure.leadingColon && measure.units[0]?.raw === '') measure.leadingColon = false;
+  // Do not discard a leading separator when the first cell is filled:
+  // it can be a genuine pickup or a separator retained at a system break.
   measure.units[unitIndex].raw = String(raw ?? '').replace(/\s+/g, '');
   return serializeVoiceMeasures(measures);
 }
