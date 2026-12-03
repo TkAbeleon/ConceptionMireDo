@@ -135,16 +135,24 @@ function resizeScoreGrid(grid) {
   if (!grid) return;
   const tracks = [];
   for (const cell of grid.children) {
-    const column = Number(cell.style.gridColumn);
-    if (!column) continue;
-    const width = cell.classList.contains('notation-unit-cell')
-      ? Math.max(1.8, (cell.querySelector('[data-edit-unit]')?.dataset.source ?? cell.textContent ?? '').length * 0.61 + 0.55) * 21 + 6
-      : cell.classList.contains('notation-separator') ? 13
-      : cell.classList.contains('notation-major-bar') ? 16
-      : 78;
+    const column = Number.parseInt(cell.style.gridColumn, 10);
+    if (!Number.isFinite(column) || column < 1) continue;
+
+    let width = 17;
+    if (cell.classList.contains('notation-voice-label')) width = 78;
+    else if (cell.classList.contains('notation-brace')) width = 20;
+    else if (cell.classList.contains('notation-unit-cell')) {
+      const source = cell.querySelector('[data-edit-unit]')?.dataset.source ?? cell.textContent ?? '';
+      width = Math.max(78, source.length * 11.5 + 16);
+    } else if (cell.classList.contains('notation-lyric-cell')) {
+      width = Math.max(78, (cell.textContent ?? '').length * 7 + 12);
+    } else if (cell.classList.contains('notation-separator') || cell.classList.contains('notation-major-bar')) {
+      width = 17;
+    }
+
     tracks[column - 1] = Math.max(tracks[column - 1] ?? 0, width);
   }
-  grid.style.gridTemplateColumns = tracks.map((width, index) => `${index === 0 ? 78 : width || 13}px`).join(' ');
+  grid.style.gridTemplateColumns = tracks.map((width) => `${width || 17}px`).join(' ');
 }
 
 elements.score.addEventListener('focus', (event) => {
