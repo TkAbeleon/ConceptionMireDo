@@ -376,6 +376,7 @@ export function rebuildPartitionFromNotation(partition) {
       units,
       leadingColon: firstParsed?.leadingColon ?? false,
       leadingColonByVoice: Object.fromEntries(partition.voices.map((voice) => [voice.id, Boolean(parsedVoices.get(voice.id)?.[measureIndex]?.leadingColon)])),
+      syntheticLeadingColon: Boolean(prior?.syntheticLeadingColon),
       endBar: firstParsed?.endBar ?? '|',
     };
   });
