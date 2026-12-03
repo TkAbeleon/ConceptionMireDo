@@ -1,49 +1,90 @@
 # MireDo v1 — prototype HTML/CSS/JS
 
-Prototype autonome de saisie et de rendu de partitions en notation Tonic Sol-fa. Il reprend le système de fichier MireDo décrit dans la documentation du dépôt et conserve une source textuelle par voix dans le JSON.
+Prototype autonome de saisie et de rendu de partitions en notation Tonic Sol-fa. Il conserve une source textuelle par voix et un modèle temporel interprété dans le JSON MireDo de travail v0.1. Le format natif `.mrd` définitif reste à concevoir ; ce prototype n’en fige pas le schéma.
 
 ## Utilisation
 
-Ouvrir `index.html` dans un navigateur moderne. Le mode **Rendu** montre la partition en systèmes. En mode **Édition**, les mêmes cellules de la partition deviennent saisissables directement. Le curseur suit les conventions de la grille Solfamaxa: `Tab` passe à l’unité suivante et `Entrée` à la même unité de la voix suivante. La signature choisie dans « Nouvelle mesure » s’applique à la prochaine mesure ajoutée; chaque mesure garde ensuite sa propre signature et sa structure. Les données sont conservées comme brouillon local et peuvent être ouvertes ou enregistrées dans un fichier `.json` MireDo.
+Ouvrir `index.html` dans un navigateur moderne. Le mode **Rendu** affiche la partition en systèmes. En mode **Édition**, les cellules d’unité deviennent directement éditables. `Tab` passe à l’unité suivante et `Entrée` à la même unité de la voix suivante.
 
-## Saisie clavier v1
+La signature choisie dans « Signature suivante » s’applique à la prochaine mesure ajoutée. Chaque mesure conserve sa propre signature. La référence tonale est déclarée séparément de la signature et ne détermine pas automatiquement le mode majeur ou mineur.
 
-Notes acceptées: `d di r ri m f fi s si l ta t`. Les syllabes sont reconnues avec `di`, `ri`, `fi`, `si` et `ta` avant les notes d’une lettre.
+Les données sont conservées comme brouillon local et peuvent être ouvertes ou enregistrées au format JSON de travail MireDo.
 
-- `s1` écrit la note `s` à l’octave supérieure 1; le rendu affiche `s'`.
-- `d_1` écrit la note `d` à l’octave inférieure 1; le rendu affiche `d,`.
-- `.` divise l’unité en parts égales; `,` divise chaque part en sous-parts égales.
-- `:` termine une unité; `!` termine une unité et sépare visuellement deux groupes par un petit trait vertical.
-- `|` termine une mesure et `||` termine une mesure par une barre double.
-- `-` représente une prolongation. Une suite entre `[` et `]` est marquée comme mélisme.
-- Les espaces et retours à la ligne sont ignorés. Les caractères inconnus sont signalés sous l’éditeur.
+## Rendu de la partition
 
-Exemples de source:
+Le rendu reprend le principe de grille établi dans `generateur-tableaux-rythmiques/` :
 
-```text
-: d.r :
-:r ,f .m ,s :
-|d:d!d:d|
-```
+- chaque unité native dispose d’une cellule distincte ;
+- les cellules de saisie sont encadrées et indépendantes pour chaque voix ;
+- les séparateurs `:` et `!` occupent des colonnes fixes alignées entre les voix ;
+- `!` est rendu comme une petite barre verticale, sans remplacer le caractère source ;
+- la barre de mesure est une colonne verticale commune traversant toutes les voix du système ;
+- le crochet de système est affiché par défaut et peut être masqué ;
+- les paroles restent alignées sous les unités et distinctes des événements musicaux.
 
-Le moteur répartit les événements à intervalles rationnels, afin que les positions restent stables dans le JSON. `.` et `,` changent la durée/position des événements selon la logique du parseur MireDo Studio; ils ne sont pas remplacés par une grille de notes indépendante.
+Ces éléments sont des choix de rendu. Ils ne créent pas une nouvelle syntaxe Sol-fa et ne changent pas les durées musicales. Les séparateurs conservés au début d’un passage sont distingués des préfixes techniques des mesures vides.
 
-## Organisation du code
+## Saisie Tonic Sol-fa
 
-- `src/domain/notation.js`: lecture de la source, durées, octaves et reconstruction des mesures.
-- `src/domain/model.js`: modèle de partition, paroles, voix, tonalités et conversion JSON.
-- `src/domain/pitch.js`: référence tonale et codes numériques d’événements.
-- `src/ui/render.js`: rendu traditionnel des notes, séparateurs, mesures et paroles.
-- `src/services/json-files.js`: brouillon local, ouverture et enregistrement JSON.
-- `src/app.js`: événements de l’interface et synchronisation du modèle.
-- `styles/main.css`: présentation de l’éditeur et de la feuille Sol-fa.
+Le parseur reconnaît les degrés et les formes chromatiques implémentées dans `src/domain/pitch.js`, notamment `d`, `di`, `r`, `ri`, `m`, `mi`, `f`, `fa`, `fi`, `s`, `se`, `sa`, `so`, `si`, `l`, `le`, `te`, `t`, `ti` et `to`. L’alias `ta` reste accepté pour préserver les brouillons v1 existants.
+
+La graphie saisie est conservée. Des graphies enharmoniques peuvent partager une hauteur numérique, mais MireDo ne remplace pas automatiquement une graphie par une autre.
+
+- `s1` écrit `s` une octave plus haut ; l’affichage utilise `s¹`.
+- `d_1` écrit `d` une octave plus bas ; l’affichage utilise `d₁`.
+- `.` divise l’unité en deux moitiés égales.
+- `,` subdivise une moitié déjà créée par le point.
+- `:` sépare les unités natives.
+- `!` sépare les groupes égaux de mesure lorsque la disposition le prévoit.
+- `|` termine une mesure ; `||` marque une double barre.
+- `-` prolonge la note précédente ; une suite entre `[` et `]` est marquée comme mélisme.
+
+Les signes autonomes `♮`, `♯` et `♭` ne sont pas introduits comme altérations des notes Sol-fa. Les références tonales peuvent utiliser `b` et `#` selon la convention documentée.
+
+## Regroupements rythmiques par défaut
+
+La signature et la disposition sont deux notions distinctes. Les regroupements par défaut intégrés suivent les exemples explicitement documentés :
+
+| Signature | Unités principales | Petites barres |
+|---|---:|---:|
+| 2/4 | 2 | aucune |
+| 3/4 | 3 | aucune |
+| 4/4 | 4 | après la 2e unité |
+| 5/4 | 5 | aucune |
+| 6/4 | 6 | après la 3e unité |
+| 7/4 | 7 | aucune |
+| 3/8 | 3 | aucune |
+| 6/8 | 6 | après la 3e unité |
+| 9/8 | 9 | après les 3e et 6e unités |
+
+Les dispositions alternatives globales ne sont pas encore exposées dans l’interface v1. Aucun regroupement non documenté n’est inventé.
+
+## Règles temporelles et limites connues
+
+Les positions et les durées utilisent des fractions entières exactes et un dénominateur commun conservé par unité. Les silences et les prolongations sont distingués des hauteurs dans le modèle. Les prolongations peuvent traverser les séparateurs d’unité et les barres de mesure.
+
+La répartition implicite sans `.` ni `,` partage l’unité entre les notes et les prolongations ; elle ne permet pas d’insérer un silence. Les portions vides délimitées par une subdivision explicite représentent des silences.
+
+La documentation n’a pas encore tranché toutes les combinaisons de groupes non binaires, subdivisions, silences et prolongations. Le prototype n’invente pas de règle générale pour ces cas ouverts.
 
 ## Structure de fichier
 
-Le fichier enregistré garde `document.format: "mrd"` et la version `0.1`. La partition conserve ses métadonnées, voix, mesures, paroles, annotations et mise en page. `partition.notation.sourceByVoice` contient le texte saisi pour chaque voix; les unités contiennent aussi les événements normalisés avec leurs positions fractionnaires.
+Le JSON enregistré conserve `document.format: "mrd"`, la version de travail `0.1`, les métadonnées, les voix, les mesures communes, les unités, les positions fractionnaires, les paroles, les annotations, la mise en page et `partition.notation.sourceByVoice`.
 
-La source par voix fait foi pour l’édition. Les événements normalisés sont conservés pour rendre la partition et permettre à d’autres outils MireDo de travailler sur les positions musicales sans reparcourir le texte. Pour une mesure vide, les unités vides restent présentes dans la source: leurs cellules peuvent être remplies indépendamment. En 4/4 et 6/4, le séparateur `!` est placé au milieu de la mesure; il se rend comme petite barre sur la voix concernée. Les grandes barres de fin de mesure traversent toutes les voix.
+La source par voix reste la référence éditoriale pour l’ouverture en mode édition. Les événements analysés permettent au rendu et aux autres composants de travailler sur les positions sans perdre les graphies originales. Les propriétés calculées ne remplacent pas la notation écrite.
 
-## Repères tirés de la plateforme de référence
+Le format natif `.mrd` n’est pas encore un schéma normatif. Toute évolution de la sérialisation doit rester conforme aux documents de référence du dépôt.
 
-La page Solfamaxa et le dossier `generateur-tableaux-rythmiques/` servent de références visuelles. Le générateur montre clairement le principe de colonnes fixes: les séparateurs occupent leurs propres colonnes et les grandes barres traversent les lignes. Solfamaxa montre les voix et les paroles alignées en systèmes. Ces références guident seulement la présentation et l’édition sur place; le générateur accepte du texte libre et son modèle de données n’est pas repris. MireDo conserve sa notation et son format de fichier, ainsi que ses séparateurs `.` et `,` définis par la documentation.
+## Tests
+
+Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous les modules JavaScript puis lance les tests du parseur et des correspondances de hauteur.
+
+## Organisation du code
+
+- `src/domain/notation.js` : lecture de la source, durées, octaves, séparateurs et reconstruction.
+- `src/domain/model.js` : partition, voix, paroles, annotations et conversion JSON.
+- `src/domain/pitch.js` : correspondances Sol-fa, codes numériques et rendu des octaves.
+- `src/ui/render.js` : grille partagée, cellules, barres, crochet, notes et paroles.
+- `src/services/json-files.js` : brouillon local, ouverture et enregistrement JSON.
+- `src/app.js` : événements de l’interface et synchronisation du modèle.
+- `styles/main.css` : style du compositeur et rendu de partition.
