@@ -1,0 +1,632 @@
+// Interface MireDo v2 : événements et synchronisation du modèle.
+//
+// Paroles : le texte est aligné dans la cellule de chaque unité. En mode
+// Édition, il se saisit directement dans la cellule sous l'unité (Tab passe à
+// l'unité suivante, Entrée à la même unité de la voix suivante). L'inspecteur
+// reste disponible : il écrit dans la cellule de l'unité sélectionnée.
+// Lecteur : lecture / pause / arrêt, tempo, volume, voix muettes et suivi
+// visuel de la note en cours, via l'API Web Audio (bibliothèque du projet).
+import { REFERENCES } from './domain/pitch.js';
+import {
+  addCouplet, addModulation, addVoice, eventAt, lyricAt, removeCouplet,
+  removeVoice, setLyric, setMelisma, createPartition,
+} from './domain/model.js';
+import {
+  emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
+  replaceUnitSource, traditionalPitch,
+} from './domain/notation.js';
+import { renderScore } from './ui/render.js';
+import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
+import { createMireDoPlayer } from './services/player.js';
+
+const $ = (selector) => document.querySelector(selector);
+const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[char]));
+const elements = {
+  score: $('#score'), summary: $('#score-summary'), modulationMeasure: $('#modulation-measure'),
+  title: $('#title-input'), status: $('#save-status'), selectionEmpty: $('#selection-empty'),
+  selectionDetails: $('#selection-details'), selectionPath: $('#selection-path'),
+  melisma: $('#melisma-check'), lyric: $('#lyric-input'), hint: $('#tool-hint'),
+  message: $('#validation-message'), modulationList: $('#modulation-list'), bracket: $('#show-bracket'),
+  playerPlay: $('#player-play'), playerStop: $('#player-stop'), playerVoices: $('#player-voices'),
+  playerPosition: $('#player-position'), playerProgress: $('#player-progress-fill'),
+};
+
+let partition = restoreLocal() ?? createPartition();
+let selection = null;
+let selectedCouplet = 1;
+let saveTimer = null;
+rebuildPartitionFromNotation(partition);
+
+// Lecteur audio : l'état courant de la partition est lu au démarrage.
+const player = createMireDoPlayer({ getPartition: () => partition, onStateChange: renderPlayerState });
+let playbackFrameHandle = null;
+let highlightedNotes = [];
+
+function initializeControls() {
+  $('#reference-tone').innerHTML = REFERENCES.map((tone) => `<option value="${tone}">${tone}</option>`).join('');
+  $('#modulation-tone').innerHTML = REFERENCES.map((tone) => `<option value="${tone}">${tone}</option>`).join('');
+  $('#time-numerator').innerHTML = Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+  $('#time-denominator').innerHTML = [2, 4, 8, 16].map((value) => `<option value="${value}">${value}</option>`).join('');
+  $('#title-input').value = partition.title;
+  $('#reference-tone').value = partition.metadata.referenceTone ?? 'C';
+  const signature = partition.metadata.timeSignature ?? partition.measures[0]?.signature ?? { numerator: 4, denominator: 4 };
+  $('#time-numerator').value = String(signature.numerator);
+  $('#time-denominator').value = String(signature.denominator);
+  elements.bracket.checked = partition.layout?.barline?.showBracket !== false;
+  renderAll();
+}
+
+function renderAll() {
+  renderScore(partition, selection, elements, selectedCouplet);
+  renderSelection();
+  renderCoupletSelect();
+  renderModulations();
+  renderDiagnostics();
+  renderPlayerVoices();
+  elements.title.value = partition.title;
+}
+
+function renderSelection() {
+  const event = eventAt(partition, selection);
+  elements.selectionEmpty.hidden = Boolean(selection);
+  elements.selectionDetails.hidden = !selection;
+  if (!selection) return;
+  const measure = partition.measures[selection.measureIndex];
+  const unit = measure?.units[selection.unitIndex];
+  const voice = partition.voices.find((item) => item.id === selection.voiceId);
+  elements.selectionPath.textContent = `Mesure ${measure?.index ?? '?'} / unité ${unit?.index ?? '?'} / ${voice?.name ?? 'Voix'} / ${selection.position}`;
+  elements.melisma.disabled = event?.kind !== 'note';
+  elements.melisma.checked = Boolean(event?.melisma);
+  // La parole de la sélection est celle de sa cellule (mesure + unité).
+  elements.lyric.value = lyricAt(partition, selection, selectedCouplet);
+}
+
+function renderCoupletSelect() {
+  const ids = [...new Set(partition.lyrics.couplets.map((item) => Number(item.id)))].sort((a, b) => a - b);
+  if (!ids.includes(selectedCouplet)) selectedCouplet = ids[0] ?? 1;
+  $('#couplet-select').innerHTML = ids.map((id) =>
+    `<option value="${id}" ${id === selectedCouplet ? 'selected' : ''}>Couplet ${id}</option>`).join('');
+}
+
+function renderModulations() {
+  elements.modulationMeasure.innerHTML = partition.measures
+    .map((measure) => `<option value="${measure.index}">Mesure ${measure.index}</option>`).join('');
+  elements.modulationList.innerHTML = partition.annotations
+    .filter((item) => item.type === 'modulation')
+    .sort((a, b) => a.measure - b.measure)
+    .map((item) => `<div class="modulation-item"><span>Mesure ${item.measure} · ${html(item.value.referenceTone)}</span><button type="button" data-clear-modulation="${item.measure}" aria-label="Supprimer ce changement">×</button></div>`)
+    .join('');
+}
+
+function renderDiagnostics() {
+  elements.message.textContent = (partition.diagnostics ?? []).map((item) => `${item.voiceId} : ${item.message}`).join('\n');
+}
+
+// ---- Lecteur audio --------------------------------------------------------
+
+function renderPlayerVoices() {
+  elements.playerVoices.innerHTML = partition.voices.map((voice) => {
+    const muted = player.isVoiceMuted(voice.id);
+    return `<label class="player-voice ${muted ? 'is-muted' : ''}"><input type="checkbox" data-player-voice="${html(voice.id)}" ${muted ? '' : 'checked'}><span>${html(voice.name)}</span></label>`;
+  }).join('');
+}
+
+function renderPlayerState(state) {
+  elements.playerPlay.classList.toggle('is-playing', state.playing);
+  elements.playerPlay.setAttribute('aria-label', state.playing ? 'Mettre en pause' : 'Lire la partition');
+  if (state.playing) startPlaybackLoop();
+  else stopPlaybackLoop();
+  if (!state.hasNotes) {
+    elements.playerPosition.textContent = 'Aucune note à lire';
+    elements.playerProgress.style.width = '0%';
+    return;
+  }
+  if (state.playing) return;
+  clearPlaybackHighlight();
+  const measureLabel = state.measureIndex
+    ? `mesure ${state.measureIndex}${state.unitNumber ? ` · unité ${state.unitNumber}` : ''}` : 'mesure 1';
+  if (state.beat > 0) {
+    elements.playerPosition.textContent = `En pause · ${measureLabel}`;
+    elements.playerProgress.style.width = `${(state.progress * 100).toFixed(1)}%`;
+  } else {
+    elements.playerPosition.textContent = 'Prêt · mesure 1';
+    elements.playerProgress.style.width = '0%';
+  }
+}
+
+function startPlaybackLoop() {
+  if (playbackFrameHandle != null) return;
+  const frame = () => {
+    if (!player.isPlaying()) {
+      playbackFrameHandle = null;
+      return;
+    }
+    const position = player.position();
+    highlightPlayback(position.beat);
+    elements.playerPosition.textContent = `Lecture · mesure ${position.measureIndex ?? 1}${position.unitNumber ? ` · unité ${position.unitNumber}` : ''}`;
+    elements.playerProgress.style.width = `${(position.progress * 100).toFixed(1)}%`;
+    playbackFrameHandle = requestAnimationFrame(frame);
+  };
+  playbackFrameHandle = requestAnimationFrame(frame);
+}
+
+function stopPlaybackLoop() {
+  if (playbackFrameHandle == null) return;
+  cancelAnimationFrame(playbackFrameHandle);
+  playbackFrameHandle = null;
+}
+
+function noteElementFor(note) {
+  return elements.score.querySelector(
+    `[data-note][data-voice="${CSS.escape(note.voiceId)}"][data-measure="${note.measureIndex}"][data-unit="${note.unitIndex}"][data-position="${CSS.escape(note.position)}"]`
+  );
+}
+
+function highlightPlayback(beat) {
+  const snapshot = player.snapshot();
+  if (!snapshot) return;
+  const audible = snapshot.notes.filter((note) =>
+    note.startBeats <= beat + 1e-9 && beat < note.startBeats + note.durationBeats && !player.isVoiceMuted(note.voiceId)
+  );
+  const keys = new Set(audible.map((note) => `${note.voiceId}|${note.measureIndex}|${note.unitIndex}|${note.position}`));
+  for (const item of highlightedNotes) {
+    if (!keys.has(item.key)) item.element.classList.remove('playing-note');
+  }
+  highlightedNotes = highlightedNotes.filter((item) => keys.has(item.key));
+  for (const note of audible) {
+    const key = `${note.voiceId}|${note.measureIndex}|${note.unitIndex}|${note.position}`;
+    if (highlightedNotes.some((item) => item.key === key)) continue;
+    const element = noteElementFor(note);
+    if (element) {
+      element.classList.add('playing-note');
+      highlightedNotes.push({ key, element });
+    }
+  }
+}
+
+function clearPlaybackHighlight() {
+  for (const item of highlightedNotes) item.element.classList.remove('playing-note');
+  highlightedNotes = [];
+}
+
+// ---- Statut et brouillon local --------------------------------------------
+
+function setStatus(message, kind = '') {
+  elements.status.textContent = message;
+  elements.status.className = `save-status ${kind}`;
+}
+
+function changed() {
+  clearTimeout(saveTimer);
+  try {
+    saveToLocal(partition);
+    setStatus('Brouillon local · fichier à enregistrer', 'saved');
+  } catch {
+    setStatus('Enregistrez le fichier JSON', 'error');
+  }
+  saveTimer = setTimeout(() => setStatus('Modifications non enregistrées'), 1800);
+}
+
+// ---- Cellules de saisie Sol-fa --------------------------------------------
+
+function commitUnitCell(cell) {
+  const voiceId = cell.dataset.voice;
+  const measureIndex = Number(cell.dataset.measure);
+  const unitIndex = Number(cell.dataset.unit);
+  const raw = cell.dataset.source ?? (cell.innerText ?? cell.textContent ?? '').replace(/\s+/g, '');
+  partition.sourceByVoice[voiceId] = replaceUnitSource(partition.sourceByVoice[voiceId] ?? '', measureIndex, unitIndex, raw);
+  rebuildPartitionFromNotation(partition);
+  renderDiagnostics();
+  changed();
+}
+
+function displayUnitText(cell) {
+  const voice = partition.measures[Number(cell.dataset.measure)]?.units[Number(cell.dataset.unit)]?.voices[cell.dataset.voice];
+  return (voice?.tokens ?? []).map((token) =>
+    token.type === 'note' ? traditionalPitch(token) : token.type === 'hold' ? '–' : token.written).join('');
+}
+
+// ---- Cellules de paroles : texte aligné dans la cellule de chaque unité ----
+
+function lyricSelection(cell) {
+  return {
+    measureIndex: Number(cell.dataset.measure),
+    unitIndex: Number(cell.dataset.unit),
+    voiceId: cell.dataset.voice,
+    position: '0/1',
+  };
+}
+
+function commitLyricCell(cell) {
+  const text = (cell.innerText ?? cell.textContent ?? '').replace(/\s+/g, ' ').trim();
+  setLyric(partition, lyricSelection(cell), text, selectedCouplet);
+  changed();
+}
+
+function lyricDisplayText(cell) {
+  return lyricAt(partition, lyricSelection(cell), selectedCouplet);
+}
+
+function lyricCells() {
+  return [...elements.score.querySelectorAll('[data-lyric-unit]')];
+}
+
+function adjacentLyricCell(cell, direction) {
+  const cells = lyricCells().filter((item) => item.dataset.voice === cell.dataset.voice);
+  const index = cells.indexOf(cell);
+  return cells[index + direction] ?? null;
+}
+
+function adjacentLyricVoiceCell(cell, direction) {
+  const cells = lyricCells().filter((item) =>
+    item.dataset.measure === cell.dataset.measure && item.dataset.unit === cell.dataset.unit
+  );
+  const index = cells.indexOf(cell);
+  return cells[index + direction] ?? null;
+}
+
+function editorCells() {
+  return [...elements.score.querySelectorAll('[data-edit-unit]')];
+}
+
+function focusCell(cell) {
+  if (!cell) return;
+  cell.focus();
+  const selectionRange = document.createRange();
+  selectionRange.selectNodeContents(cell);
+  selectionRange.collapse(false);
+  const browserSelection = window.getSelection();
+  browserSelection?.removeAllRanges();
+  browserSelection?.addRange(selectionRange);
+}
+
+function adjacentCell(cell, direction) {
+  const cells = editorCells().filter((item) => item.dataset.voice === cell.dataset.voice);
+  const index = cells.indexOf(cell);
+  return cells[index + direction] ?? null;
+}
+
+// ---- Événements de la grille ----------------------------------------------
+
+elements.score.addEventListener('input', (event) => {
+  const cell = event.target.closest('[data-edit-unit]');
+  if (cell) {
+    cell.dataset.source = (cell.innerText ?? cell.textContent ?? '').replace(/\s+/g, '');
+    commitUnitCell(cell);
+    resizeScoreGrid(cell.closest('.notation-system-rows'));
+    return;
+  }
+  const lyricCell = event.target.closest('[data-lyric-unit]');
+  if (lyricCell) {
+    commitLyricCell(lyricCell);
+    resizeScoreGrid(lyricCell.closest('.notation-system-rows'));
+  }
+});
+
+function resizeScoreGrid(grid) {
+  if (!grid) return;
+  const tracks = [];
+  for (const cell of grid.children) {
+    const column = Number.parseInt(cell.style.gridColumn, 10);
+    if (!Number.isFinite(column) || column < 1) continue;
+
+    let width = 17;
+    if (cell.classList.contains('notation-voice-label')) width = 78;
+    else if (cell.classList.contains('notation-brace')) width = 20;
+    else if (cell.classList.contains('notation-unit-cell')) {
+      const source = cell.querySelector('[data-edit-unit]')?.dataset.source ?? cell.textContent ?? '';
+      width = Math.max(78, source.length * 11.5 + 16);
+    } else if (cell.classList.contains('notation-lyric-cell')) {
+      width = Math.max(78, (cell.textContent ?? '').length * 7 + 12);
+    } else if (cell.classList.contains('notation-separator') || cell.classList.contains('notation-major-bar')) {
+      width = 17;
+    }
+
+    tracks[column - 1] = Math.max(tracks[column - 1] ?? 0, width);
+  }
+  grid.style.gridTemplateColumns = tracks.map((width) => `${width || 17}px`).join(' ');
+}
+
+elements.score.addEventListener('focus', (event) => {
+  const cell = event.target.closest('[data-edit-unit]');
+  if (!cell) return;
+  cell.textContent = cell.dataset.source ?? '';
+  focusCell(cell);
+}, true);
+
+elements.score.addEventListener('keydown', (event) => {
+  const lyricCell = event.target.closest('[data-lyric-unit]');
+  if (lyricCell) {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      commitLyricCell(lyricCell);
+      focusCell(adjacentLyricCell(lyricCell, event.shiftKey ? -1 : 1));
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      commitLyricCell(lyricCell);
+      focusCell(adjacentLyricVoiceCell(lyricCell, event.shiftKey ? -1 : 1));
+    }
+    return;
+  }
+  const cell = event.target.closest('[data-edit-unit]');
+  if (!cell) return;
+  const measureIndex = Number(cell.dataset.measure);
+  const unitIndex = Number(cell.dataset.unit);
+  const voiceIndex = partition.voices.findIndex((voice) => voice.id === cell.dataset.voice);
+  let target = null;
+
+  if (event.key === ':' || event.key === '!') {
+    event.preventDefault();
+    commitUnitCell(cell);
+    // Les séparateurs : et ! structurent la mesure commune :
+    // une action depuis une voix est propagée à toutes les voix.
+    for (const voice of partition.voices) {
+      const source = partition.sourceByVoice[voice.id] ?? '';
+      partition.sourceByVoice[voice.id] = replaceUnitSeparator(source, measureIndex, unitIndex, event.key);
+    }
+    rebuildPartitionFromNotation(partition);
+    renderScore(partition, selection, elements, selectedCouplet);
+    target = elements.score.querySelector(`[data-edit-unit][data-voice="${cell.dataset.voice}"][data-measure="${measureIndex}"][data-unit="${unitIndex + 1}"]`);
+    focusCell(target);
+    renderDiagnostics();
+    changed();
+    return;
+  }
+  if (event.key === 'Tab') {
+    event.preventDefault();
+    commitUnitCell(cell);
+    target = adjacentCell(cell, event.shiftKey ? -1 : 1);
+  } else if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    commitUnitCell(cell);
+    const direction = event.key === 'ArrowUp' ? -1 : 1;
+    let targetVoice = partition.voices[voiceIndex + direction];
+    let targetMeasure = measureIndex;
+    if (!targetVoice && event.key === 'Enter' && direction > 0) {
+      targetMeasure += 1;
+      targetVoice = partition.voices[0];
+    } else if (!targetVoice && event.key === 'Enter' && direction < 0) {
+      targetMeasure = Math.max(0, measureIndex - 1);
+      targetVoice = partition.voices[partition.voices.length - 1];
+    }
+    target = editorCells().find((item) =>
+      item.dataset.voice === targetVoice?.id
+      && item.dataset.measure === String(targetMeasure)
+      && item.dataset.unit === String(unitIndex)) ?? null;
+  }
+  if (target) focusCell(target);
+});
+
+elements.score.addEventListener('blur', (event) => {
+  const cell = event.target.closest('[data-edit-unit]');
+  if (cell) {
+    commitUnitCell(cell);
+    cell.textContent = displayUnitText(cell);
+    return;
+  }
+  const lyricCell = event.target.closest('[data-lyric-unit]');
+  if (lyricCell) {
+    commitLyricCell(lyricCell);
+    lyricCell.textContent = lyricDisplayText(lyricCell);
+  }
+}, true);
+
+elements.score.addEventListener('click', (event) => {
+  const note = event.target.closest('[data-note]');
+  if (note) {
+    selection = {
+      measureIndex: Number(note.dataset.measure), unitIndex: Number(note.dataset.unit),
+      voiceId: note.dataset.voice, position: note.dataset.position,
+    };
+    renderScore(partition, selection, elements, selectedCouplet);
+    renderSelection();
+    return;
+  }
+  const removeVoiceButton = event.target.closest('[data-remove-voice]');
+  if (removeVoiceButton) removeVoiceFromPartition(removeVoiceButton.dataset.removeVoice);
+});
+
+function removeVoiceFromPartition(voiceId) {
+  if (partition.voices.length <= 1) return;
+  if (hasVoiceContent(voiceId) && !window.confirm('Cette voix contient des notes ou des paroles. Supprimer la voix ?')) return;
+  removeVoice(partition, voiceId);
+  selection = null;
+  rebuildPartitionFromNotation(partition);
+  renderAll();
+  changed();
+}
+
+function hasVoiceContent(voiceId) {
+  const hasEvents = partition.measures.some((measure) => measure.units.some((unit) =>
+    Object.values(unit.voices[voiceId]?.events ?? {}).some((event) => event?.kind === 'note')));
+  return hasEvents || partition.lyrics.couplets.some((couplet) => couplet.voice === voiceId && couplet.entries.length > 0);
+}
+
+// ---- Inspecteur : mélisme et parole de l'unité ----------------------------
+
+elements.melisma.addEventListener('change', () => {
+  setMelisma(partition, selection, elements.melisma.checked);
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+
+// La parole saisie ici est écrite dans la cellule de l'unité sélectionnée.
+elements.lyric.addEventListener('input', () => {
+  setLyric(partition, selection, elements.lyric.value, selectedCouplet);
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+
+$('#couplet-select').addEventListener('change', (event) => {
+  selectedCouplet = Number(event.target.value);
+  renderScore(partition, selection, elements, selectedCouplet);
+  renderSelection();
+});
+
+$('#add-couplet').addEventListener('click', () => {
+  selectedCouplet = addCouplet(partition);
+  renderAll();
+  changed();
+});
+
+$('#remove-couplet').addEventListener('click', () => {
+  if (!window.confirm(`Supprimer le couplet ${selectedCouplet} et ses paroles ?`)) return;
+  if (removeCouplet(partition, selectedCouplet)) {
+    selectedCouplet = Math.min(selectedCouplet, ...partition.lyrics.couplets.map((item) => Number(item.id)));
+    renderAll();
+    changed();
+  }
+});
+
+// ---- Réglages du document --------------------------------------------------
+
+$('#title-input').addEventListener('input', () => { partition.title = $('#title-input').value; changed(); });
+$('#reference-tone').addEventListener('change', (event) => {
+  partition.metadata.referenceTone = event.target.value;
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+$('#time-numerator').addEventListener('change', updateSignature);
+$('#time-denominator').addEventListener('change', updateSignature);
+function updateSignature() {
+  const numerator = Number($('#time-numerator').value);
+  const denominator = Number($('#time-denominator').value);
+  partition.metadata.timeSignature = { numerator, denominator };
+  changed();
+}
+
+$('#add-voice').addEventListener('click', () => {
+  addVoice(partition);
+  rebuildPartitionFromNotation(partition);
+  renderAll();
+  changed();
+});
+
+$('#add-measure').addEventListener('click', () => {
+  const signature = partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
+  const emptyMeasure = emptyMeasureNotation(signature);
+  for (const voice of partition.voices) {
+    partition.sourceByVoice[voice.id] = `${partition.sourceByVoice[voice.id] ?? ''}${emptyMeasure}`;
+  }
+  rebuildPartitionFromNotation(partition);
+  const createdMeasure = partition.measures[partition.measures.length - 1];
+  if (createdMeasure) createdMeasure.syntheticLeadingColon = true;
+  renderAll();
+  changed();
+});
+
+$('#set-modulation').addEventListener('click', () => {
+  addModulation(partition, Number(elements.modulationMeasure.value), $('#modulation-tone').value);
+  renderScore(partition, selection, elements, selectedCouplet);
+  renderModulations();
+  changed();
+});
+
+elements.modulationList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-clear-modulation]');
+  if (!button) return;
+  partition.annotations = partition.annotations
+    .filter((item) => !(item.type === 'modulation' && item.measure === Number(button.dataset.clearModulation)));
+  renderScore(partition, selection, elements, selectedCouplet);
+  renderModulations();
+  changed();
+});
+
+// ---- Lecteur audio : transport, tempo, volume et voix ----------------------
+
+elements.playerPlay.addEventListener('click', () => {
+  if (player.isPlaying()) player.pause();
+  else {
+    try { player.play(); }
+    catch (error) { elements.message.textContent = error.message || 'Lecture impossible dans ce navigateur.'; }
+  }
+});
+elements.playerStop.addEventListener('click', () => player.stop());
+$('#player-bpm').addEventListener('change', (event) => player.setBpm(Number(event.target.value)));
+$('#player-volume').addEventListener('input', (event) => player.setVolume(Number(event.target.value) / 100));
+elements.playerVoices.addEventListener('change', (event) => {
+  const checkbox = event.target.closest('[data-player-voice]');
+  if (!checkbox) return;
+  player.setVoiceMuted(checkbox.dataset.playerVoice, !checkbox.checked);
+  renderPlayerVoices();
+});
+
+// ---- Modes d'affichage ------------------------------------------------------
+
+function setMode(mode) {
+  const editing = mode === 'edit';
+  elements.score.dataset.mode = editing ? 'edit' : 'render';
+  $('#mode-edit').classList.toggle('active', editing);
+  $('#mode-render').classList.toggle('active', !editing);
+  $('#mode-edit').setAttribute('aria-pressed', String(editing));
+  $('#mode-render').setAttribute('aria-pressed', String(!editing));
+  elements.hint.textContent = editing
+    ? 'Cellules encadrées : saisie Sol-fa et paroles directement dans les cellules. Tab change d’unité, Entrée change de voix. : et ! restent des séparateurs communs.'
+    : 'Rendu Sol-fa : notes, silences, prolongations, graphies originales et paroles alignées sous chaque unité.';
+  renderScore(partition, selection, elements, selectedCouplet);
+}
+$('#mode-render').addEventListener('click', () => setMode('render'));
+$('#mode-edit').addEventListener('click', () => setMode('edit'));
+
+elements.bracket.addEventListener('change', () => {
+  partition.layout ??= {};
+  partition.layout.barline ??= {};
+  partition.layout.barline.showBracket = elements.bracket.checked;
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+
+// ---- Ouverture et enregistrement ------------------------------------------
+
+$('#open-file').addEventListener('click', async () => {
+  try {
+    const selectedFile = await chooseJsonFile();
+    if (selectedFile) loadPartition(selectedFile.partition, selectedFile.name);
+    else $('#file-input').click();
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      elements.message.textContent = error.message || 'Impossible de lire ce fichier JSON.';
+      setStatus('Erreur d’ouverture', 'error');
+    }
+  }
+});
+
+$('#file-input').addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try { loadPartition(await openJson(file), file.name); }
+  catch (error) {
+    elements.message.textContent = error.message || 'Impossible de lire ce fichier JSON.';
+    setStatus('Erreur d’ouverture', 'error');
+  }
+  event.target.value = '';
+});
+
+function loadPartition(loaded, name) {
+  partition = loaded;
+  selection = null;
+  selectedCouplet = 1;
+  rebuildPartitionFromNotation(partition);
+  initializeControls();
+  changed();
+  setStatus(`Ouvert · ${name}`, 'saved');
+}
+
+$('#save-file').addEventListener('click', async () => {
+  try {
+    const safeName = (partition.title || 'partition-miredo').trim()
+      .replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'partition-miredo';
+    const result = await saveJson(partition, `${safeName}.json`);
+    setStatus(`${result.mode === 'saved' ? 'Enregistré' : 'Téléchargé'} · ${result.name}`, 'saved');
+  } catch (error) {
+    if (error.name !== 'AbortError') {
+      elements.message.textContent = error.message || 'Enregistrement impossible.';
+      setStatus('Erreur d’enregistrement', 'error');
+    }
+  }
+});
+
+initializeControls();
+window.addEventListener('resize', () => renderScore(partition, selection, elements, selectedCouplet));
