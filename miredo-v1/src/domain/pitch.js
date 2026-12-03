@@ -3,7 +3,7 @@ const PITCH_OFFSETS = Object.freeze({
   d: 0, di: 1, r: 2, ri: 3, m: 4, mi: 5, f: 5, fi: 6,
   s: 7, si: 8, l: 9, li: 10, te: 10, t: 11, ti: 12,
 
-  // Graphies descendantes et équivalences enharmoniques acceptées.
+  // Formes descendantes et graphies enharmoniques explicitement documentées.
   de: -1, ra: 1, me: 3, ma: 3, fa: 4,
   se: 6, sa: 6, so: 6, le: 8, ta: 10, to: 10
 });
