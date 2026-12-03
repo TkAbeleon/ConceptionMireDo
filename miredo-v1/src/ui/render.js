@@ -63,8 +63,9 @@ function systemRanges(partition, availableWidth, mode) {
 
 function hasLeadingSeparator(measure) {
   if (measure.syntheticLeadingColon) return false;
-  if (measure.leadingColon) return true;
-  return Object.values(measure.leadingColonByVoice ?? {}).some(Boolean);
+  return Object.entries(measure.leadingColonByVoice ?? {}).some(([voiceId, marked]) =>
+    Boolean(marked && !measure.syntheticLeadingColonByVoice?.[voiceId])
+  ) || Boolean(measure.leadingColon && !Object.keys(measure.syntheticLeadingColonByVoice ?? {}).length);
 }
 
 function separatorForBoundary(measure, boundary) {
@@ -151,7 +152,11 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
       const measure = measures[localMeasure];
       if (map.leading !== null) {
         const marked = measure.leadingColonByVoice?.[voice.id] ?? measure.leadingColon;
-        const visible = Boolean(marked && !measure.syntheticLeadingColon);
+        const visible = Boolean(
+          marked &&
+          !measure.syntheticLeadingColon &&
+          !measure.syntheticLeadingColonByVoice?.[voice.id]
+        );
         addCell(
           'notation-separator notation-leading-separator',
           gridColumn(map.leading),
