@@ -114,7 +114,13 @@ export function addVoice(partition) {
   const voice = { id: `voice-${crypto.randomUUID().slice(0, 8)}`, name: `Voix ${number}`, referencePortee: { mode: 'numeric', value: 0 } };
   partition.voices.push(voice);
   partition.sourceByVoice[voice.id] = partition.measures.map((measure) => emptyMeasureNotation(measure.signature ?? { numerator: 4, denominator: 4 }, measure.endBar ?? '|')).join('');
-  for (const measure of partition.measures) for (const unit of measure.units) unit.voices[voice.id] = { division: 1, events: { '0/1': null } };
+  for (const measure of partition.measures) {
+    measure.syntheticLeadingColonByVoice ??= {};
+    measure.syntheticLeadingColonByVoice[voice.id] = true;
+    for (const unit of measure.units) {
+      unit.voices[voice.id] = { division: 1, events: { '0/1': null } };
+    }
+  }
 }
 
 export function removeVoice(partition, voiceId) {
@@ -152,6 +158,7 @@ export function serialize(partition) {
           index: measure.index, signature: measure.signature,
           leadingColon: measure.leadingColon ?? false,
           syntheticLeadingColon: measure.syntheticLeadingColon ?? false,
+          syntheticLeadingColonByVoice: structuredClone(measure.syntheticLeadingColonByVoice ?? {}),
           endBar: measure.endBar ?? '|',
           units: measure.units.map((unit) => ({
             index: unit.index,
