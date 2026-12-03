@@ -150,7 +150,9 @@ export function serialize(partition) {
         notation: { sourceByVoice: partition.sourceByVoice },
         measures: partition.measures.map((measure) => ({
           index: measure.index, signature: measure.signature,
-          leadingColon: measure.leadingColon ?? false, endBar: measure.endBar ?? '|',
+          leadingColon: measure.leadingColon ?? false,
+          syntheticLeadingColon: measure.syntheticLeadingColon ?? false,
+          endBar: measure.endBar ?? '|',
           units: measure.units.map((unit) => ({
             index: unit.index,
             separatorBefore: unit.separatorBefore,
