@@ -62,8 +62,14 @@ function systemRanges(partition, availableWidth, mode) {
 }
 
 function hasLeadingSeparator(measure) {
-  if (measure.leadingColon) return true;
-  return Object.values(measure.leadingColonByVoice ?? {}).some(Boolean);
+  const firstUnit = measure.units?.[0];
+  const voiceIds = Object.keys(firstUnit?.voices ?? {});
+  if (!voiceIds.length) return Boolean(measure.leadingColon);
+  return voiceIds.some((voiceId) => {
+    const marked = measure.leadingColonByVoice?.[voiceId] ?? measure.leadingColon;
+    const raw = firstUnit?.voices?.[voiceId]?.raw ?? '';
+    return Boolean(marked && raw !== '');
+  });
 }
 
 function separatorForBoundary(measure, boundary) {
@@ -149,7 +155,16 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       if (map.leading !== null) {
-        addCell('notation-separator notation-leading-separator', gridColumn(map.leading), ':', 'aria-label="Début de passage"', 42);
+        const marked = measure.leadingColonByVoice?.[voice.id] ?? measure.leadingColon;
+        const raw = measure.units[0]?.voices?.[voice.id]?.raw ?? '';
+        const visible = Boolean(marked && raw !== '');
+        addCell(
+          'notation-separator notation-leading-separator',
+          gridColumn(map.leading),
+          visible ? ':' : '',
+          visible ? 'aria-label="Séparateur conservé au début du système"' : 'aria-hidden="true"',
+          42
+        );
       }
 
       measure.units.forEach((unit, unitIndex) => {
