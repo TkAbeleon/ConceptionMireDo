@@ -341,7 +341,8 @@ elements.bracket.addEventListener('change', () => {
   renderScore(partition, selection, elements, selectedCouplet);
   changed();
 });
-\n$('#open-file').addEventListener('click', async () => {
+
+$('#open-file').addEventListener('click', async () => {
   try {
     const selectedFile = await chooseJsonFile();
     if (selectedFile) loadPartition(selectedFile.partition, selectedFile.name);
