@@ -10,7 +10,7 @@ const elements = {
   score: $('#score'), summary: $('#score-summary'), modulationMeasure: $('#modulation-measure'),
   title: $('#title-input'), status: $('#save-status'), selectionEmpty: $('#selection-empty'), selectionDetails: $('#selection-details'),
   selectionPath: $('#selection-path'), melisma: $('#melisma-check'), lyric: $('#lyric-input'), hint: $('#tool-hint'),
-  message: $('#validation-message'), modulationList: $('#modulation-list'),
+  message: $('#validation-message'), modulationList: $('#modulation-list'), bracket: $('#show-bracket'),
 };
 
 let partition = restoreLocal() ?? createPartition();
@@ -28,7 +28,7 @@ function initializeControls() {
   $('#reference-tone').value = partition.metadata.referenceTone ?? 'C';
   const signature = partition.metadata.timeSignature ?? partition.measures[0]?.signature ?? { numerator: 4, denominator: 4 };
   $('#time-numerator').value = String(signature.numerator);
-  $('#time-denominator').value = String(signature.denominator);
+  $('#time-denominator').value = String(signature.denominator);\n  elements.bracket.checked = partition.layout?.barline?.showBracket !== false;
   renderAll();
 }
 
@@ -170,8 +170,12 @@ elements.score.addEventListener('keydown', (event) => {
   if (event.key === ':' || event.key === '!') {
     event.preventDefault();
     commitUnitCell(cell);
-    const source = partition.sourceByVoice[cell.dataset.voice] ?? '';
-    partition.sourceByVoice[cell.dataset.voice] = replaceUnitSeparator(source, measureIndex, unitIndex, event.key);
+    // Les séparateurs : et ! structurent la mesure commune :
+    // une action depuis une voix est propagée à toutes les voix.
+    for (const voice of partition.voices) {
+      const source = partition.sourceByVoice[voice.id] ?? '';
+      partition.sourceByVoice[voice.id] = replaceUnitSeparator(source, measureIndex, unitIndex, event.key);
+    }
     rebuildPartitionFromNotation(partition);
     renderScore(partition, selection, elements, selectedCouplet);
     target = elements.score.querySelector(`[data-edit-unit][data-voice="${cell.dataset.voice}"][data-measure="${measureIndex}"][data-unit="${unitIndex + 1}"]`);
@@ -285,7 +289,7 @@ $('#add-voice').addEventListener('click', () => {
 });
 $('#add-measure').addEventListener('click', () => {
   const beats = partition.metadata.timeSignature?.numerator ?? 4;
-  const emptyMeasure = emptyMeasureNotation(beats);
+  const signature = partition.metadata.timeSignature ?? { numerator: beats, denominator: 4 };\n  const emptyMeasure = emptyMeasureNotation(signature);
   for (const voice of partition.voices) partition.sourceByVoice[voice.id] = `${partition.sourceByVoice[voice.id] ?? ''}${emptyMeasure}`;
   rebuildPartitionFromNotation(partition);
   renderAll();
@@ -314,14 +318,21 @@ function setMode(mode) {
   $('#mode-edit').setAttribute('aria-pressed', String(editing));
   $('#mode-render').setAttribute('aria-pressed', String(!editing));
   elements.hint.textContent = editing
-    ? 'Écrivez directement dans les cellules de la partition. Tab change d’unité, Entrée change de voix.'
-    : 'Le rendu Sol-fa est actif. Passez en mode Édition pour saisir dans les cellules.';
+    ? 'Cellules encadrées : saisie Sol-fa. Tab change d’unité, Entrée change de voix. : et ! restent des séparateurs communs.'
+    : 'Rendu Sol-fa : notes, silences, prolongations et graphies originales sont conservés.';
   renderScore(partition, selection, elements, selectedCouplet);
 }
 $('#mode-render').addEventListener('click', () => setMode('render'));
 $('#mode-edit').addEventListener('click', () => setMode('edit'));
 
-$('#open-file').addEventListener('click', async () => {
+elements.bracket.addEventListener('change', () => {
+  partition.layout ??= {};
+  partition.layout.barline ??= {};
+  partition.layout.barline.showBracket = elements.bracket.checked;
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+\n$('#open-file').addEventListener('click', async () => {
   try {
     const selectedFile = await chooseJsonFile();
     if (selectedFile) loadPartition(selectedFile.partition, selectedFile.name);
