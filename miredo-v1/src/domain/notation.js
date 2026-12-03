@@ -350,7 +350,16 @@ export function rebuildPartitionFromNotation(partition) {
         };
       }
     }
-    units.forEach((unit) => { unit.separatorBefore = unit.voices[partition.voices[0]?.id]?.separatorBefore ?? 'start'; });
+    units.forEach((unit, unitIndex) => {
+      if (unitIndex === 0) {
+        unit.separatorBefore = 'start';
+        return;
+      }
+      const candidates = partition.voices
+        .map((voice) => parsedVoices.get(voice.id)?.[measureIndex]?.units?.[unitIndex]?.separatorBefore)
+        .filter((value) => value === ':' || value === '!');
+      unit.separatorBefore = candidates[0] ?? defaultSeparatorForSignature(signature, unitIndex);
+    });
     const firstParsed = parsedMeasureList.find(Boolean);
     return {
       index: measureIndex + 1,
