@@ -1,5 +1,5 @@
 import { PITCHES, eventCode } from './pitch.js';
-import { emptyMeasureNotation, sourcePitch } from './notation.js';
+import { defaultSeparatorForSignature, emptyMeasureNotation, sourcePitch } from './notation.js';
 
 export const DEFAULT_VOICES = [
   { id: 'soprano', name: 'Soprano', referencePortee: { mode: 'numeric', value: 0 } },
@@ -113,7 +113,7 @@ export function addVoice(partition) {
   const number = partition.voices.length + 1;
   const voice = { id: `voice-${crypto.randomUUID().slice(0, 8)}`, name: `Voix ${number}`, referencePortee: { mode: 'numeric', value: 0 } };
   partition.voices.push(voice);
-  partition.sourceByVoice[voice.id] = partition.measures.map((measure) => emptyMeasureNotation(measure.signature?.numerator ?? 4, measure.endBar ?? '|')).join('');
+  partition.sourceByVoice[voice.id] = partition.measures.map((measure) => emptyMeasureNotation(measure.signature ?? { numerator: 4, denominator: 4 }, measure.endBar ?? '|')).join('');
   for (const measure of partition.measures) for (const unit of measure.units) unit.voices[voice.id] = { division: 1, events: { '0/1': null } };
 }
 
@@ -231,7 +231,7 @@ function reconstructSource(partition) {
         .map(([, event]) => event?.code === -1 ? '' : event?.code === -2 ? '-' : sourcePitch(event ?? {}))
         .join('.');
     });
-    const separators = units.map((_, index) => index > 0 ? (measure.units[index].separatorBefore ?? defaultSeparator(units.length, index)) : '').join('');
+    const separators = units.map((_, index) => index > 0 ? (measure.units[index].separatorBefore ?? defaultSeparatorForSignature(measure.signature ?? { numerator: units.length, denominator: 4 }, index)) : '').join('');
     return `|${units.map((unit, index) => `${separators[index]}${unit}`).join('')}|`;
   }).join('')]));
 }
@@ -241,13 +241,3 @@ function fractionValue(value) {
   return Number(numerator) / Number(denominator);
 }
 
-function defaultSeparator(count, boundary) {
-  const groups = { 4: [2, 2], 6: [3, 3], 9: [3, 3, 3] }[count];
-  if (!groups) return ':';
-  let position = 0;
-  for (let index = 0; index < groups.length - 1; index += 1) {
-    position += groups[index];
-    if (position === boundary) return '!';
-  }
-  return ':';
-}
