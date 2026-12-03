@@ -9,10 +9,28 @@ export function parseVoiceNotation(source, voiceId) {
   let unitSource = '';
   let separatorBefore = 'start';
   let separatorPending = false;
+  let hasPreviousNote = false;
 
   const flushUnit = (force = false) => {
     if (!force && !unitSource.trim()) return;
     const parsed = parseUnit(unitSource, diagnostics, voiceId);
+
+    // Contrôle des prolongations sur toute la chronologie de la voix :
+    // une note précédente reste prolongeable à travers ':' , '!' et '|'.
+    for (const slot of parsed.slots) {
+      const token = slot.tokenIndex == null ? null : parsed.tokens[slot.tokenIndex];
+      if (!token || slot.kind === 'rest') {
+        hasPreviousNote = false;
+      } else if (token.type === 'note') {
+        hasPreviousNote = true;
+      } else if (token.type === 'hold' && !hasPreviousNote) {
+        diagnostics.push({
+          voiceId,
+          message: `Prolongation « ${token.written} » sans note précédente à prolonger dans « ${unitSource.trim()} ».`
+        });
+      }
+    }
+
     current.units.push({
       index: current.units.length + 1,
       raw: unitSource.trim(),
@@ -282,6 +300,13 @@ export function rebuildPartitionFromNotation(partition) {
     const parsedMeasureList = [...parsedVoices.values()].map((items) => items[measureIndex]);
     const parsedUnitCount = Math.max(0, ...parsedMeasureList.map((measure) => measure?.units.length ?? 0));
     const prior = previousMeasures[measureIndex];
+    const endingBars = [...new Set(parsedMeasureList.filter(Boolean).map((measure) => measure.endBar ?? '|'))];
+    if (endingBars.length > 1) {
+      diagnostics.push({
+        voiceId: 'Mesure ' + (measureIndex + 1),
+        message: 'La barre de fin diffère entre les voix. La barre de mesure est commune à toute la partition.'
+      });
+    }
     const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
     const unitCount = parsedUnitCount || Number(signature.numerator) || 1;
     const units = Array.from({ length: unitCount }, (_, unitIndex) => ({ index: unitIndex + 1, voices: {} }));
@@ -308,9 +333,21 @@ export function rebuildPartitionFromNotation(partition) {
         const parsedUnit = parsedMeasure?.units[unitIndex] ?? emptyUnit(unitIndex);
         const oldEvents = previousMeasures[measureIndex]?.units[unitIndex]?.voices[voice.id]?.events ?? {};
         for (const [position, event] of Object.entries(parsedUnit.events)) {
-          if (event.kind === 'note' && oldEvents[position]?.melisma && !event.melisma) event.melisma = oldEvents[position].melisma;
+          const previous = oldEvents[position];
+          if (!previous || !event || typeof event !== 'object') continue;
+
+          // Les propriétés fonctionnelles et de rendu restent attachées à la
+          // position lorsque la source textuelle ne les décrit pas.
+          for (const [key, value] of Object.entries(previous)) {
+            if (['code', 'kind', 'label', 'octave', 'written'].includes(key)) continue;
+            if (key === 'melisma' && event.kind === 'note' && event.melisma) continue;
+            if (event[key] == null && value != null) event[key] = structuredClone(value);
+          }
         }
-        units[unitIndex].voices[voice.id] = { ...parsedUnit, separatorBefore: parsedUnit.separatorBefore ?? (unitIndex ? ':' : 'start') };
+        units[unitIndex].voices[voice.id] = {
+          ...parsedUnit,
+          separatorBefore: parsedUnit.separatorBefore ?? (unitIndex ? ':' : 'start')
+        };
       }
     }
     units.forEach((unit) => { unit.separatorBefore = unit.voices[partition.voices[0]?.id]?.separatorBefore ?? 'start'; });
