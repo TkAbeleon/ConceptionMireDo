@@ -343,3 +343,32 @@ button, select { cursor: pointer; }
   .notation-system-rows { padding-left: 8px; padding-right: 8px; }
   .notation-edit-cell { font-size: 17px; }
 }
+
+/* Lecteur audio : transport, tempo, volume, voix et progression. */
+.player-bar { display: flex; align-items: center; gap: 15px; padding: 10px 13px; margin-bottom: 18px; flex-wrap: wrap; }
+.player-transport { display: flex; gap: 7px; }
+.player-button { width: 38px; height: 38px; padding: 0; border: 1px solid #e3e4dd; border-radius: 9px; background: #fff; display: grid; place-items: center; color: #4a4d44; transition: .15s; }
+.player-button svg { width: 16px; height: 16px; fill: currentColor; }
+.player-button:hover { border-color: #bdc99f; background: #fbfcf8; }
+.player-play-button { background: #a8cb69; border-color: #a8cb69; color: #27351d; }
+.player-play-button:hover { background: #9cbe5d; border-color: #9cbe5d; }
+.player-play-button.is-playing { background: #eef4e4; border-color: #c5d8a3; color: #43632e; }
+.player-play-button .icon-pause { display: none; }
+.player-play-button.is-playing .icon-pause { display: block; }
+.player-play-button.is-playing .icon-play { display: none; }
+.player-tempo, .player-volume { display: flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 700; color: #8b8e84; text-transform: uppercase; letter-spacing: .5px; }
+.player-tempo-value { display: flex; align-items: center; gap: 4px; font-weight: 600; color: #3c4037; text-transform: none; letter-spacing: 0; }
+.player-tempo-value input { width: 56px; border: 1px solid #e4e5dc; border-radius: 7px; background: #fff; padding: 7px 8px; font-size: 12px; color: #3c4037; }
+.player-tempo-value span { color: #8b8e84; font-size: 10px; }
+.player-volume input { accent-color: #8eaf52; width: 88px; }
+.player-voices { display: flex; gap: 6px; flex-wrap: wrap; }
+.player-voice { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #e4e5dc; border-radius: 999px; padding: 6px 11px; font-size: 10px; font-weight: 600; color: #5b5e55; background: #fff; user-select: none; cursor: pointer; }
+.player-voice input { accent-color: #8eaf52; margin: 0; }
+.player-voice.is-muted { color: #b3b5ad; background: #f6f6f2; border-color: #e9e9e2; text-decoration: line-through; }
+.player-progress { flex: 1 1 190px; min-width: 170px; display: flex; flex-direction: column; gap: 5px; }
+#player-position { font-size: 10px; font-weight: 600; color: #777b70; }
+.player-track { height: 6px; border-radius: 999px; background: #eef0e8; overflow: hidden; }
+.player-track-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #a4c765, #7fa14c); transition: width .12s linear; }
+/* Note en cours de lecture. */
+.mrd-note.playing-note { background: #cfe3a1; box-shadow: 0 0 0 1px #9dbb62; color: #2c3a20; }
+@media (max-width: 760px) { .player-bar { gap: 10px; } .player-progress { flex-basis: 100%; } }

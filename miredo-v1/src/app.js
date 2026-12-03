@@ -3,6 +3,7 @@ import { createPartition, eventAt, setMelisma, setLyric, lyricAt, addCouplet, re
 import { emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator, replaceUnitSource, traditionalPitch } from './domain/notation.js';
 import { renderScore } from './ui/render.js';
 import { saveToLocal, restoreLocal, openJson, chooseJsonFile, saveJson } from './services/json-files.js';
+import { createMireDoPlayer } from './services/player.js';
 
 const $ = (selector) => document.querySelector(selector);
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -11,6 +12,8 @@ const elements = {
   title: $('#title-input'), status: $('#save-status'), selectionEmpty: $('#selection-empty'), selectionDetails: $('#selection-details'),
   selectionPath: $('#selection-path'), melisma: $('#melisma-check'), lyric: $('#lyric-input'), hint: $('#tool-hint'),
   message: $('#validation-message'), modulationList: $('#modulation-list'), bracket: $('#show-bracket'),
+  playerPlay: $('#player-play'), playerStop: $('#player-stop'), playerVoices: $('#player-voices'),
+  playerPosition: $('#player-position'), playerProgress: $('#player-progress-fill'),
 };
 
 let partition = restoreLocal() ?? createPartition();
@@ -18,6 +21,11 @@ let selection = null;
 let selectedCouplet = 1;
 let saveTimer = null;
 rebuildPartitionFromNotation(partition);
+
+// Lecteur audio : l'état courant de la partition est lu au démarrage.
+const player = createMireDoPlayer({ getPartition: () => partition, onStateChange: renderPlayerState });
+let playbackFrameHandle = null;
+let highlightedNotes = [];
 
 function initializeControls() {
   $('#reference-tone').innerHTML = REFERENCES.map((tone) => `<option value="${tone}">${tone}</option>`).join('');
@@ -39,6 +47,7 @@ function renderAll() {
   renderCoupletSelect();
   renderModulations();
   renderDiagnostics();
+  renderPlayerVoices();
   elements.title.value = partition.title;
 }
 
@@ -69,6 +78,92 @@ function renderModulations() {
 
 function renderDiagnostics() {
   elements.message.textContent = (partition.diagnostics ?? []).map((item) => `${item.voiceId} : ${item.message}`).join('\n');
+}
+
+// ---- Lecteur audio -------------------------------------------------------
+
+function renderPlayerVoices() {
+  elements.playerVoices.innerHTML = partition.voices.map((voice) => {
+    const muted = player.isVoiceMuted(voice.id);
+    return `<label class="player-voice ${muted ? 'is-muted' : ''}"><input type="checkbox" data-player-voice="${html(voice.id)}" ${muted ? '' : 'checked'}><span>${html(voice.name)}</span></label>`;
+  }).join('');
+}
+
+function renderPlayerState(state) {
+  elements.playerPlay.classList.toggle('is-playing', state.playing);
+  elements.playerPlay.setAttribute('aria-label', state.playing ? 'Mettre en pause' : 'Lire la partition');
+  if (state.playing) startPlaybackLoop();
+  else stopPlaybackLoop();
+  if (!state.hasNotes) {
+    elements.playerPosition.textContent = 'Aucune note à lire';
+    elements.playerProgress.style.width = '0%';
+    return;
+  }
+  if (state.playing) return;
+  clearPlaybackHighlight();
+  const measureLabel = state.measureIndex ? `mesure ${state.measureIndex}${state.unitNumber ? ` · unité ${state.unitNumber}` : ''}` : 'mesure 1';
+  if (state.beat > 0) {
+    elements.playerPosition.textContent = `En pause · ${measureLabel}`;
+    elements.playerProgress.style.width = `${(state.progress * 100).toFixed(1)}%`;
+  } else {
+    elements.playerPosition.textContent = 'Prêt · mesure 1';
+    elements.playerProgress.style.width = '0%';
+  }
+}
+
+function startPlaybackLoop() {
+  if (playbackFrameHandle != null) return;
+  const frame = () => {
+    if (!player.isPlaying()) {
+      playbackFrameHandle = null;
+      return;
+    }
+    const position = player.position();
+    highlightPlayback(position.beat);
+    elements.playerPosition.textContent = `Lecture · mesure ${position.measureIndex ?? 1}${position.unitNumber ? ` · unité ${position.unitNumber}` : ''}`;
+    elements.playerProgress.style.width = `${(position.progress * 100).toFixed(1)}%`;
+    playbackFrameHandle = requestAnimationFrame(frame);
+  };
+  playbackFrameHandle = requestAnimationFrame(frame);
+}
+
+function stopPlaybackLoop() {
+  if (playbackFrameHandle == null) return;
+  cancelAnimationFrame(playbackFrameHandle);
+  playbackFrameHandle = null;
+}
+
+function noteElementFor(note) {
+  return elements.score.querySelector(
+    `[data-note][data-voice="${CSS.escape(note.voiceId)}"][data-measure="${note.measureIndex}"][data-unit="${note.unitIndex}"][data-position="${CSS.escape(note.position)}"]`
+  );
+}
+
+function highlightPlayback(beat) {
+  const snapshot = player.snapshot();
+  if (!snapshot) return;
+  const audible = snapshot.notes.filter((note) =>
+    note.startBeats <= beat + 1e-9 && beat < note.startBeats + note.durationBeats && !player.isVoiceMuted(note.voiceId)
+  );
+  const keys = new Set(audible.map((note) => `${note.voiceId}|${note.measureIndex}|${note.unitIndex}|${note.position}`));
+  for (const item of highlightedNotes) {
+    if (!keys.has(item.key)) item.element.classList.remove('playing-note');
+  }
+  highlightedNotes = highlightedNotes.filter((item) => keys.has(item.key));
+  for (const note of audible) {
+    const key = `${note.voiceId}|${note.measureIndex}|${note.unitIndex}|${note.position}`;
+    if (highlightedNotes.some((item) => item.key === key)) continue;
+    const element = noteElementFor(note);
+    if (element) {
+      element.classList.add('playing-note');
+      highlightedNotes.push({ key, element });
+    }
+  }
+}
+
+function clearPlaybackHighlight() {
+  for (const item of highlightedNotes) item.element.classList.remove('playing-note');
+  highlightedNotes = [];
 }
 
 function setStatus(message, kind = '') {
@@ -320,6 +415,25 @@ elements.modulationList.addEventListener('click', (event) => {
   renderScore(partition, selection, elements, selectedCouplet);
   renderModulations();
   changed();
+});
+
+// ---- Lecteur audio : transport, tempo, volume et voix ---------------------
+
+elements.playerPlay.addEventListener('click', () => {
+  if (player.isPlaying()) player.pause();
+  else {
+    try { player.play(); }
+    catch (error) { elements.message.textContent = error.message || 'Lecture impossible dans ce navigateur.'; }
+  }
+});
+elements.playerStop.addEventListener('click', () => player.stop());
+$('#player-bpm').addEventListener('change', (event) => player.setBpm(Number(event.target.value)));
+$('#player-volume').addEventListener('input', (event) => player.setVolume(Number(event.target.value) / 100));
+elements.playerVoices.addEventListener('change', (event) => {
+  const checkbox = event.target.closest('[data-player-voice]');
+  if (!checkbox) return;
+  player.setVoiceMuted(checkbox.dataset.playerVoice, !checkbox.checked);
+  renderPlayerVoices();
 });
 
 function setMode(mode) {
