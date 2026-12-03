@@ -1,6 +1,6 @@
-import { eventCode } from './pitch.js';
+import { eventCode, formatPitch, PITCH_LABELS } from './pitch.js';
 
-const NOTE_RE = /^(di|ri|fi|si|ta|d|r|m|f|s|l|t)(_?\d+)?/;
+const NOTE_RE = new RegExp('^(' + PITCH_LABELS.join('|') + ')(_?\\d+)?');
 
 export function parseVoiceNotation(source, voiceId) {
   const measures = [];
@@ -202,9 +202,7 @@ export function fractionKey(value) {
 }
 
 export function traditionalPitch(event) {
-  const octave = Number(event.octave) || 0;
-  const suffix = octave > 0 ? "'".repeat(octave) : octave < 0 ? ','.repeat(Math.abs(octave)) : '';
-  return `${event.label ?? 'd'}${suffix}`;
+  return formatPitch(event.label ?? 'd', event.octave ?? 0);
 }
 
 export function sourcePitch(event) {
@@ -212,11 +210,28 @@ export function sourcePitch(event) {
   return `${event.label ?? 'd'}${octave > 0 ? octave : octave < 0 ? `_${Math.abs(octave)}` : ''}`;
 }
 
-export function emptyMeasureNotation(unitCount, endBar = '|') {
-  const count = Math.max(1, Number(unitCount) || 1);
-  const separators = Array(count - 1).fill(':');
-  if (count >= 4 && count % 2 === 0) separators[count / 2 - 1] = '!';
-  return `:${separators.join('')}:${endBar}`;
+export function defaultSeparatorForSignature(signature, boundary) {
+  const numerator = Number(typeof signature === 'object' ? signature?.numerator : signature) || 4;
+  const denominator = Number(typeof signature === 'object' ? signature?.denominator : 4) || 4;
+  const key = `${numerator}/${denominator}`;
+  const groupBoundaries = {
+    '4/4': [2],
+    '6/4': [3],
+    '6/8': [3],
+    '9/8': [3, 6]
+  };
+  return (groupBoundaries[key] ?? []).includes(Number(boundary)) ? '!' : ':';
+}
+
+export function emptyMeasureNotation(signature, endBar = '|', separatorOverrides = null) {
+  const isObject = signature && typeof signature === 'object';
+  const count = Math.max(1, Number(isObject ? signature.numerator : signature) || 1);
+  const metric = isObject ? signature : { numerator: count, denominator: 4 };
+  const separators = Array.from({ length: count - 1 }, (_, index) => {
+    const override = separatorOverrides?.[index];
+    return override === '!' || override === ':' ? override : defaultSeparatorForSignature(metric, index + 1);
+  });
+  return `:${separators.join('')}:${endBar || '|'}`;
 }
 
 function serializeVoiceMeasures(measures) {
