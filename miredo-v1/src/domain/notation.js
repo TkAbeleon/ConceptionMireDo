@@ -125,7 +125,16 @@ function parseUnit(raw, diagnostics, voiceId) {
 
   tokens.forEach((token, index) => { token.index = index; });
   const { slots, tuplet } = subdivide(tokens);
-  slots.forEach((slot) => { slot.position = fractionKey(slot.start); });
+  // Le modèle conserve un dénominateur commun par unité. Un triolet garde
+  // ainsi 0/3 au lieu de normaliser silencieusement cette position en 0/1.
+  const commonDenominator = slots.reduce((common, slot) =>
+    leastCommonMultiple(common, slot.start.denominator, slot.duration.denominator), 1
+  );
+  slots.forEach((slot) => {
+    slot.start = fraction(slot.start.numerator * (commonDenominator / slot.start.denominator), commonDenominator);
+    slot.duration = fraction(slot.duration.numerator * (commonDenominator / slot.duration.denominator), commonDenominator);
+    slot.position = fractionKey(slot.start);
+  });
   const events = {};
   for (const slot of slots) {
     const position = slot.position;
@@ -198,13 +207,26 @@ function gcd(a, b) {
   return a || 1;
 }
 
+function leastCommonMultiple(...values) {
+  return values.reduce((result, value) => {
+    const next = Math.max(1, Math.abs(Number(value) || 1));
+    return Math.abs(result / gcd(result, next) * next);
+  }, 1);
+}
+
 function fraction(numerator, denominator) {
-  const d = gcd(numerator, denominator);
-  return { numerator: numerator / d, denominator: denominator / d };
+  if (!Number.isInteger(numerator) || !Number.isInteger(denominator) || denominator <= 0) {
+    throw new RangeError('Une position rythmique doit être une fraction entière à dénominateur positif.');
+  }
+  return { numerator, denominator };
 }
 
 function add(a, b) {
-  return fraction(a.numerator * b.denominator + b.numerator * a.denominator, a.denominator * b.denominator);
+  const common = leastCommonMultiple(a.denominator, b.denominator);
+  return fraction(
+    a.numerator * (common / a.denominator) + b.numerator * (common / b.denominator),
+    common
+  );
 }
 
 function multiply(value, scalar) {
