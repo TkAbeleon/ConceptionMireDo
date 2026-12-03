@@ -28,7 +28,8 @@ function initializeControls() {
   $('#reference-tone').value = partition.metadata.referenceTone ?? 'C';
   const signature = partition.metadata.timeSignature ?? partition.measures[0]?.signature ?? { numerator: 4, denominator: 4 };
   $('#time-numerator').value = String(signature.numerator);
-  $('#time-denominator').value = String(signature.denominator);\n  elements.bracket.checked = partition.layout?.barline?.showBracket !== false;
+  $('#time-denominator').value = String(signature.denominator);
+  elements.bracket.checked = partition.layout?.barline?.showBracket !== false;
   renderAll();
 }
 
