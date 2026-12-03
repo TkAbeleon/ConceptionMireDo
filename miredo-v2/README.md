@@ -66,6 +66,8 @@ Le lecteur interprète l’état de la partition au moment du démarrage. Les r�
 
 Le JSON enregistré conserve `document.format: "mrd"`, la version de travail `0.1`, les métadonnées, les voix, les mesures communes, les unités, les positions fractionnaires, les paroles, les annotations, la mise en page et `partition.notation.sourceByVoice`. La source par voix reste la référence éditoriale pour l’ouverture en mode édition.
 
+Le dossier contient aussi l’exemple réel `partition-446.mrd` (la partition n° 446 du recueil FFPM, quatre voix, paroles alignées par cellule) : il s’ouvre directement via « Ouvrir JSON » et sert de cas d’essai de bout en bout.
+
 ## Tests
 
 Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous les modules JavaScript puis lance les tests du parseur, de la règle des paroles alignées par cellule et de la chronologie de lecture (hauteurs, durées, prolongations, modulations).
