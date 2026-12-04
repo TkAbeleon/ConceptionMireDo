@@ -10,13 +10,19 @@
 //   barres de mesure ; `[` `]` marquent un mélisme ;
 // - les positions sont des fractions entières exactes avec un dénominateur
 //   commun conservé par unité ;
+// - indication de transition entre deux tonalités (05 - Rythme et durée §9) :
+//   `(l_1)s_1` — le groupe entre parenthèses représente, dans la tonalité
+//   précédente, l'équivalent de la note suivante, laquelle est écrite dans
+//   la nouvelle tonalité ; ce n'est ni une note supplémentaire ni un
+//   remplacement : l'indication est conservée devant la graphie écrite ;
 // - les séparateurs `:` et `!` sont communs à la mesure : une différence
 //   entre voix est signalée par les diagnostics, jamais réécrite ;
 // - regroupements par défaut uniquement pour les signatures documentées
 //   (4/4 et 6/4 et 6/8 après la 2e/3e unité, 9/8 après les 3e et 6e unités).
 import { eventCode, formatPitch, PITCH_PATTERN } from './pitch.js';
 
-const NOTE_RE = /^([drmfslt](?:i|a|e|o)?)((_?\d+)?)/;
+// Degré + voyelle chromatique + suffixe d'octave (numérique ou apostrophes).
+const NOTE_RE = /^([drmfslt](?:i|a|e|o)?)((?:'+|_?\d+)?)/;
 
 export function parseVoiceNotation(source, voiceId) {
   const measures = [];
@@ -81,21 +87,49 @@ export function parseVoiceNotation(source, voiceId) {
   return { measures, diagnostics };
 }
 
+function octaveFromSuffix(suffix) {
+  if (!suffix) return 0;
+  if (suffix.startsWith('_')) return -Number(suffix.slice(1));
+  if (suffix.startsWith("'")) return suffix.length;
+  return Number(suffix);
+}
+
 function parseUnit(raw, diagnostics, voiceId) {
   const tokens = [];
   let melisma = false;
+  // Indication de transition en attente : `(X)` s'attache à la note écrite
+  // qui suit dans la même unité (05 - Rythme et durée §9). La graphie écrite
+  // de la note conserve le groupe parenthésé : `(X)note`.
+  let pendingTransition = null;
+  let pendingTransitionStart = null;
   for (let i = 0; i < raw.length;) {
     const char = raw[i];
     if (/\s/.test(char)) { i += 1; continue; }
     if (char === '[') { melisma = true; i += 1; continue; }
     if (char === ']') { melisma = false; i += 1; continue; }
-    if (char === '.' || char === ',') {
-      tokens.push({ type: char === '.' ? 'dot' : 'comma', written: char });
+    if (char === '.') { tokens.push({ type: 'dot', written: char }); i += 1; continue; }
+    if (char === ',') { tokens.push({ type: 'comma', written: char }); i += 1; continue; }
+    if (char === '-' || char === '–') {
+      tokens.push({ type: 'hold', written: char });
       i += 1;
       continue;
     }
-    if (char === '-' || char === '–') {
-      tokens.push({ type: 'hold', written: char });
+    if (char === '(') {
+      const close = raw.indexOf(')', i + 1);
+      const marker = close === -1 ? '' : raw.slice(i + 1, close);
+      if (marker && PITCH_PATTERN.test(marker)) {
+        if (pendingTransition) {
+          diagnostics.push({
+            voiceId,
+            message: `Indication de transition « (${pendingTransition}) » sans note écrite à suivre dans « ${raw} ».`,
+          });
+        }
+        pendingTransition = marker;
+        pendingTransitionStart = i;
+        i = close + 1;
+        continue;
+      }
+      diagnostics.push({ voiceId, character: char, message: `Caractère « ( » non reconnu dans « ${raw} ».` });
       i += 1;
       continue;
     }
@@ -103,13 +137,33 @@ function parseUnit(raw, diagnostics, voiceId) {
     if (match && PITCH_PATTERN.test(match[1])) {
       const label = match[1];
       const suffix = match[2] ?? '';
-      const octave = suffix ? (suffix.startsWith('_') ? -Number(suffix.slice(1)) : Number(suffix)) : 0;
-      tokens.push({ type: 'note', written: `${label}${suffix}`, label, octave, code: eventCode(label, octave), melisma });
+      const octave = octaveFromSuffix(suffix);
+      const start = pendingTransitionStart ?? i;
       i += match[0].length;
+      // La graphie écrite conserve exactement la source : indicatif de
+      // transition, suffixe d'octave apostrophé ou numérique inclus.
+      const token = {
+        type: 'note', written: raw.slice(start, i), label, octave,
+        code: eventCode(label, octave), melisma,
+      };
+      if (pendingTransition) {
+        token.transition = pendingTransition;
+        pendingTransition = null;
+        pendingTransitionStart = null;
+      }
+      tokens.push(token);
       continue;
     }
     diagnostics.push({ voiceId, character: char, message: `Caractère « ${char} » non reconnu dans « ${raw} ».` });
     i += 1;
+  }
+  if (pendingTransition) {
+    diagnostics.push({
+      voiceId,
+      message: `Indication de transition « (${pendingTransition}) » sans note écrite à suivre dans « ${raw} ».`,
+    });
+    pendingTransition = null;
+    pendingTransitionStart = null;
   }
 
   tokens.forEach((token, index) => { token.index = index; });
@@ -131,6 +185,7 @@ function parseUnit(raw, diagnostics, voiceId) {
     else events[slot.position] = {
       code: token.code, kind: 'note', label: token.label, octave: token.octave,
       written: token.written, melisma: token.melisma ? { start: true, continue: true } : null,
+      ...(token.transition ? { transition: token.transition } : {}),
     };
   }
   return { tokens, slots, tuplet, events };
@@ -224,6 +279,15 @@ function multiply(value, scalar) {
 // Rendu de la graphie d'une note : la graphie écrite est conservée telle quelle.
 export function traditionalPitch(event) {
   return formatPitch(event.label ?? 'd', Number(event.octave) || 0);
+}
+
+// Rendu d'une note avec son indication de transition éventuelle : `(m)l`.
+// L'indication est affichée devant la note écrite dans la nouvelle tonalité
+// (05 - Rythme et durée §9 : elle peut être affichée ou omise, mais reste
+// conservée dans la source).
+export function noteDisplay(event) {
+  const pitch = traditionalPitch(event);
+  return event?.transition ? `(${event.transition})${pitch}` : pitch;
 }
 
 export function sourcePitch(event) {

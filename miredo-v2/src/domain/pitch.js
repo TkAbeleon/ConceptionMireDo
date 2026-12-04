@@ -12,7 +12,10 @@
 //   4 m, 5 f, 6 fi, 7 s, 8 si, 9 l, 10 te, 11 t (05 - Représentation
 //   numérique des hauteurs) ;
 // - octaves : suffixe numérique `d1` (octave au-dessus), `d_1` (octave
-//   en dessous), `m2` (deux octaves au-dessus) (03 - Octaves) ;
+//   en dessous), `m2` (deux octaves au-dessus) (03 - Octaves) ; la
+//   notation traditionnelle à apostrophes est aussi acceptée : `d'`
+//   (une octave au-dessus, valeur 12 de la table chromatique documentée,
+//   05 - Représentation numérique des hauteurs), `d''` deux octaves ;
 // - les codes -1 (silence) et -2 (prolongation) sont réservés sur l'axe ;
 //   les hauteurs négatives sont décalées pour éviter la collision.
 // - deux graphies peuvent désigner la même hauteur (mi = f, se = fi) ;
@@ -21,7 +24,8 @@
 export const BASE_OFFSETS = Object.freeze({ d: 0, r: 2, m: 4, f: 5, s: 7, l: 9, t: 11 });
 
 // Forme générale : degré + voyelle chromatique facultative + suffixe d'octave.
-export const PITCH_PATTERN = /^(d|r|m|f|s|l|t)(i|a|e|o)?(_?\d+)?$/;
+// Suffixes : numérique (d1, d_1, m2) ou traditionnel à apostrophes (d', d'').
+export const PITCH_PATTERN = /^(d|r|m|f|s|l|t)(i|a|e|o)?((?:'+|_?\d+)?)$/;
 
 // Toutes les graphies acceptées : base, ascendante (i) et descendantes (a/e/o).
 export const PITCH_LABELS = Object.freeze(Object.keys(BASE_OFFSETS).flatMap((degree) => [
@@ -49,13 +53,28 @@ export const PITCHES = Object.freeze([
 // Références tonales déclarables (04 - Référence tonale et mode).
 export const REFERENCES = Object.freeze(['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']);
 
+// Les références peuvent être écrites avec un dièse (04 - Référence tonale) ;
+// la préférence documentée est le bémol : les dièses sont normalisés.
+const SHARP_TO_FLAT = new Map([['C#', 'Db'], ['D#', 'Eb'], ['F#', 'Gb'], ['G#', 'Ab'], ['A#', 'Bb']]);
+
+// Normalise une référence tonale déclarée et la valide contre REFERENCES.
+// Renvoie null si la référence n'est pas reconnue.
+export function normalizeReferenceTone(tone) {
+  const raw = String(tone ?? '').trim();
+  const normalized = SHARP_TO_FLAT.get(raw) ?? raw;
+  return REFERENCES.includes(normalized) ? normalized : null;
+}
+
 // Degré + voyelle + octave → hauteur numérique sur l'axe chromatique ℤ.
 export function parsePitch(source) {
   const match = PITCH_PATTERN.exec(String(source ?? '').trim());
   if (!match) return null;
   const [, degree, vowel = '', suffix = ''] = match;
+  // d1 → +1, d_1 → -1, d' → +1 (une apostrophe par octave), d'' → +2.
   const octave = suffix
-    ? (suffix.startsWith('_') ? -Number(suffix.slice(1)) : Number(suffix))
+    ? (suffix.startsWith('_') ? -Number(suffix.slice(1))
+      : suffix.startsWith("'") ? suffix.length
+      : Number(suffix))
     : 0;
   if (!Number.isInteger(octave)) return null;
   const shift = vowel === 'i' ? 1 : vowel ? -1 : 0;

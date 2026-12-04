@@ -12,7 +12,7 @@
 //   fusionnés, à l'ouverture, dans la cellule de leur unité ;
 // - les couplets sont identifiés séparément ; les paroles peuvent être
 //   propres à une voix ; la musique n'est jamais dupliquée pour les textes.
-import { PITCHES, eventCode } from './pitch.js';
+import { PITCHES, eventCode, normalizeReferenceTone } from './pitch.js';
 import { defaultSeparatorForSignature, emptyMeasureNotation, sourcePitch } from './notation.js';
 
 export const DEFAULT_VOICES = Object.freeze([
@@ -178,10 +178,12 @@ export function hasMeasureContent(partition, measureIndex) {
 }
 
 export function addModulation(partition, measure, tone) {
+  const normalized = normalizeReferenceTone(tone);
   partition.annotations = partition.annotations.filter((item) => !(item.type === 'modulation' && item.measure === measure));
-  if (tone !== partition.metadata.referenceTone) {
-    partition.annotations.push({ type: 'modulation', measure, position: '0/1', scope: 'measure', value: { referenceTone: tone } });
-  }
+  if (!normalized) return;
+  // Un retour à la tonalité d'origine est un changement de tonalité légitime
+  // (ex. retour après une modulation au dominant) : il reste enregistré.
+  partition.annotations.push({ type: 'modulation', measure, position: '0/1', scope: 'measure', value: { referenceTone: normalized } });
 }
 
 export function modulationAt(partition, measure) {
@@ -252,7 +254,53 @@ export function hydrate(json) {
     layout: source.layout ?? { barline: { style: 'single', start: '|', end: '|', showBracket: true } },
   };
   if (!Object.keys(partition.sourceByVoice).length) partition.sourceByVoice = reconstructSource(partition);
+  importKeyChanges(partition, source);
   return partition;
+}
+
+// Les changements de tonalité déclarés par le format d'échange deviennent des
+// annotations de modulation v2, pour la lecture et le rendu :
+// - éléments `text` de type `keyChange` (ex. valeur « Do dia Eb ») ;
+// - `sectionInfo.keyChange` porté par une mesure.
+// Les annotations déjà présentes restent prioritaires ; un même ton à la même
+// mesure n'est pas dupliqué.
+function importKeyChanges(partition, source) {
+  const declared = new Set(partition.annotations
+    .filter((item) => item.type === 'modulation')
+    .map((item) => Number(item.measure)));
+  const additions = [];
+  for (const item of Array.isArray(source.text) ? source.text : []) {
+    if (item?.type !== 'keyChange') continue;
+    const measure = Number(item.measure);
+    const tone = toneFromKeyChangeValue(item.value);
+    if (Number.isInteger(measure) && measure >= 1 && tone && !declared.has(measure)) {
+      additions.push({ measure, tone });
+      declared.add(measure);
+    }
+  }
+  for (const measure of partition.measures) {
+    const tone = toneFromKeyChangeValue(measure.sectionInfo?.keyChange);
+    if (tone && !declared.has(Number(measure.index))) {
+      additions.push({ measure: Number(measure.index), tone });
+      declared.add(Number(measure.index));
+    }
+  }
+  // Ordre chronologique : les annotations de modulation suivent les mesures.
+  additions.sort((a, b) => a.measure - b.measure);
+  for (const { measure, tone } of additions) {
+    partition.annotations.push({ type: 'modulation', measure, position: '0/1', scope: 'measure', value: { referenceTone: tone } });
+  }
+}
+
+// La valeur déclarée peut être une référence simple (« Eb ») ou une formule
+// locale (« Do dia Eb ») : la référence est le dernier mot reconnu.
+function toneFromKeyChangeValue(value) {
+  const words = String(value ?? '').trim().split(/\s+/).filter(Boolean);
+  for (let index = words.length - 1; index >= 0; index -= 1) {
+    const tone = normalizeReferenceTone(words[index]);
+    if (tone) return tone;
+  }
+  return null;
 }
 
 // Règle des paroles à l'ouverture : une entrée par cellule (mesure + unité,

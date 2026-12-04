@@ -5,6 +5,10 @@
 //   référence tonale déclarée ; pour la lecture, la valeur 0 est placée sur
 //   MIDI 60 (do médium) — choix de lecture provisoire, le rendu d'octave
 //   reste « à préciser » côté conception ;
+// - les codes d'événement suivent l'échelle documentée (06 - Échelle
+//   numérique des événements) : -1 silence, -2 prolongation, et pour les
+//   hauteurs graves (code ≤ -3) la coordonnée chromatique vaut code + 2 ;
+//   la lecture doit convertir le code en coordonnée avant de sonner la note ;
 // - les changements de référence (annotations de modulation) s'appliquent à
 //   partir du début de la mesure choisie, comme dans le rendu écrit ;
 // - les durées sont des fractions exactes rapportées à l'unité native ; en
@@ -15,12 +19,24 @@
 //   chaîne ; une prolongation orpheline est ignorée à la lecture ;
 // - la durée d'un événement va de sa position à la position suivante, ou
 //   jusqu'à la fin de l'unité.
-import { REFERENCES } from './pitch.js';
+import { normalizeReferenceTone, REFERENCES } from './pitch.js';
 
 const REFERENCE_OFFSETS = new Map(REFERENCES.map((tone, index) => [tone, index]));
 
 export function referenceOffset(tone) {
-  return REFERENCE_OFFSETS.get(tone) ?? 0;
+  const normalized = normalizeReferenceTone(tone);
+  return normalized ? REFERENCE_OFFSETS.get(normalized) : 0;
+}
+
+// Coordonnée chromatique d'un code d'événement (06 - Échelle numérique des
+// événements §2.2) : les codes ≤ -3 représentent les hauteurs graves avec le
+// décalage de deux unités, -1 et -2 restant réservés au silence et à la
+// prolongation. Exemples documentés : code -3 = t_1 (coordonnée -1),
+// code -7 = s_1 (coordonnée -5), code -14 = d_1 (coordonnée -12).
+export function coordinateFromCode(code) {
+  const value = Number(code);
+  if (!Number.isFinite(value) || value >= -2) return Math.trunc(value) || 0;
+  return value + 2;
 }
 
 export function midiToFrequency(midi) {
@@ -77,7 +93,9 @@ export function buildTimeline(partition) {
           if (kind === 'note') {
             lastNote = {
               voiceId: voice.id, measureIndex, unitIndex, position: slot.position,
-              midi: 60 + meta.offset + Number(slot.event.code),
+              // Le code d'événement est converti en coordonnée chromatique
+              // (décalage de 2 pour les hauteurs graves, doc 06 §2.2).
+              midi: 60 + meta.offset + coordinateFromCode(slot.event.code),
               label: slot.event.label ?? null, octave: Number(slot.event.octave) || 0,
               startBeats, durationBeats,
             };

@@ -40,10 +40,12 @@ Le parseur applique la convention documentée :
 - altération descendante par les voyelles `a`/`e`/`o` : `de ra ma fe se la to`, avec toutes les variantes valides de la convention, y compris les formes rares (`sa`, `so`, `le`, `ta`…) ;
 - deux graphies peuvent partager une hauteur (`mi` = `f`) ; la graphie saisie est conservée sans être remplacée ;
 - `s1` écrit `s` une octave plus haut (`s¹`) ; `d_1` une octave plus bas (`d₁`) ; `m2` deux octaves au-dessus (`m²`) ;
+- l’apostrophe traditionnelle est aussi acceptée : `d'` vaut `d1` (`d¹`, valeur 12 de la table chromatique documentée) et `d''` deux octaves ;
 - `.` divise l’unité en deux moitiés égales ; `,` subdivise une moitié déjà créée par le point ; les portions vides délimitées par une subdivision explicite représentent des silences ;
 - `:` sépare les unités natives ; `!` sépare les groupes égaux lorsque la disposition documentée le prévoit (4/4 et 6/4 et 6/8 après la 2e/3e unité, 9/8 après les 3e et 6e unités) ;
 - `|` termine une mesure ; `||` marque une double barre ;
-- `-` prolonge la note précédente ; une suite entre `[` et `]` est marquée comme mélisme.
+- `-` prolonge la note précédente ; une suite entre `[` et `]` est marquée comme mélisme ;
+- `(l_1)s_1` : indication de transition entre deux tonalités (05 - Rythme et durée §9) — le groupe entre parenthèses représente, dans la tonalité précédente, l’équivalent de la note suivante, laquelle est écrite dans la nouvelle tonalité ; ce n’est ni une note supplémentaire ni un remplacement, et la graphie `(l_1)s_1` reste conservée telle quelle.
 
 Les signes autonomes `♮`, `♯` et `♭` ne sont pas des altérations des notes Sol-fa ; les références tonales utilisent `b` et `#` selon la convention documentée.
 
@@ -55,8 +57,8 @@ Le lecteur intégré permet d’écouter la partition. Il utilise **l’API Web 
 - **Tempo** : exprimé en noires par minute (30 à 208), pris en compte immédiatement.
 - **Volume** : réglage global de la lecture, sans effet sur les données du fichier.
 - **Voix** : chaque voix peut être rendue muette individuellement ; les timbres simples diffèrent par rang de voix pour distinguer les lignes.
-- **Hauteurs** : la lecture suit l’axe chromatique entier validé ; la valeur 0 de l’axe est placée sur MIDI 60 (do médium) selon la référence tonale déclarée ; les déplacements d’octave écrits (`d1`, `d_1`) s’appliquent tels quels. Ce placement d’octave de base reste un choix de lecture provisoire.
-- **Modulations** : les changements de référence s’appliquent à partir de la mesure choisie, comme dans le rendu écrit.
+- **Hauteurs** : la lecture suit l’axe chromatique entier validé ; la valeur 0 de l’axe est placée sur MIDI 60 (do médium) selon la référence tonale déclarée ; les déplacements d’octave écrits (`d1`, `d_1`, `d'`) s’appliquent tels quels ; les codes de hauteurs graves suivent l’échelle documentée des événements (coordonnée = code + 2 pour les codes ≤ -3). Ce placement d’octave de base reste un choix de lecture provisoire.
+- **Modulations** : les changements de référence s’appliquent à partir de la mesure choisie, comme dans le rendu écrit. À l’ouverture d’un fichier, les changements déclarés par le format d’échange (éléments `text` de type `keyChange`, `sectionInfo.keyChange`) deviennent des annotations de modulation ; un retour à la tonalité d’origine reste enregistré.
 - **Durées** : fractions exactes rapportées à l’unité native (en noires, une unité vaut 4/dénominateur de la signature) ; les prolongations sont fusionnées avec la note précédente, y compris à travers `:`, `!` et les barres de mesure ; les silences sont respectés.
 - **Suivi visuel** : la note en cours est surlignée et la progression indique la mesure et l’unité courantes.
 

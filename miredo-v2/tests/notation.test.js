@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { eventCode, formatPitch, parsePitch, PITCHES, PITCH_LABELS } from '../src/domain/pitch.js';
 import {
-  defaultSeparatorForSignature, emptyMeasureNotation, parseVoiceNotation,
+  defaultSeparatorForSignature, emptyMeasureNotation, noteDisplay, parseVoiceNotation,
   rebuildPartitionFromNotation, replaceUnitSeparator, replaceUnitSource, traditionalPitch,
 } from '../src/domain/notation.js';
 import { createPartition } from '../src/domain/model.js';
@@ -152,4 +152,51 @@ test('reconstruction : mesure commune, séparateurs partagés et diagnostics', (
   rebuildPartitionFromNotation(partition);
   assert.equal(partition.measures[0].units.length, 4);
   assert.ok(partition.diagnostics.some((item) => item.message.includes('diffère')));
+});
+
+test('indication de transition entre deux tonalités : (m)l, (d)s_1, (s_1)d', () => {
+  // Règle documentée (05 - Rythme et durée §9) : le groupe parenthésé
+  // représente, dans la tonalité précédente, l'équivalent de la note suivante,
+  // laquelle est déjà écrite dans la nouvelle tonalité.
+  const parsed = parseVoiceNotation('|(m)l:(d)s_1|', 'soprano');
+  assert.equal(parsed.diagnostics.length, 0);
+  const first = parsed.measures[0].units[0].events['0/1'];
+  assert.equal(first.label, 'l');
+  assert.equal(first.code, 9);
+  assert.equal(first.transition, 'm');
+  assert.equal(first.written, '(m)l');
+  const second = parsed.measures[0].units[1].events['0/1'];
+  assert.equal(second.label, 's');
+  assert.equal(second.octave, -1);
+  // s_1 : coordonnée -5, code -7 (échelle ℤ, décalage de 2 pour les graves).
+  assert.equal(second.code, -7);
+  assert.equal(second.transition, 'd');
+  const reversed = parseVoiceNotation('|(s_1)d|', 'soprano').measures[0].units[0].events['0/1'];
+  assert.equal(reversed.label, 'd');
+  assert.equal(reversed.code, 0);
+  assert.equal(reversed.transition, 's_1');
+  // La graphie écrite conserve le groupe parenthésé devant la note.
+  assert.equal(noteDisplay({ label: 'l', octave: 0, transition: 'm' }), '(m)l');
+  assert.equal(noteDisplay({ label: 'd', octave: 0 }), 'd');
+});
+
+test('octave traditionnelle à apostrophe : d\' = d1, d\'\' = deux octaves', () => {
+  // Table chromatique documentée (05 - Représentation numérique) : 12 = d'.
+  const unit = parseVoiceNotation("|d':s|", 'soprano').measures[0].units[0];
+  assert.equal(unit.events['0/1'].octave, 1);
+  assert.equal(unit.events['0/1'].code, 12);
+  assert.equal(unit.events['0/1'].written, "d'");
+  assert.equal(parseVoiceNotation("|d'':s|", 'soprano').measures[0].units[0].events['0/1'].octave, 2);
+  assert.equal(parsePitch("d'").chromatic, 12);
+  assert.equal(parsePitch("d''").chromatic, 24);
+  assert.equal(eventCode('d', 1), 12);
+});
+
+test('indication de transition orpheline ou parenthèse invalide : diagnostics', () => {
+  const orphan = parseVoiceNotation('|(m):d|', 'soprano');
+  assert.ok(orphan.diagnostics.some((item) => item.message.includes('sans note écrite à suivre')));
+  const invalid = parseVoiceNotation('|(x)d|', 'soprano');
+  assert.ok(invalid.diagnostics.some((item) => item.message.includes('« ( »')));
+  // La note après une parenthèse invalide reste reconnue.
+  assert.equal(invalid.measures[0].units[0].events['0/1'].label, 'd');
 });
