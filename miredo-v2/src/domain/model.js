@@ -12,7 +12,7 @@
 //   fusionnés, à l'ouverture, dans la cellule de leur unité ;
 // - les couplets sont identifiés séparément ; les paroles peuvent être
 //   propres à une voix ; la musique n'est jamais dupliquée pour les textes.
-import { PITCHES, eventCode, normalizeReferenceTone } from './pitch.js';
+import { PITCHES, eventCode, normalizeReferenceTone, parsePitch } from './pitch.js';
 import { defaultSeparatorForSignature, emptyMeasureNotation, sourcePitch } from './notation.js';
 
 export const DEFAULT_VOICES = Object.freeze([
@@ -31,7 +31,7 @@ export function createPartition() {
     measures: [],
     lyrics: { mode: 'under_notes', couplets: [{ id: 1, voice: 'soprano', entries: [] }], shared: null },
     annotations: [],
-    layout: { barline: { style: 'single', start: '|', end: '|', showBracket: true } },
+    layout: { barline: { style: 'single', start: '|', end: '|', showBracket: true, showModulation: true, showPhraseBars: true } },
   };
   partition.measures.push(createMeasure(1, 4, 4, partition.voices));
   return partition;
@@ -39,10 +39,11 @@ export function createPartition() {
 
 export function createMeasure(index, numerator, denominator, voices) {
   const units = Array.from({ length: Number(numerator) }, (_, unitIndex) => ({
-    index: unitIndex + 1,
+    index: unitIndex,
     voices: Object.fromEntries(voices.map((voice) => [voice.id, { division: 1, events: { '0/1': null } }])),
   }));
   return {
+    id: crypto.randomUUID(),
     index,
     signature: { numerator: Number(numerator), denominator: Number(denominator), display: `${numerator}/${denominator}` },
     units,
@@ -132,11 +133,11 @@ export function addMeasure(partition, numerator, denominator) {
 
 export function removeMeasure(partition, index) {
   if (partition.measures.length <= 1) return;
+  const removedMeasureId = partition.measures[index]?.id;
   partition.measures.splice(index, 1);
   partition.measures.forEach((measure, i) => { measure.index = i + 1; });
   partition.annotations = partition.annotations
-    .filter((item) => item.measure !== index + 1)
-    .map((item) => item.measure > index + 1 ? { ...item, measure: item.measure - 1 } : item);
+    .filter((item) => item.measureId !== removedMeasureId);
   // Les paroles restent rattachées à leur cellule : les cellules suivantes
   // remontent d'une mesure, sans dupliquer la musique.
   for (const couplet of partition.lyrics.couplets) {
@@ -144,6 +145,70 @@ export function removeMeasure(partition, index) {
       .filter((item) => item.measure !== index + 1)
       .map((item) => item.measure > index + 1 ? { ...item, measure: item.measure - 1 } : item);
   }
+}
+
+export function setPickup(partition, enabled) {
+  const first = partition.measures[0];
+  if (!first) return;
+  first.isPickup = Boolean(enabled);
+  if (enabled && first.units.length > 1) {
+    const unitCount = Math.max(1, Math.floor(Number(first.signature?.numerator ?? 4) / 2));
+    first.units = first.units.slice(0, unitCount);
+  }
+  for (const voice of partition.voices) {
+    const source = partition.sourceByVoice[voice.id] ?? '';
+    const parsed = (source.match(/\|/g) ?? []).length;
+    if (enabled && parsed === 0) partition.sourceByVoice[voice.id] = `|${source.replace(/^\|/, '')}`;
+  }
+}
+
+export function setVoiceProperties(partition, voiceId, properties) {
+  const voice = partition.voices.find((item) => item.id === voiceId);
+  if (!voice) return;
+  if (typeof properties.name === 'string' && properties.name.trim()) voice.name = properties.name.trim();
+  if (Number.isInteger(Number(properties.referencePortee))) {
+    voice.referencePortee = { mode: 'numeric', value: Number(properties.referencePortee) };
+  }
+}
+
+export function setLyricPresentation(partition, mode) {
+  const allowed = new Set(['under_notes', 'under_notes_and_below', 'all_under_and_below']);
+  partition.lyrics.mode = allowed.has(mode) ? mode : 'under_notes';
+}
+
+export function setNotationDisposition(partition, disposition) {
+  partition.layout ??= {};
+  partition.layout.notationDisposition = disposition === 'linear' ? 'linear' : 'default';
+}
+
+export function addInformation(partition, type, measureIndex, unitIndex, value) {
+  const measure = partition.measures[measureIndex];
+  if (!measure || !value?.trim()) return;
+  const normalizedValue = value.trim();
+  const allowed = new Set(['dynamic', 'tempo', 'articulation', 'chordSymbol', 'romanDegree', 'rehearsalMark']);
+  if (!allowed.has(type)) return;
+  partition.annotations = partition.annotations.filter((item) =>
+    !(item.category === 'information' && item.measureId === measure.id
+      && Number(item.unitIndex ?? 0) === Number(unitIndex) && item.type === type));
+  if (type === 'tempo') {
+    const bpm = Number(normalizedValue.match(/\d+/)?.[0]);
+    if (Number.isFinite(bpm) && bpm > 0) {
+      partition.annotations.push({
+        type: 'tempo', measureId: measure.id, unitIndex: Number(unitIndex) || 0,
+        position: '0/1', scope: 'unit', value: { bpm }, interpretation: { bpm },
+      });
+    }
+  }
+  partition.annotations.push({
+    type: 'information',
+    category: 'information',
+    family: type,
+    measureId: measure.id,
+    unitIndex: Number(unitIndex) || 0,
+    position: '0/1',
+    scope: 'unit',
+    value: { type, text: normalizedValue },
+  });
 }
 
 export function addVoice(partition) {
@@ -177,38 +242,56 @@ export function hasMeasureContent(partition, measureIndex) {
   return Boolean(hasEvents || hasLyrics);
 }
 
-export function addModulation(partition, measure, tone) {
+export function addModulation(partition, measureId, unitIndex, tone) {
   const normalized = normalizeReferenceTone(tone);
-  partition.annotations = partition.annotations.filter((item) => !(item.type === 'modulation' && item.measure === measure));
+  const normalizedUnitIndex = Math.max(0, Number(unitIndex) || 0);
+  partition.annotations = partition.annotations.filter((item) => !(item.type === 'modulation'
+    && item.measureId === measureId && Number(item.unitIndex ?? 0) === normalizedUnitIndex));
   if (!normalized) return;
   // Un retour à la tonalité d'origine est un changement de tonalité légitime
   // (ex. retour après une modulation au dominant) : il reste enregistré.
-  partition.annotations.push({ type: 'modulation', measure, position: '0/1', scope: 'measure', value: { referenceTone: normalized } });
+  partition.annotations.push({ type: 'modulation', measureId, unitIndex: normalizedUnitIndex,
+    position: '0/1', scope: normalizedUnitIndex === 0 ? 'measure' : 'unit', value: { referenceTone: normalized } });
 }
 
-export function modulationAt(partition, measure) {
-  return partition.annotations.find((item) => item.type === 'modulation' && item.measure === measure)?.value.referenceTone ?? null;
+export function modulationAt(partition, measureId, unitIndex = null) {
+  return partition.annotations.find((item) => item.type === 'modulation'
+    && item.measureId === measureId
+    && (unitIndex == null || Number(item.unitIndex ?? 0) === Number(unitIndex)))?.value.referenceTone ?? null;
 }
 
-// ---- Sérialisation JSON MireDo (format de travail 0.1) --------------------
+export function measureDisplayNumber(partition, arrayIndex) {
+  const hasAnacrusis = partition.measures[0]?.isPickup === true;
+  return hasAnacrusis ? arrayIndex : arrayIndex + 1;
+}
+
+export function unitDisplayNumber(measure, unitIndex) {
+  const pickupOffset = measure?.isPickup
+    ? Math.max(0, Number(measure.signature?.numerator) - (measure.units?.length ?? 0))
+    : 0;
+  return pickupOffset + Number(unitIndex) + 1;
+}
+
+// ---- Sérialisation JSON MireDo (format de travail 0.2) --------------------
 
 export function serialize(partition) {
   return {
     document: {
-      format: 'mrd', version: '0.1',
+      format: 'mrd', version: '0.2',
       partition: {
         id: partition.id, title: partition.title, metadata: partition.metadata,
         voices: partition.voices,
         notation: { sourceByVoice: partition.sourceByVoice },
         measures: partition.measures.map((measure) => ({
-          index: measure.index, signature: measure.signature,
+          id: measure.id, index: measure.index, isPickup: measure.isPickup === true, signature: measure.signature,
           leadingColon: measure.leadingColon ?? false,
           syntheticLeadingColon: measure.syntheticLeadingColon ?? false,
           syntheticLeadingColonByVoice: structuredClone(measure.syntheticLeadingColonByVoice ?? {}),
           endBar: measure.endBar ?? '|',
           units: measure.units.map((unit) => ({
-            index: unit.index,
+            index: unit.index ?? measure.units.indexOf(unit),
             separatorBefore: unit.separatorBefore,
+            phraseBarBefore: unit.phraseBarBefore === true,
             voices: Object.fromEntries(Object.entries(unit.voices).map(([voiceId, voice]) => {
               const events = voice.events ?? voice;
               return [voiceId, Object.fromEntries(Object.entries(events).map(([position, event]) =>
@@ -230,10 +313,16 @@ export function hydrate(json) {
     throw new Error('Ce fichier ne contient pas une partition MireDo valide.');
   }
   const voices = source.voices ?? DEFAULT_VOICES;
+  const partitionId = source.id ?? crypto.randomUUID();
   const measures = source.measures.map((measure, measureIndex) => {
+    const id = measure.id ?? `${partitionId}:measure:${measureIndex}`;
     if (measure.units?.length && measure.units[0].voices) return {
       ...measure,
-      units: measure.units.map((unit) => ({ ...unit, voices: Object.fromEntries(Object.entries(unit.voices).map(([voiceId, events]) => [
+      id,
+      index: measureIndex + 1,
+      isPickup: measure.isPickup === true,
+      endBar: measure.endBar ?? (measure.sectionInfo?.barline === 'double' ? '||' : measure.sectionInfo?.barline === 'final' ? 'final' : '|'),
+      units: measure.units.map((unit, unitIndex) => ({ ...unit, index: unitIndex, voices: Object.fromEntries(Object.entries(unit.voices).map(([voiceId, events]) => [
         voiceId,
         {
           division: Math.max(1, ...Object.keys(events).map((key) => Number(key.split('/')[1]) || 1)),
@@ -242,19 +331,23 @@ export function hydrate(json) {
         },
       ])) })),
     };
-    return legacyMeasureToUnits(measure, measureIndex, voices);
+    return legacyMeasureToUnits(measure, measureIndex, voices, id);
   });
+  const layout = structuredClone(source.layout ?? { barline: { style: 'single', start: '|', end: '|', showBracket: true } });
+  layout.barline ??= {};
+  layout.barline.showPhraseBars ??= layout.showDoubleBarline !== false;
+  layout.barline.showModulation ??= true;
   const partition = {
-    id: source.id ?? crypto.randomUUID(), title: source.title ?? 'Partition importée',
+    id: partitionId, title: source.title ?? 'Partition importée',
     metadata: source.metadata ?? { referenceTone: 'C' },
     voices: structuredClone(voices), measures,
     sourceByVoice: structuredClone(source.notation?.sourceByVoice ?? {}),
     lyrics: normalizeLyrics(source.lyrics, voices),
-    annotations: Array.isArray(source.annotations) ? source.annotations : [],
-    layout: source.layout ?? { barline: { style: 'single', start: '|', end: '|', showBracket: true } },
+    annotations: normalizeAnnotations(source.annotations, measures, json.document.version),
+    layout,
   };
   if (!Object.keys(partition.sourceByVoice).length) partition.sourceByVoice = reconstructSource(partition);
-  importKeyChanges(partition, source);
+  importKeyChanges(partition, source, json.document.version);
   return partition;
 }
 
@@ -264,31 +357,62 @@ export function hydrate(json) {
 // - `sectionInfo.keyChange` porté par une mesure.
 // Les annotations déjà présentes restent prioritaires ; un même ton à la même
 // mesure n'est pas dupliqué.
-function importKeyChanges(partition, source) {
+function normalizeAnnotations(sourceAnnotations, measures, version) {
+  const items = Array.isArray(sourceAnnotations)
+    ? sourceAnnotations
+    : Object.values(sourceAnnotations ?? {}).flatMap((family) => Array.isArray(family) ? family : []);
+  return items.map((item) => {
+    if (item.type !== 'modulation') return item;
+    const oldMeasure = Number(item.measure);
+    const measureIndex = item.measureId
+      ? measures.findIndex((measure) => measure.id === item.measureId)
+      : oldMeasure - (version === '0.1' ? 1 : 0);
+    const unitIndex = Number.isInteger(Number(item.unitIndex))
+      ? Number(item.unitIndex)
+      : Math.max(0, Number(item.unit ?? 1) - 1);
+    const { measure: _measure, unit: _unit, ...rest } = item;
+    return { ...rest, measureId: measures[measureIndex]?.id ?? item.measureId, unitIndex };
+  });
+}
+
+function importKeyChanges(partition, source, version) {
   const declared = new Set(partition.annotations
     .filter((item) => item.type === 'modulation')
-    .map((item) => Number(item.measure)));
+    .map((item) => `${item.measureId}:${Number(item.unitIndex ?? 0)}`));
   const additions = [];
-  for (const item of Array.isArray(source.text) ? source.text : []) {
+  const textItems = Array.isArray(source.text) ? source.text
+    : Array.isArray(source.annotations?.text) ? source.annotations.text : [];
+  for (const item of textItems) {
     if (item?.type !== 'keyChange') continue;
-    const measure = Number(item.measure);
+    const measureIndex = item.measureId
+      ? partition.measures.findIndex((measure) => measure.id === item.measureId)
+      : Number(item.measure) - (version === '0.1' ? 1 : 0);
+    const unitIndex = Number.isInteger(Number(item.unitIndex))
+      ? Number(item.unitIndex) : Math.max(0, Number(item.unit ?? 1) - 1);
+    const measureId = partition.measures[measureIndex]?.id;
     const tone = toneFromKeyChangeValue(item.value);
-    if (Number.isInteger(measure) && measure >= 1 && tone && !declared.has(measure)) {
-      additions.push({ measure, tone });
-      declared.add(measure);
+    const point = `${measureId}:${unitIndex}`;
+    if (measureId && tone && !declared.has(point)) {
+      additions.push({ measureId, measureIndex, unitIndex, tone });
+      declared.add(point);
     }
   }
-  for (const measure of partition.measures) {
+  for (const [measureIndex, measure] of partition.measures.entries()) {
     const tone = toneFromKeyChangeValue(measure.sectionInfo?.keyChange);
-    if (tone && !declared.has(Number(measure.index))) {
-      additions.push({ measure: Number(measure.index), tone });
-      declared.add(Number(measure.index));
+    const unitIndex = Number.isInteger(Number(measure.sectionInfo?.keyChangeUnitIndex))
+      ? Number(measure.sectionInfo.keyChangeUnitIndex)
+      : Math.max(0, Number(measure.sectionInfo?.keyChangeUnit ?? 1) - 1);
+    const point = `${measure.id}:${unitIndex}`;
+    if (tone && !declared.has(point)) {
+      additions.push({ measureId: measure.id, measureIndex, unitIndex, tone });
+      declared.add(point);
     }
   }
   // Ordre chronologique : les annotations de modulation suivent les mesures.
-  additions.sort((a, b) => a.measure - b.measure);
-  for (const { measure, tone } of additions) {
-    partition.annotations.push({ type: 'modulation', measure, position: '0/1', scope: 'measure', value: { referenceTone: tone } });
+  additions.sort((a, b) => a.measureIndex - b.measureIndex || a.unitIndex - b.unitIndex);
+  for (const { measureId, unitIndex, tone } of additions) {
+    partition.annotations.push({ type: 'modulation', measureId, unitIndex, position: '0/1',
+      scope: unitIndex === 0 ? 'measure' : 'unit', value: { referenceTone: tone } });
   }
 }
 
@@ -333,7 +457,7 @@ function normalizeLyrics(source, voices) {
   };
 }
 
-function legacyMeasureToUnits(measure, measureIndex, voices) {
+function legacyMeasureToUnits(measure, measureIndex, voices, id) {
   const count = Math.max(1, ...((measure.voices ?? []).map((voice) => voice.units?.length ?? 0)));
   const units = Array.from({ length: count }, (_, unitIndex) => {
     const unitVoices = {};
@@ -345,15 +469,40 @@ function legacyMeasureToUnits(measure, measureIndex, voices) {
       const division = Math.max(1, ...Object.keys(events).map((key) => Number(key.split('/')[1]) || 1));
       unitVoices[voice.id] = { division, events };
     }
-    return { index: unitIndex + 1, voices: unitVoices };
+    return { index: unitIndex, voices: unitVoices };
   });
-  return { ...measure, index: measure.index ?? measureIndex + 1, units };
+  const sectionBarline = measure.sectionInfo?.barline;
+  const endBar = measure.endBar ?? (sectionBarline === 'double' ? '||' : sectionBarline === 'final' ? 'final' : '|');
+  return {
+    ...measure,
+    id,
+    index: measureIndex + 1,
+    isPickup: measure.isPickup === true,
+    units,
+    endBar,
+  };
 }
 
 function normalizeEvent(event) {
   if (!event || typeof event !== 'object') return event;
   const kind = event.kind ?? (event.code === -1 ? 'silence' : event.code === -2 ? 'prolongation' : 'note');
-  if (kind !== 'note' || event.label) return { ...event, kind };
+  if (kind === 'note' && event.label) {
+    const legacyTransition = /^\([^)]*\)([drmfslt](?:i|a|e|o)?(?:_?\d+|'+)?)$/.exec(String(event.label));
+    const writtenLabel = legacyTransition?.[1] ?? event.label;
+    const parsedPitch = parsePitch(writtenLabel);
+    const label = parsedPitch?.label ?? writtenLabel;
+    const variant = event.variant && typeof event.variant === 'object'
+      ? Object.fromEntries(Object.entries(event.variant).filter(([key]) => key !== 'transition')) : event.variant;
+    const normalized = { ...event, kind, label };
+    // Certains fichiers anciens gardaient l’octave dans label (ex. « s_1 »).
+    // La séparer permet au rendu d’afficher le chiffre en indice typographique.
+    if (parsedPitch && parsedPitch.octave !== 0) normalized.octave = parsedPitch.octave;
+    if (variant && Object.keys(variant).length) normalized.variant = variant;
+    else delete normalized.variant;
+    delete normalized.transition;
+    return normalized;
+  }
+  if (kind !== 'note') return { ...event, kind };
   const chromatic = event.code < 0 ? event.code + 2 : event.code;
   const octave = Math.floor(chromatic / 12);
   const pitchIndex = ((chromatic % 12) + 12) % 12;

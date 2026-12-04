@@ -9,10 +9,12 @@
 import { REFERENCES } from './domain/pitch.js';
 import {
   addCouplet, addModulation, addVoice, eventAt, lyricAt, removeCouplet,
-  removeVoice, setLyric, setMelisma, createPartition,
+  removeVoice, setLyric, setMelisma, createPartition, measureDisplayNumber, unitDisplayNumber,
+  removeMeasure, setPickup, setVoiceProperties, setLyricPresentation, setNotationDisposition,
+  addInformation,
 } from './domain/model.js';
 import {
-  emptyMeasureNotation, noteDisplay, rebuildPartitionFromNotation, replaceUnitSeparator,
+  emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
   replaceUnitSource,
 } from './domain/notation.js';
 import { renderScore } from './ui/render.js';
@@ -25,6 +27,7 @@ const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
 }[char]));
 const elements = {
   score: $('#score'), summary: $('#score-summary'), modulationMeasure: $('#modulation-measure'),
+  modulationUnit: $('#modulation-unit'),
   title: $('#title-input'), status: $('#save-status'), selectionEmpty: $('#selection-empty'),
   selectionDetails: $('#selection-details'), selectionPath: $('#selection-path'),
   melisma: $('#melisma-check'), lyric: $('#lyric-input'), hint: $('#tool-hint'),
@@ -54,7 +57,15 @@ function initializeControls() {
   const signature = partition.metadata.timeSignature ?? partition.measures[0]?.signature ?? { numerator: 4, denominator: 4 };
   $('#time-numerator').value = String(signature.numerator);
   $('#time-denominator').value = String(signature.denominator);
+  const scoreTempo = player.scoreTempo();
+  $('#player-bpm').value = String(scoreTempo);
+  player.setBpm(scoreTempo);
   elements.bracket.checked = partition.layout?.barline?.showBracket !== false;
+  $('#show-modulation-bar').checked = partition.layout?.barline?.showModulation !== false;
+  $('#show-phrase-bars').checked = partition.layout?.barline?.showPhraseBars !== false;
+  $('#pickup-check').checked = partition.measures[0]?.isPickup === true;
+  $('#notation-disposition').value = partition.layout?.notationDisposition === 'linear' ? 'linear' : 'default';
+  $('#lyric-mode').value = partition.lyrics?.mode ?? 'under_notes';
   renderAll();
 }
 
@@ -63,6 +74,8 @@ function renderAll() {
   renderSelection();
   renderCoupletSelect();
   renderModulations();
+  renderVoices();
+  renderInformations();
   renderDiagnostics();
   renderPlayerVoices();
   elements.title.value = partition.title;
@@ -76,11 +89,13 @@ function renderSelection() {
   const measure = partition.measures[selection.measureIndex];
   const unit = measure?.units[selection.unitIndex];
   const voice = partition.voices.find((item) => item.id === selection.voiceId);
-  elements.selectionPath.textContent = `Mesure ${measure?.index ?? '?'} / unité ${unit?.index ?? '?'} / ${voice?.name ?? 'Voix'} / ${selection.position}`;
+  const displayMeasure = measure ? measureDisplayNumber(partition, selection.measureIndex) : '?';
+  elements.selectionPath.textContent = `Mesure ${displayMeasure} / unité ${unit ? unitDisplayNumber(measure, selection.unitIndex) : '?'} / ${voice?.name ?? 'Voix'} / ${selection.position}`;
   elements.melisma.disabled = event?.kind !== 'note';
   elements.melisma.checked = Boolean(event?.melisma);
   // La parole de la sélection est celle de sa cellule (mesure + unité).
   elements.lyric.value = lyricAt(partition, selection, selectedCouplet);
+  renderInformations();
 }
 
 function renderCoupletSelect() {
@@ -90,18 +105,59 @@ function renderCoupletSelect() {
     `<option value="${id}" ${id === selectedCouplet ? 'selected' : ''}>Couplet ${id}</option>`).join('');
 }
 
+function renderVoices() {
+  const select = $('#voice-select');
+  const previous = select.value || partition.voices[0]?.id;
+  select.innerHTML = partition.voices.map((voice) =>
+    `<option value="${html(voice.id)}">${html(voice.name)}</option>`).join('');
+  select.value = partition.voices.some((voice) => voice.id === previous) ? previous : partition.voices[0]?.id;
+  const voice = partition.voices.find((item) => item.id === select.value);
+  $('#voice-name').value = voice?.name ?? '';
+  $('#voice-reference').innerHTML = Array.from({ length: 5 }, (_, index) => index - 2)
+    .map((value) => `<option value="${value}">${value > 0 ? '+' : ''}${value}</option>`).join('');
+  $('#voice-reference').value = String(voice?.referencePortee?.value ?? 0);
+}
+
+function renderInformations() {
+  const measureIndex = selection?.measureIndex ?? 0;
+  const unitIndex = selection?.unitIndex ?? 0;
+  const items = (partition.annotations ?? []).filter((item) =>
+    item.category === 'information'
+    && partition.measures.findIndex((measure) => measure.id === item.measureId) === measureIndex
+    && Number(item.unitIndex ?? 0) === unitIndex);
+  $('#information-list').innerHTML = items.map((item) =>
+    `<div class="modulation-item"><span>${html(item.family)} · ${html(item.value?.text)}</span><button type="button" data-clear-information="${html(item.measureId)}" data-clear-information-unit="${item.unitIndex ?? 0}" data-clear-information-type="${html(item.family)}" aria-label="Supprimer l’information">×</button></div>`
+  ).join('');
+}
+
 function renderModulations() {
+  const selectedMeasure = elements.modulationMeasure.value || partition.measures[0]?.id;
   elements.modulationMeasure.innerHTML = partition.measures
-    .map((measure) => `<option value="${measure.index}">Mesure ${measure.index}</option>`).join('');
+    .map((measure, index) => `<option value="${html(measure.id)}">Mesure ${measureDisplayNumber(partition, index)}</option>`).join('');
+  elements.modulationMeasure.value = selectedMeasure;
+  const measure = partition.measures.find((item) => item.id === elements.modulationMeasure.value);
+  const selectedUnit = Number(elements.modulationUnit.value) || 0;
+  elements.modulationUnit.innerHTML = (measure?.units ?? []).map((unit, index) =>
+    `<option value="${unit.index}">Unité ${unitDisplayNumber(measure, index)}</option>`).join('');
+  elements.modulationUnit.value = String(Math.min(selectedUnit, Math.max(0, (measure?.units.length ?? 1) - 1)));
   elements.modulationList.innerHTML = partition.annotations
     .filter((item) => item.type === 'modulation')
-    .sort((a, b) => a.measure - b.measure)
-    .map((item) => `<div class="modulation-item"><span>Mesure ${item.measure} · ${html(item.value.referenceTone)}</span><button type="button" data-clear-modulation="${item.measure}" aria-label="Supprimer ce changement">×</button></div>`)
+    .sort((a, b) => partition.measures.findIndex((measureItem) => measureItem.id === a.measureId)
+      - partition.measures.findIndex((measureItem) => measureItem.id === b.measureId)
+      || Number(a.unitIndex ?? 0) - Number(b.unitIndex ?? 0))
+    .map((item) => {
+      const measureIndex = partition.measures.findIndex((measureItem) => measureItem.id === item.measureId);
+      return `<div class="modulation-item"><span>Mesure ${measureDisplayNumber(partition, measureIndex)}, unité ${unitDisplayNumber(partition.measures[measureIndex], Number(item.unitIndex ?? 0))} · ${html(item.value.referenceTone)}</span><button type="button" data-clear-modulation="${html(item.measureId)}" data-clear-unit="${item.unitIndex ?? 0}" aria-label="Supprimer ce changement">×</button></div>`;
+    })
     .join('');
 }
 
+elements.modulationMeasure.addEventListener('change', () => renderModulations());
+
 function renderDiagnostics() {
-  elements.message.textContent = (partition.diagnostics ?? []).map((item) => `${item.voiceId} : ${item.message}`).join('\n');
+  elements.message.textContent = (partition.diagnostics ?? []).map((item) =>
+    `${item.severity === 'error' ? 'Erreur · ' : ''}${item.voiceId} : ${item.message}`
+  ).join('\n');
 }
 
 // ---- Lecteur audio --------------------------------------------------------
@@ -125,13 +181,13 @@ function renderPlayerState(state) {
   }
   if (state.playing) return;
   clearPlaybackHighlight();
-  const measureLabel = state.measureIndex
-    ? `mesure ${state.measureIndex}${state.unitNumber ? ` · unité ${state.unitNumber}` : ''}` : 'mesure 1';
+  const measureLabel = state.measureIndex != null
+    ? `mesure ${state.measureIndex}${state.unitNumber ? ` · unité ${state.unitNumber}` : ''}` : `mesure ${partition.measures[0]?.isPickup ? 0 : 1}`;
   if (state.beat > 0) {
     elements.playerPosition.textContent = `En pause · ${measureLabel}`;
     elements.playerProgress.style.width = `${(state.progress * 100).toFixed(1)}%`;
   } else {
-    elements.playerPosition.textContent = 'Prêt · mesure 1';
+    elements.playerPosition.textContent = `Prêt · mesure ${partition.measures[0]?.isPickup ? 0 : 1}`;
     elements.playerProgress.style.width = '0%';
   }
 }
@@ -145,7 +201,7 @@ function startPlaybackLoop() {
     }
     const position = player.position();
     highlightPlayback(position.beat);
-    elements.playerPosition.textContent = `Lecture · mesure ${position.measureIndex ?? 1}${position.unitNumber ? ` · unité ${position.unitNumber}` : ''}`;
+    elements.playerPosition.textContent = `Lecture · mesure ${position.measureIndex ?? (partition.measures[0]?.isPickup ? 0 : 1)}${position.unitNumber ? ` · unité ${position.unitNumber}` : ''}`;
     elements.playerProgress.style.width = `${(position.progress * 100).toFixed(1)}%`;
     playbackFrameHandle = requestAnimationFrame(frame);
   };
@@ -220,12 +276,6 @@ function commitUnitCell(cell) {
   rebuildPartitionFromNotation(partition);
   renderDiagnostics();
   changed();
-}
-
-function displayUnitText(cell) {
-  const voice = partition.measures[Number(cell.dataset.measure)]?.units[Number(cell.dataset.unit)]?.voices[cell.dataset.voice];
-  return (voice?.tokens ?? []).map((token) =>
-    token.type === 'note' ? noteDisplay(token) : token.type === 'hold' ? '–' : token.written).join('');
 }
 
 // ---- Cellules de paroles : texte aligné dans la cellule de chaque unité ----
@@ -403,7 +453,7 @@ elements.score.addEventListener('blur', (event) => {
   const cell = event.target.closest('[data-edit-unit]');
   if (cell) {
     commitUnitCell(cell);
-    cell.textContent = displayUnitText(cell);
+    renderScore(partition, selection, elements, selectedCouplet);
     return;
   }
   const lyricCell = event.target.closest('[data-lyric-unit]');
@@ -436,6 +486,14 @@ function removeVoiceFromPartition(voiceId) {
   rebuildPartitionFromNotation(partition);
   renderAll();
   changed();
+}
+
+function hasPartitionContent() {
+  return partition.measures.some((measure) => measure.units.some((unit) =>
+    Object.values(unit.voices).some((voice) =>
+      Object.values(voice.events ?? {}).some((event) => event?.kind === 'note'))))
+    || partition.lyrics.couplets.some((couplet) => couplet.entries.length > 0)
+    || partition.annotations.length > 0;
 }
 
 function hasVoiceContent(voiceId) {
@@ -483,6 +541,16 @@ $('#remove-couplet').addEventListener('click', () => {
 // ---- Réglages du document --------------------------------------------------
 
 $('#title-input').addEventListener('input', () => { partition.title = $('#title-input').value; changed(); });
+$('#new-file').addEventListener('click', () => {
+  if (hasPartitionContent() && !window.confirm('Créer une nouvelle partition et remplacer le document actuel ?')) return;
+  partition = createPartition();
+  selection = null;
+  selectedCouplet = 1;
+  rebuildPartitionFromNotation(partition);
+  initializeControls();
+  setStatus('Nouvelle partition');
+  changed();
+});
 $('#reference-tone').addEventListener('change', (event) => {
   partition.metadata.referenceTone = event.target.value;
   renderScore(partition, selection, elements, selectedCouplet);
@@ -496,6 +564,71 @@ function updateSignature() {
   partition.metadata.timeSignature = { numerator, denominator };
   changed();
 }
+
+$('#pickup-check').addEventListener('change', (event) => {
+  setPickup(partition, event.target.checked);
+  rebuildPartitionFromNotation(partition);
+  renderAll();
+  changed();
+});
+
+$('#notation-disposition').addEventListener('change', (event) => {
+  setNotationDisposition(partition, event.target.value);
+  renderAll();
+  changed();
+});
+
+$('#lyric-mode').addEventListener('change', (event) => {
+  setLyricPresentation(partition, event.target.value);
+  renderAll();
+  changed();
+});
+
+$('#voice-select').addEventListener('change', renderVoices);
+$('#voice-name').addEventListener('change', (event) => {
+  setVoiceProperties(partition, $('#voice-select').value, {
+    name: event.target.value,
+    referencePortee: $('#voice-reference').value,
+  });
+  renderAll();
+  changed();
+});
+$('#voice-reference').addEventListener('change', (event) => {
+  setVoiceProperties(partition, $('#voice-select').value, {
+    name: $('#voice-name').value,
+    referencePortee: event.target.value,
+  });
+  renderAll();
+  changed();
+});
+
+$('#set-information').addEventListener('click', () => {
+  if (!selection) {
+    elements.message.textContent = 'Sélectionnez une unité dans la partition avant d’ajouter une information.';
+    return;
+  }
+  addInformation(partition, $('#information-type').value, selection.measureIndex, selection.unitIndex, $('#information-value').value);
+  renderInformations();
+  renderAll();
+  changed();
+});
+
+$('#information-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-clear-information]');
+  if (!button) return;
+  partition.annotations = partition.annotations.filter((item) =>
+    !(item.category === 'information'
+      && item.measureId === button.dataset.clearInformation
+      && Number(item.unitIndex ?? 0) === Number(button.dataset.clearInformationUnit)
+      && item.family === button.dataset.clearInformationType)
+    && !(button.dataset.clearInformationType === 'tempo'
+      && item.type === 'tempo'
+      && item.measureId === button.dataset.clearInformation
+      && Number(item.unitIndex ?? 0) === Number(button.dataset.clearInformationUnit)));
+  renderInformations();
+  renderAll();
+  changed();
+});
 
 $('#add-voice').addEventListener('click', () => {
   addVoice(partition);
@@ -517,8 +650,19 @@ $('#add-measure').addEventListener('click', () => {
   changed();
 });
 
+$('#remove-measure').addEventListener('click', () => {
+  if (partition.measures.length <= 1) return;
+  if (!window.confirm('Supprimer la mesure courante ou sélectionnée ?')) return;
+  const index = selection?.measureIndex ?? partition.measures.length - 1;
+  removeMeasure(partition, index);
+  selection = null;
+  rebuildPartitionFromNotation(partition);
+  renderAll();
+  changed();
+});
+
 $('#set-modulation').addEventListener('click', () => {
-  addModulation(partition, Number(elements.modulationMeasure.value), $('#modulation-tone').value);
+  addModulation(partition, elements.modulationMeasure.value, Number(elements.modulationUnit.value), $('#modulation-tone').value);
   renderScore(partition, selection, elements, selectedCouplet);
   renderModulations();
   changed();
@@ -528,7 +672,8 @@ elements.modulationList.addEventListener('click', (event) => {
   const button = event.target.closest('[data-clear-modulation]');
   if (!button) return;
   partition.annotations = partition.annotations
-    .filter((item) => !(item.type === 'modulation' && item.measure === Number(button.dataset.clearModulation)));
+    .filter((item) => !(item.type === 'modulation' && item.measureId === button.dataset.clearModulation
+      && Number(item.unitIndex ?? 0) === Number(button.dataset.clearUnit)));
   renderScore(partition, selection, elements, selectedCouplet);
   renderModulations();
   changed();
@@ -574,6 +719,22 @@ elements.bracket.addEventListener('change', () => {
   partition.layout ??= {};
   partition.layout.barline ??= {};
   partition.layout.barline.showBracket = elements.bracket.checked;
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+
+$('#show-modulation-bar').addEventListener('change', (event) => {
+  partition.layout ??= {};
+  partition.layout.barline ??= {};
+  partition.layout.barline.showModulation = event.target.checked;
+  renderScore(partition, selection, elements, selectedCouplet);
+  changed();
+});
+
+$('#show-phrase-bars').addEventListener('change', (event) => {
+  partition.layout ??= {};
+  partition.layout.barline ??= {};
+  partition.layout.barline.showPhraseBars = event.target.checked;
   renderScore(partition, selection, elements, selectedCouplet);
   changed();
 });

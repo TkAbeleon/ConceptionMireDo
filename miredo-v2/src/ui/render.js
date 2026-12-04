@@ -11,8 +11,8 @@
 // - les paroles restent alignées sous les unités et distinctes des événements
 //   musicaux : chaque cellule de paroles est sur la colonne de son unité, et
 //   en mode Édition le texte se saisit directement dans la cellule.
-import { modulationAt } from '../domain/model.js';
-import { defaultSeparatorForSignature, noteDisplay } from '../domain/notation.js';
+import { automaticTransitions, defaultSeparatorForSignature, noteDisplay } from '../domain/notation.js';
+import { measureDisplayNumber } from '../domain/model.js';
 
 const MAX_SYSTEM_MEASURES = 4;
 const LABEL_WIDTH = 78;
@@ -29,13 +29,14 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1)
   const { score, summary, modulationMeasure } = elements;
   summary.textContent = `${partition.voices.length} voix · ${partition.measures.length} mesure${partition.measures.length === 1 ? '' : 's'}`;
   modulationMeasure.innerHTML = partition.measures
-    .map((measure) => `<option value="${measure.index}">Mesure ${measure.index}</option>`)
+    .map((measure, index) => `<option value="${html(measure.id)}">Mesure ${measureDisplayNumber(partition, index)}</option>`)
     .join('');
 
   const mode = score.dataset.mode === 'edit' ? 'edit' : 'render';
   const ranges = systemRanges(partition, score.clientWidth, mode);
+  const transitions = automaticTransitions(partition);
   score.innerHTML = ranges.map(([start, end], index) =>
-    renderSystem(partition, start, end, index + 1, selection, selectedCouplet, mode)
+    renderSystem(partition, start, end, index + 1, selection, selectedCouplet, mode, transitions)
   ).join('');
 }
 
@@ -81,14 +82,22 @@ function hasLeadingSeparator(measure) {
     || Boolean(measure.leadingColon && !Object.keys(measure.syntheticLeadingColonByVoice ?? {}).length);
 }
 
-function separatorForBoundary(measure, boundary) {
+function separatorForBoundary(partition, measure, boundary) {
   const unit = measure.units[boundary];
   const stored = unit?.separatorBefore ?? measure.separatorBefore?.[boundary - 1];
+  if (partition.layout?.notationDisposition === 'linear') return ':';
   if (stored === '!' || stored === ':') return stored;
   return defaultSeparatorForSignature(measure.signature ?? { numerator: measure.units.length, denominator: 4 }, boundary);
 }
 
-function renderSystem(partition, start, end, systemNumber, selection, selectedCouplet, mode) {
+function hasModulationBar(partition, measureId, unitIndex) {
+  if (partition.layout?.barline?.showModulation === false || unitIndex <= 0) return false;
+  return (partition.annotations ?? []).some((item) => item.type === 'modulation'
+    && item.measureId === measureId
+    && Number(item.unitIndex ?? 0) === Number(unitIndex));
+}
+
+function renderSystem(partition, start, end, systemNumber, selection, selectedCouplet, mode, transitions) {
   const measures = partition.measures.slice(start, end);
   const showBrace = partition.layout?.barline?.showBracket !== false;
   const firstMeasureIsPickup = hasLeadingSeparator(measures[0] ?? {});
@@ -115,13 +124,21 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
       map.units.push(columns.length);
 
       if (unitIndex < measure.units.length - 1) {
-        const marker = separatorForBoundary(measure, unitIndex + 1);
-        columns.push({ type: 'separator', marker });
+        const modulationBar = hasModulationBar(partition, measure.id, unitIndex + 1);
+        const phraseBar = measure.units[unitIndex + 1]?.phraseBarBefore === true;
+        const showPhraseBar = phraseBar && partition.layout?.barline?.showPhraseBars !== false;
+        const marker = separatorForBoundary(partition, measure, unitIndex + 1);
+        columns.push(showPhraseBar
+          ? { type: 'bar', edge: 'phrase', double: true }
+          : modulationBar
+            ? { type: 'bar', edge: 'modulation' }
+            : { type: 'separator', marker });
         map.separators.push(columns.length);
       }
     });
 
-    columns.push({ type: 'bar', edge: 'end', double: measure.endBar === '||' });
+    const phraseDouble = measure.endBar === '||';
+    columns.push({ type: 'bar', edge: 'end', double: (phraseDouble && partition.layout?.barline?.showPhraseBars !== false) || measure.endBar === 'final' });
     map.endBar = columns.length;
     measureColumns.push(map);
   });
@@ -180,7 +197,8 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
       measure.units.forEach((unit, unitIndex) => {
         const globalMeasure = start + localMeasure;
         const voiceData = unit.voices?.[voice.id];
-        const content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode);
+        const content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, transitions,
+          measure.id, measureDisplayNumber(partition, globalMeasure));
         const editingClass = mode === 'edit' ? ' is-editing' : '';
         addCell(
           `notation-unit-cell${editingClass}`,
@@ -191,17 +209,20 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
         );
 
         if (unitIndex < measure.units.length - 1) {
-          const marker = separatorForBoundary(measure, unitIndex + 1);
-          const contentMarker = marker === '!'
-            ? '<span class="mrd-half-separator" role="img" aria-label="Séparateur de groupe"></span>'
-            : ':';
-          addCell(
-            `notation-separator ${marker === '!' ? 'is-half' : 'is-unit'}`,
-            gridColumn(map.separators[unitIndex]),
-            contentMarker,
-            marker === '!' ? 'aria-label="Petite barre de groupe"' : 'aria-label="Séparateur d’unité"',
-            42
-          );
+          const separatorColumn = columns[map.separators[unitIndex] - 1];
+          if (separatorColumn.type !== 'bar') {
+            const marker = separatorForBoundary(partition, measure, unitIndex + 1);
+            const contentMarker = marker === '!'
+              ? '<span class="mrd-half-separator" role="img" aria-label="Séparateur de groupe"></span>'
+              : ':';
+            addCell(
+              `notation-separator ${marker === '!' ? 'is-half' : 'is-unit'}`,
+              gridColumn(map.separators[unitIndex]),
+              contentMarker,
+              marker === '!' ? 'aria-label="Petite barre de groupe"' : 'aria-label="Séparateur d’unité"',
+              42
+            );
+          }
         }
       });
     });
@@ -220,7 +241,7 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
           const editingClass = mode === 'edit' ? ' is-editing' : '';
           const content = mode === 'edit'
             ? `<span class="notation-edit-lyric" contenteditable="true" spellcheck="false" role="textbox"
-              aria-label="Paroles, mesure ${measure.index}, unité ${unitIndex + 1}, ${html(voice.name)}"
+              aria-label="Paroles, mesure ${measureDisplayNumber(partition, start + localMeasure)}, unité ${unitIndex + 1}, ${html(voice.name)}"
               data-lyric-unit="" data-text="${html(text)}" data-measure="${start + localMeasure}"
               data-unit="${unitIndex}" data-voice="${html(voice.id)}">${html(text)}</span>`
             : html(text);
@@ -230,6 +251,24 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
       row += 1;
     }
   });
+
+  const informationItems = (partition.annotations ?? []).filter((item) =>
+    item.category === 'information'
+    && measures.some((measure) => measure.id === item.measureId));
+  if (informationItems.length) {
+    addCell('notation-voice-label lyric-label', 1, 'ℹ', '', 20);
+    measureColumns.forEach((map, localMeasure) => {
+      const measure = measures[localMeasure];
+      measure.units.forEach((unit, unitIndex) => {
+        const text = informationItems
+          .filter((item) => item.measureId === measure.id && Number(item.unitIndex ?? 0) === unitIndex)
+          .map((item) => `${item.family === 'dynamic' ? item.value.text : item.value.text}`)
+          .join(' · ');
+        addCell('notation-lyric-cell information-mark', gridColumn(map.units[unitIndex]), html(text), '', 20);
+      });
+    });
+    row += 1;
+  }
 
   const rowCount = Math.max(1, row - 1);
   if (showBrace) {
@@ -247,13 +286,17 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
     );
   });
 
-  const firstNumber = measures[0]?.index ?? start + 1;
-  const lastNumber = measures[measures.length - 1]?.index ?? end;
-  const signatures = measures.map((measure) => `M${measure.index} ${measure.signature?.display ?? '4/4'}`).join(' · ');
-  const changes = measures.flatMap((measure) => {
-    const tone = modulationAt(partition, measure.index);
-    return tone ? [`M${measure.index} → ${tone}`] : [];
-  });
+  const firstNumber = measureDisplayNumber(partition, start);
+  const lastNumber = measureDisplayNumber(partition, Math.max(start, end - 1));
+  const signatures = measures.map((measure, index) => `M${measureDisplayNumber(partition, start + index)} ${measure.signature?.display ?? '4/4'}`).join(' · ');
+  const changes = (partition.annotations ?? [])
+    .filter((item) => item.type === 'modulation' && measures.some((measure) => measure.id === item.measureId))
+    .sort((a, b) => partition.measures.findIndex((measure) => measure.id === a.measureId)
+      - partition.measures.findIndex((measure) => measure.id === b.measureId) || Number(a.unitIndex ?? 0) - Number(b.unitIndex ?? 0))
+    .map((item) => {
+      const measureIndex = partition.measures.findIndex((measure) => measure.id === item.measureId);
+      return `M${measureDisplayNumber(partition, measureIndex)} U${Number(item.unitIndex ?? 0) + 1} → ${item.value.referenceTone}`;
+    });
   const changeText = changes.length ? ` · ${changes.join(' · ')}` : '';
   const rowTemplate = rowHeights.map((height) => `${height}px`).join(' ');
 
@@ -290,13 +333,13 @@ function lyricTextAt(partition, voiceId, coupletId, measureNumber, unitNumber) {
   return entries.map((entry) => String(entry.text ?? '').trim()).filter(Boolean).join(' ');
 }
 
-function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode) {
+function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, transitions, measureId, displayNumber) {
   if (mode === 'edit') {
     const raw = voiceData?.raw ?? '';
     return `<span class="notation-edit-cell" contenteditable="true" spellcheck="false"
-      role="textbox" aria-label="Saisie Sol-fa, mesure ${measureIndex + 1}, unité ${unitIndex + 1}"
+      role="textbox" aria-label="Saisie Sol-fa, mesure ${displayNumber}, unité ${unitIndex + 1}"
       data-edit-unit="" data-source="${html(raw)}" data-measure="${measureIndex}"
-      data-unit="${unitIndex}" data-voice="${html(voiceId)}">${html(formattedUnit(voiceData))}</span>`;
+      data-unit="${unitIndex}" data-voice="${html(voiceId)}">${formattedUnit(voiceData, measureId, unitIndex, voiceId, transitions)}</span>`;
   }
 
   if (!voiceData?.tokens?.length) return '<span class="empty-unit" aria-hidden="true">&nbsp;</span>';
@@ -317,19 +360,29 @@ function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode
       && selection.position === position;
     const marked = Boolean(token.melisma || event?.melisma);
 
+    const automatic = transitions.get(`${voiceId}:${measureId}:${unitIndex}:${position}`);
     return `<button class="mrd-note ${marked ? 'melisma-mark' : ''} ${isSelected ? 'selected-note' : ''}"
       type="button" data-note="" data-measure="${measureIndex}" data-unit="${unitIndex}"
       data-voice="${html(voiceId)}" data-position="${html(position)}"
-      title="${html(token.written)}">${html(noteDisplay(token))}</button>`;
+      title="${html(token.written)}">${noteMarkup(token, automatic)}</button>`;
   }).join('');
 }
 
-function formattedUnit(voiceData) {
+function formattedUnit(voiceData, measureId, unitIndex, voiceId, transitions) {
   if (!voiceData?.tokens?.length) return '';
-  return voiceData.tokens.map((token) =>
-    token.type === 'note' ? noteDisplay(token)
-      : token.type === 'hold' ? '–' : token.written
-  ).join('');
+  return voiceData.tokens.map((token) => {
+    if (token.type !== 'note') return token.type === 'hold' ? '–' : html(token.written);
+    const slot = voiceData.slots.find((item) => item.tokenIndex === token.index);
+    const automatic = transitions.get(`${voiceId}:${measureId}:${unitIndex}:${slot?.position ?? '0/1'}`);
+    return noteMarkup(token, automatic, true);
+  }).join('');
+}
+
+function noteMarkup(token, transition, editMode = false) {
+  const pitch = html(noteDisplay(token));
+  if (!transition) return pitch;
+  const sup = `<sup class="mrd-transition-mark"${editMode ? ' data-auto-transition="" contenteditable="false"' : ''}>${html(transition)}</sup>`;
+  return `<span class="mrd-transition-note">${sup}${pitch}</span>`;
 }
 
 function tokenWidth(voiceData, mode) {

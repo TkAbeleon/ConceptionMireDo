@@ -6,12 +6,32 @@ import {
   defaultSeparatorForSignature, emptyMeasureNotation, noteDisplay, parseVoiceNotation,
   rebuildPartitionFromNotation, replaceUnitSeparator, replaceUnitSource, traditionalPitch,
 } from '../src/domain/notation.js';
-import { createPartition } from '../src/domain/model.js';
+import { createPartition, hydrate } from '../src/domain/model.js';
 
 test('table chromatique documentée : d=0 … t=11, d suivant=12', () => {
   const expected = [['d', 0], ['di', 1], ['r', 2], ['ri', 3], ['m', 4], ['f', 5], ['fi', 6], ['s', 7], ['si', 8], ['l', 9], ['te', 10], ['t', 11]];
   for (const [label, code] of expected) assert.equal(eventCode(label), code);
   for (const item of PITCHES) assert.equal(eventCode(item.label), item.chromatic);
+});
+
+test('normalise les anciennes notes avec octave dans label pour les afficher en indice', () => {
+  const partition = hydrate({
+    document: {
+      format: 'mrd', version: '0.1',
+      partition: {
+        id: 'legacy-octave', title: 'Octave ancienne', metadata: { referenceTone: 'C' },
+        measures: [{ index: 1, signature: { numerator: 4, denominator: 4 }, voices: [{
+          id: 'alto', units: [{ subunits: [{ position: '0/1', event: {
+            code: -7, kind: 'note', label: 's_1',
+          } }] }],
+        }] }],
+      },
+    },
+  });
+  const event = partition.measures[0].units[0].voices.alto.events['0/1'];
+  assert.equal(event.label, 's');
+  assert.equal(event.octave, -1);
+  assert.equal(noteDisplay(event), 's₁');
 });
 
 test('accepte toutes les formes de la convention, y compris les rares', () => {
@@ -154,29 +174,24 @@ test('reconstruction : mesure commune, séparateurs partagés et diagnostics', (
   assert.ok(partition.diagnostics.some((item) => item.message.includes('diffère')));
 });
 
-test('indication de transition entre deux tonalités : (m)l, (d)s_1, (s_1)d', () => {
-  // Règle documentée (05 - Rythme et durée §9) : le groupe parenthésé
-  // représente, dans la tonalité précédente, l'équivalent de la note suivante,
-  // laquelle est déjà écrite dans la nouvelle tonalité.
+test('les anciennes transitions écrites sur une note sont rejetées et la note est normalisée', () => {
   const parsed = parseVoiceNotation('|(m)l:(d)s_1|', 'soprano');
-  assert.equal(parsed.diagnostics.length, 0);
+  assert.equal(parsed.diagnostics.filter((item) => item.severity === 'error').length, 2);
   const first = parsed.measures[0].units[0].events['0/1'];
   assert.equal(first.label, 'l');
   assert.equal(first.code, 9);
-  assert.equal(first.transition, 'm');
-  assert.equal(first.written, '(m)l');
+  assert.equal(first.transition, undefined);
+  assert.equal(first.written, 'l');
   const second = parsed.measures[0].units[1].events['0/1'];
   assert.equal(second.label, 's');
   assert.equal(second.octave, -1);
   // s_1 : coordonnée -5, code -7 (échelle ℤ, décalage de 2 pour les graves).
   assert.equal(second.code, -7);
-  assert.equal(second.transition, 'd');
   const reversed = parseVoiceNotation('|(s_1)d|', 'soprano').measures[0].units[0].events['0/1'];
   assert.equal(reversed.label, 'd');
   assert.equal(reversed.code, 0);
-  assert.equal(reversed.transition, 's_1');
-  // La graphie écrite conserve le groupe parenthésé devant la note.
-  assert.equal(noteDisplay({ label: 'l', octave: 0, transition: 'm' }), '(m)l');
+  assert.equal(reversed.transition, undefined);
+  assert.equal(noteDisplay({ label: 'l', octave: 0, transition: 'm' }), 'l');
   assert.equal(noteDisplay({ label: 'd', octave: 0 }), 'd');
 });
 

@@ -148,6 +148,8 @@ button { font: inherit; }
 }
 .mrd-note:hover { background: var(--accent-soft); }
 .mrd-note.selected-note { background: var(--accent); color: #fff; }
+.mrd-transition-note { white-space: nowrap; }
+.mrd-transition-mark { font-size: 0.68em; vertical-align: super; margin-right: 1px; font-weight: 500; }
 .mrd-note.playing-note { background: var(--highlight); box-shadow: 0 0 0 2px #e6cd85; }
 .mrd-note.melisma-mark::after { content: "‿"; display: block; height: 8px; margin-top: -6px; color: var(--accent); font-size: 12px; line-height: 8px; }
 .mrd-sub { color: var(--ink-soft); font-size: 13px; padding: 0 1px; font-family: Georgia, serif; }
@@ -162,6 +164,7 @@ button { font: inherit; }
 .notation-lyric-cell.is-editing { border: 1px dashed #d8cdb0; border-radius: 6px; margin: 1px 0; background: #fffdf5; }
 .notation-edit-lyric { width: 100%; outline: none; cursor: text; min-height: 13px; }
 .notation-lyric-cell.is-editing:focus-within { border-color: var(--accent); background: #fff; }
+.information-mark { color: var(--accent); font-weight: 700; font-size: 11px; }
 
 /* ---- Inspecteur ---- */
 .inspector-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }

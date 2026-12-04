@@ -10,16 +10,14 @@
 //   barres de mesure ; `[` `]` marquent un mélisme ;
 // - les positions sont des fractions entières exactes avec un dénominateur
 //   commun conservé par unité ;
-// - indication de transition entre deux tonalités (05 - Rythme et durée §9) :
-//   `(l_1)s_1` — le groupe entre parenthèses représente, dans la tonalité
-//   précédente, l'équivalent de la note suivante, laquelle est écrite dans
-//   la nouvelle tonalité ; ce n'est ni une note supplémentaire ni un
-//   remplacement : l'indication est conservée devant la graphie écrite ;
+// - les changements de tonalité sont des annotations globales de mesure et
+//   d'unité ; le rendu calcule l'équivalence et l'affiche comme exposant ;
 // - les séparateurs `:` et `!` sont communs à la mesure : une différence
 //   entre voix est signalée par les diagnostics, jamais réécrite ;
 // - regroupements par défaut uniquement pour les signatures documentées
 //   (4/4 et 6/4 et 6/8 après la 2e/3e unité, 9/8 après les 3e et 6e unités).
-import { eventCode, formatPitch, PITCH_PATTERN } from './pitch.js';
+import { eventCode, formatPitch, PITCH_PATTERN, PITCHES, parsePitch } from './pitch.js';
+import { referenceOffset } from './timeline.js';
 
 // Degré + voyelle chromatique + suffixe d'octave (numérique ou apostrophes).
 const NOTE_RE = /^([drmfslt](?:i|a|e|o)?)((?:'+|_?\d+)?)/;
@@ -126,6 +124,11 @@ function parseUnit(raw, diagnostics, voiceId) {
         }
         pendingTransition = marker;
         pendingTransitionStart = i;
+        diagnostics.push({
+          voiceId,
+          severity: 'error',
+          message: `L’équivalence « (${marker}) » doit venir d’un changement de tonalité sur la mesure et l’unité, pas être écrite dans la note.`,
+        });
         i = close + 1;
         continue;
       }
@@ -138,16 +141,13 @@ function parseUnit(raw, diagnostics, voiceId) {
       const label = match[1];
       const suffix = match[2] ?? '';
       const octave = octaveFromSuffix(suffix);
-      const start = pendingTransitionStart ?? i;
+      const start = i;
       i += match[0].length;
-      // La graphie écrite conserve exactement la source : indicatif de
-      // transition, suffixe d'octave apostrophé ou numérique inclus.
       const token = {
         type: 'note', written: raw.slice(start, i), label, octave,
         code: eventCode(label, octave), melisma,
       };
       if (pendingTransition) {
-        token.transition = pendingTransition;
         pendingTransition = null;
         pendingTransitionStart = null;
       }
@@ -185,7 +185,6 @@ function parseUnit(raw, diagnostics, voiceId) {
     else events[slot.position] = {
       code: token.code, kind: 'note', label: token.label, octave: token.octave,
       written: token.written, melisma: token.melisma ? { start: true, continue: true } : null,
-      ...(token.transition ? { transition: token.transition } : {}),
     };
   }
   return { tokens, slots, tuplet, events };
@@ -281,13 +280,65 @@ export function traditionalPitch(event) {
   return formatPitch(event.label ?? 'd', Number(event.octave) || 0);
 }
 
-// Rendu d'une note avec son indication de transition éventuelle : `(m)l`.
-// L'indication est affichée devant la note écrite dans la nouvelle tonalité
-// (05 - Rythme et durée §9 : elle peut être affichée ou omise, mais reste
-// conservée dans la source).
+// Graphie de la note seule ; les équivalences ne sont pas stockées dans
+// l'événement de note.
 export function noteDisplay(event) {
-  const pitch = traditionalPitch(event);
-  return event?.transition ? `(${event.transition})${pitch}` : pitch;
+  return traditionalPitch(event);
+}
+
+// Calcule les indications de transition sans modifier la notation source.
+// Pour chaque changement, la première note de chaque voix dans sa nouvelle
+// tonalité reçoit l’équivalent qu’elle aurait eu dans l’ancienne tonalité.
+export function automaticTransitions(partition) {
+  const changes = (partition.annotations ?? []).filter((item) => item.type === 'modulation')
+    .map((item) => ({
+      ...item,
+      measureIndex: partition.measures.findIndex((measure) => measure.id === item.measureId),
+      unitIndex: Number(item.unitIndex) || 0,
+    }))
+    .filter((item) => item.measureIndex >= 0)
+    .sort((a, b) => a.measureIndex - b.measureIndex || a.unitIndex - b.unitIndex);
+  const result = new Map();
+  let previousTone = partition.metadata?.referenceTone ?? 'C';
+
+  for (let changeIndex = 0; changeIndex < changes.length; changeIndex += 1) {
+    const change = changes[changeIndex];
+    const oldOffset = referenceOffset(previousTone);
+    const newTone = change.value?.referenceTone;
+    const newOffset = referenceOffset(newTone);
+    previousTone = newTone ?? previousTone;
+    const next = changes[changeIndex + 1];
+    for (const voice of partition.voices) {
+      let found = false;
+      for (const [measureIndex, measure] of partition.measures.entries()) {
+        if (measureIndex < change.measureIndex || (next && measureIndex > next.measureIndex)) continue;
+        for (const [unitIndex, unit] of measure.units.entries()) {
+          if ((measureIndex === change.measureIndex && unitIndex < change.unitIndex)
+            || (next && measureIndex === next.measureIndex && unitIndex >= next.unitIndex)) continue;
+          const data = unit.voices?.[voice.id];
+          for (const slot of data?.slots ?? []) {
+            if (slot.kind !== 'note') continue;
+            const token = data.tokens?.[slot.tokenIndex];
+            if (!token || token.type !== 'note') continue;
+            const sourceOctave = Number(token.octave) || 0;
+            const octaveSuffix = sourceOctave < 0 ? `_${Math.abs(sourceOctave)}` : sourceOctave > 0 ? String(sourceOctave) : '';
+            const parsed = parsePitch(`${token.label ?? 'd'}${octaveSuffix}`);
+            if (!parsed) continue;
+            const equivalent = newOffset + parsed.chromatic - oldOffset;
+            const octave = Math.floor(equivalent / 12);
+            const chromatic = ((equivalent % 12) + 12) % 12;
+            const canonical = PITCHES.find((pitch) => pitch.chromatic === chromatic)?.label;
+            if (canonical) result.set(`${voice.id}:${measure.id}:${unitIndex}:${slot.position}`, `${canonical}${octave > 0 ? octave : octave < 0 ? `_${-octave}` : ''}`);
+            found = true;
+            break;
+          }
+          if (found) break;
+        }
+        if (found) break;
+      }
+    }
+  }
+  return result;
 }
 
 export function sourcePitch(event) {
@@ -310,7 +361,11 @@ export function emptyMeasureNotation(signature, endBar = '|') {
   const separators = Array.from({ length: count - 1 }, (_, index) => defaultSeparatorForSignature(metric, index + 1));
   // Le premier ':' est le marqueur de début ; les N-1 suivants séparent les
   // N unités vides ; la barre ferme la dernière unité.
-  return `:${separators.join('')}${endBar || '|'}`;
+  return `:${separators.join('')}${notationBar(endBar)}`;
+}
+
+function notationBar(endBar) {
+  return endBar === 'final' ? '||' : endBar || '|';
 }
 
 export function replaceUnitSource(source, measureIndex, unitIndex, raw) {
@@ -345,7 +400,7 @@ function serializeVoiceMeasures(measures) {
     // Une mesure ouvre sur son marqueur de début : ':' conservé pour une
     // reprise de système (anacrouse) ou une première cellule vide, sinon la
     // barre d'ouverture '|' est rétablie pour un aller-retour fidèle.
-    return `${measure.leadingColon || emptyFirstUnit ? ':' : '|'}${body}${measure.endBar ?? '|'}`;
+    return `${measure.leadingColon || emptyFirstUnit ? ':' : '|'}${body}${notationBar(measure.endBar)}`;
   }).join('');
 }
 
@@ -360,6 +415,30 @@ export function rebuildPartitionFromNotation(partition) {
     diagnostics.push(...parsed.diagnostics);
   }
   const measureCount = Math.max(1, ...[...parsedVoices.values()].map((items) => items.length));
+  const displayMeasureNumber = (measureIndex) => previousMeasures[0]?.isPickup === true ? measureIndex : measureIndex + 1;
+  for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
+    const prior = previousMeasures[measureIndex];
+    const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
+    const expectedUnits = Number(signature.numerator) || 4;
+    const counts = partition.voices.map((voice) => ({
+      voice,
+      units: parsedVoices.get(voice.id)?.[measureIndex]?.units.length ?? 0,
+    }));
+    const allowedUnits = prior?.isPickup ? counts[0]?.units : expectedUnits;
+    const mismatches = counts.filter((item) => item.units !== allowedUnits);
+    const sameCount = new Set(mismatches.map((item) => item.units)).size <= 1;
+    const entries = sameCount && mismatches.length === counts.length
+      ? [{ voiceId: `Mesure ${measureIndex}`, units: mismatches[0].units }]
+      : mismatches.map((item) => ({ voiceId: `${item.voice.name ?? item.voice.id}, mesure ${displayMeasureNumber(measureIndex)}`, units: item.units }));
+    for (const item of entries) {
+      diagnostics.push({
+        voiceId: item.voiceId === `Mesure ${measureIndex}`
+          ? `Mesure ${displayMeasureNumber(measureIndex)}` : item.voiceId,
+        severity: 'error',
+        message: `Signature ${signature.display ?? `${signature.numerator}/${signature.denominator}`} : ${item.units} unité${item.units === 1 ? '' : 's'} trouvée${item.units === 1 ? '' : 's'}, ${expectedUnits} attendues.`,
+      });
+    }
+  }
   const measures = Array.from({ length: measureCount }, (_, measureIndex) => {
     const parsedMeasureList = [...parsedVoices.values()].map((items) => items[measureIndex]);
     const parsedUnitCount = Math.max(0, ...parsedMeasureList.map((item) => item?.units.length ?? 0));
@@ -367,13 +446,17 @@ export function rebuildPartitionFromNotation(partition) {
     const endingBars = [...new Set(parsedMeasureList.filter(Boolean).map((item) => item.endBar ?? '|'))];
     if (endingBars.length > 1) {
       diagnostics.push({
-        voiceId: `Mesure ${measureIndex + 1}`,
+        voiceId: `Mesure ${displayMeasureNumber(measureIndex)}`,
         message: 'La barre de fin diffère entre les voix. La barre de mesure est commune à toute la partition.',
       });
     }
     const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
     const unitCount = parsedUnitCount || Number(signature.numerator) || 1;
-    const units = Array.from({ length: unitCount }, (_, unitIndex) => ({ index: unitIndex + 1, voices: {} }));
+    const units = Array.from({ length: unitCount }, (_, unitIndex) => ({
+      index: unitIndex,
+      phraseBarBefore: prior?.units?.[unitIndex]?.phraseBarBefore === true,
+      voices: {},
+    }));
 
     for (let boundary = 1; boundary < unitCount; boundary += 1) {
       const explicit = partition.voices.map((voice) => {
@@ -382,7 +465,7 @@ export function rebuildPartitionFromNotation(partition) {
       });
       if (new Set(explicit).size > 1) {
         diagnostics.push({
-          voiceId: `Mesure ${measureIndex + 1}`,
+          voiceId: `Mesure ${displayMeasureNumber(measureIndex)}`,
           message: `Le séparateur avant l’unité ${boundary + 1} diffère entre les voix. Les séparateurs : et ! doivent être communs à la mesure.`,
         });
       }
@@ -421,7 +504,9 @@ export function rebuildPartitionFromNotation(partition) {
 
     const firstParsed = parsedMeasureList.find(Boolean);
     return {
+      id: prior?.id ?? `${partition.id}:measure:${measureIndex}`,
       index: measureIndex + 1,
+      isPickup: Boolean(prior?.isPickup),
       signature: structuredClone(signature.display ? signature : { ...signature, display: `${signature.numerator}/${signature.denominator}` }),
       units,
       leadingColon: firstParsed?.leadingColon ?? false,
@@ -438,7 +523,7 @@ export function rebuildPartitionFromNotation(partition) {
 
 function emptyUnit(index) {
   return {
-    index: index + 1,
+    index,
     raw: '', separatorBefore: index ? ':' : 'start', tokens: [], tuplet: null,
     slots: [{ tokenIndex: null, kind: 'rest', start: fraction(0, 1), duration: fraction(1, 1) }],
     events: { '0/1': { code: -1, kind: 'silence' } },

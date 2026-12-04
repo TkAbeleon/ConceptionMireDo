@@ -9,8 +9,7 @@
 //   numérique des événements) : -1 silence, -2 prolongation, et pour les
 //   hauteurs graves (code ≤ -3) la coordonnée chromatique vaut code + 2 ;
 //   la lecture doit convertir le code en coordonnée avant de sonner la note ;
-// - les changements de référence (annotations de modulation) s'appliquent à
-//   partir du début de la mesure choisie, comme dans le rendu écrit ;
+// - les changements de référence s'appliquent dès le début de l'unité indiquée ;
 // - les durées sont des fractions exactes rapportées à l'unité native ; en
 //   noires, une unité native vaut 4/dénominateur de la signature (4/4 → 1
 //   noire, 6/8 → 1/2 noire) ; le tempo est exprimé en noires par minute ;
@@ -57,16 +56,28 @@ function fractionValue(key) {
 // - measureStarts : début et durée de chaque mesure, en noires.
 export function buildTimeline(partition) {
   const modulations = (partition.annotations ?? [])
-    .filter((item) => item.type === 'modulation' && Number(item.measure) >= 1)
-    .sort((a, b) => a.measure - b.measure);
+    .filter((item) => item.type === 'modulation')
+    .map((item) => ({
+      ...item,
+      measureIndex: partition.measures.findIndex((measure) => measure.id === item.measureId),
+      unitIndex: Number(item.unitIndex) || 0,
+    }))
+    .filter((item) => item.measureIndex >= 0)
+    .sort((a, b) => a.measureIndex - b.measureIndex || a.unitIndex - b.unitIndex);
 
-  let currentTone = partition.metadata?.referenceTone ?? 'C';
+  const modulationsByPoint = new Map();
+  for (const item of modulations) {
+    const key = `${item.measureIndex}:${item.unitIndex}`;
+    modulationsByPoint.set(key, item);
+  }
   const measureMeta = partition.measures.map((measure, measureIndex) => {
-    const modulation = modulations.find((item) => item.measure === measure.index);
-    if (modulation?.value?.referenceTone) currentTone = String(modulation.value.referenceTone);
     const unitBeats = 4 / (Number(measure.signature?.denominator) || 4);
     const units = Math.max(1, measure.units.length);
-    return { offset: referenceOffset(currentTone), unitBeats, unitCount: units, startBeats: 0, beats: units * unitBeats, measureIndex };
+    return {
+      unitBeats, unitCount: units,
+      unitNumberOffset: measure.isPickup ? Math.max(0, Number(measure.signature?.numerator) - units) : 0,
+      startBeats: 0, beats: units * unitBeats, measureIndex,
+    };
   });
   let cursor = 0;
   for (const meta of measureMeta) {
@@ -76,10 +87,14 @@ export function buildTimeline(partition) {
 
   const notes = [];
   for (const voice of partition.voices) {
+    let currentTone = partition.metadata?.referenceTone ?? 'C';
     let lastNote = null;
     partition.measures.forEach((measure, measureIndex) => {
       const meta = measureMeta[measureIndex];
       measure.units.forEach((unit, unitIndex) => {
+        const modulation = modulationsByPoint.get(`${measureIndex}:${unitIndex}`);
+        if (modulation?.value?.referenceTone) currentTone = String(modulation.value.referenceTone);
+        const offset = referenceOffset(currentTone);
         const ordered = Object.entries(unit.voices?.[voice.id]?.events ?? {})
           .map(([position, event]) => ({ position, start: fractionValue(position), event }))
           .sort((a, b) => a.start - b.start);
@@ -95,7 +110,7 @@ export function buildTimeline(partition) {
               voiceId: voice.id, measureIndex, unitIndex, position: slot.position,
               // Le code d'événement est converti en coordonnée chromatique
               // (décalage de 2 pour les hauteurs graves, doc 06 §2.2).
-              midi: 60 + meta.offset + coordinateFromCode(slot.event.code),
+              midi: 60 + offset + coordinateFromCode(slot.event.code),
               label: slot.event.label ?? null, octave: Number(slot.event.octave) || 0,
               startBeats, durationBeats,
             };
@@ -111,13 +126,85 @@ export function buildTimeline(partition) {
   }
 
   notes.sort((a, b) => a.startBeats - b.startBeats);
+  const tempoPoints = (partition.annotations ?? [])
+    .filter((item) => item.type === 'tempo')
+    .map((item) => {
+      const measureIndex = item.measureId
+        ? partition.measures.findIndex((measure) => measure.id === item.measureId)
+        : -1;
+      const storedBpm = Number(item.interpretation?.bpm ?? item.value?.bpm);
+      if (!Number.isFinite(storedBpm) || storedBpm <= 0) return null;
+      const bpm = item.interpretation?.bpm != null
+        ? storedBpm
+        : storedBpm * quarterLength(item.value?.note);
+      const measure = measureMeta[measureIndex];
+      const position = fractionValue(item.position ?? '0/1');
+      const startBeats = measure
+        ? measure.startBeats + (Number(item.unitIndex ?? 0) + position) * measure.unitBeats
+        : 0;
+      return { startBeats, bpm };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.startBeats - b.startBeats);
+  const metadataTempo = Number(partition.metadata?.tempo?.bpm ?? partition.metadata?.tempo);
+  const initialTempo = tempoPoints.find((point) => point.startBeats <= 1e-9)?.bpm
+    ?? (Number.isFinite(metadataTempo) && metadataTempo > 0 ? metadataTempo : 80);
+  const normalizedTempoPoints = [{ startBeats: 0, bpm: initialTempo }];
+  for (const point of tempoPoints) {
+    if (point.startBeats <= 1e-9) normalizedTempoPoints[0] = { startBeats: 0, bpm: point.bpm };
+    else if (point.startBeats < cursor) normalizedTempoPoints.push(point);
+  }
+  normalizedTempoPoints.sort((a, b) => a.startBeats - b.startBeats);
+  const tempoMap = normalizedTempoPoints.map((point, index) => {
+    const previous = normalizedTempoPoints[index - 1];
+    const startSeconds = previous
+      ? previous.startSeconds + (point.startBeats - previous.startBeats) * 60 / previous.bpm
+      : 0;
+    return { ...point, startSeconds };
+  });
+  const secondsAtBeat = (beat) => {
+    const target = Math.max(0, Number(beat) || 0);
+    let point = tempoMap[0];
+    for (const candidate of tempoMap) {
+      if (candidate.startBeats <= target + 1e-9) point = candidate;
+      else break;
+    }
+    return point.startSeconds + (target - point.startBeats) * 60 / point.bpm;
+  };
+  const beatAtSeconds = (seconds) => {
+    const target = Math.max(0, Number(seconds) || 0);
+    let point = tempoMap[0];
+    for (const candidate of tempoMap) {
+      if (candidate.startSeconds <= target + 1e-9) point = candidate;
+      else break;
+    }
+    return point.startBeats + (target - point.startSeconds) * point.bpm / 60;
+  };
   return {
     notes,
     measureStarts: measureMeta.map((meta, measureIndex) => ({
-      index: partition.measures[measureIndex].index ?? measureIndex + 1,
-      startBeats: meta.startBeats, beats: meta.beats, unitBeats: meta.unitBeats, unitCount: meta.unitCount,
+      index: partition.measures[0]?.isPickup ? measureIndex : measureIndex + 1,
+      startBeats: meta.startBeats, beats: meta.beats, unitBeats: meta.unitBeats,
+      unitCount: meta.unitCount, unitNumberOffset: meta.unitNumberOffset,
     })),
     totalBeats: cursor,
     referenceTone: partition.metadata?.referenceTone ?? 'C',
+    initialTempo,
+    tempoMap,
+    secondsAtBeat,
+    beatAtSeconds,
   };
+}
+
+function quarterLength(note) {
+  const normalized = String(note ?? 'quarter').toLowerCase().replace(/[-_ ]/g, '');
+  const lengths = {
+    whole: 4, breve: 8, half: 2, quarter: 1,
+    eighth: 0.5, quaver: 0.5, sixteenth: 0.25, semiquaver: 0.25,
+    thirtysecond: 0.125,
+  };
+  const dotted = normalized.startsWith('dotted');
+  const base = dotted ? normalized.slice(6) : normalized;
+  const length = lengths[base] ?? 1;
+  return dotted ? length * 1.5 : length;
 }

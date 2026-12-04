@@ -40,14 +40,15 @@ function clamp(value, min, max) {
 
 export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = {}) {
   let timeline = null;
-  let bpm = 80;
+  let bpm = null;
   let volume = 0.7;
   let context = null;
   let masterGain = null;
   let schedulerTimer = null;
   let originCtxTime = 0;
   let originBeat = 0;
-  let secondsPerBeat = 60 / bpm;
+  let originScoreSeconds = 0;
+  let tempoScale = 1;
   let playing = false;
   let pausedBeat = 0;
   let pendingBegin = false;
@@ -67,12 +68,13 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
   }
 
   function beatToCtxTime(beat) {
-    return originCtxTime + (beat - originBeat) * secondsPerBeat;
+    return originCtxTime + (timeline.secondsAtBeat(beat) - originScoreSeconds) / tempoScale;
   }
 
   function currentBeat() {
     if (playing && context) {
-      return clamp(originBeat + (context.currentTime - originCtxTime) / secondsPerBeat, 0, timeline?.totalBeats ?? 0);
+      const scoreSeconds = originScoreSeconds + (context.currentTime - originCtxTime) * tempoScale;
+      return clamp(timeline.beatAtSeconds(scoreSeconds), 0, timeline?.totalBeats ?? 0);
     }
     return pausedBeat;
   }
@@ -94,10 +96,12 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
       playing, beat,
       totalBeats: timeline?.totalBeats ?? 0,
       progress: timeline?.totalBeats ? clamp(beat / timeline.totalBeats, 0, 1) : 0,
-      bpm, volume,
+      bpm: bpm ?? timeline?.initialTempo ?? 80, volume,
       mutedVoices: [...mutedVoices],
       measureIndex: measure?.index ?? null,
-      unitNumber: measure ? Math.min(measure.unitCount, Math.floor((beat - measure.startBeats) / measure.unitBeats) + 1) : null,
+      unitNumber: measure
+        ? measure.unitNumberOffset + Math.min(measure.unitCount, Math.floor((beat - measure.startBeats) / measure.unitBeats) + 1)
+        : null,
       hasNotes: Boolean(timeline?.notes.length),
     };
   }
@@ -176,6 +180,8 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
   // que lorsque le contexte audio est réellement « running » (autoplay).
   function play() {
     timeline = buildTimeline(getPartition());
+    if (bpm == null) bpm = timeline.initialTempo;
+    tempoScale = bpm / timeline.initialTempo;
     voiceIndexes = new Map(getPartition().voices.map((voice, index) => [voice.id, index]));
     if (!timeline.notes.length) {
       onStateChange({ ...state(), ended: false });
@@ -183,8 +189,8 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
     }
     ensureContext();
     if (playing) return true;
-    secondsPerBeat = 60 / bpm;
     originBeat = pausedBeat >= timeline.totalBeats - 1e-9 ? 0 : pausedBeat;
+    originScoreSeconds = timeline.secondsAtBeat(originBeat);
     if (context.state !== 'running') {
       pendingBegin = true;
       context.resume().then(() => {
@@ -205,6 +211,7 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
     if (playing || !context) return;
     playing = true;
     originCtxTime = context.currentTime + PLAY_START_DELAY_SECONDS;
+    originScoreSeconds = timeline.secondsAtBeat(originBeat);
     nextNoteIndex = timeline.notes.findIndex((note) => note.startBeats + note.durationBeats > originBeat + 1e-9);
     if (nextNoteIndex < 0) nextNoteIndex = timeline.notes.length;
     schedulerTimer = setInterval(schedulerTick, SCHEDULER_INTERVAL_MS);
@@ -235,14 +242,15 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
   }
 
   function setBpm(value) {
-    const next = clamp(Math.round(Number(value) || bpm), 30, 208);
+    const next = clamp(Math.round(Number(value) || bpm || timeline?.initialTempo || 80), 30, 208);
     if (next === bpm) return;
     if (playing && context) {
       originBeat = currentBeat();
       originCtxTime = context.currentTime;
+      originScoreSeconds = timeline.secondsAtBeat(originBeat);
     }
     bpm = next;
-    secondsPerBeat = 60 / bpm;
+    if (timeline) tempoScale = bpm / timeline.initialTempo;
     onStateChange(state());
   }
 
@@ -264,6 +272,7 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
 
   return {
     play, pause, stop, setBpm, setVolume, setVoiceMuted, isVoiceMuted,
+    scoreTempo: () => buildTimeline(getPartition()).initialTempo,
     isPlaying: () => playing,
     currentBeat,
     // Position fraîche pour la boucle d'affichage (progression, mesure, unité).

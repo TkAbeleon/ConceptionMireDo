@@ -12,6 +12,7 @@
       <a class="brand" href="#" aria-label="MireDo accueil"><span class="brand-mark">m</span><span>MireDo <small>v2 · atelier Sol-fa</small></span></a>
       <div class="file-actions">
         <span id="save-status" class="save-status">Nouveau document</span>
+        <button id="new-file" class="button button-quiet" type="button">Nouvelle partition</button>
         <button id="open-file" class="button button-quiet" type="button">Ouvrir JSON</button>
         <button id="save-file" class="button button-primary" type="button">Enregistrer</button>
         <input id="file-input" type="file" accept="application/json,.json" hidden>
@@ -26,7 +27,7 @@
             <input id="title-input" class="title-input" aria-label="Titre de la partition" value="Nouvelle partition" maxlength="120">
             <p class="subheading">Saisie Sol-fa, lecteur intégré et paroles alignées dans la cellule de chaque unité.</p>
           </div>
-          <div class="document-badge"><span class="status-dot"></span> Document MireDo <b>0.1</b></div>
+          <div class="document-badge"><span class="status-dot"></span> Document MireDo <b>0.2</b></div>
         </div>
 
         <section class="toolbar card mode-toolbar" aria-label="Mode d’affichage">
@@ -42,7 +43,10 @@
           <div class="score-actions">
             <label class="signature-control">Signature suivante <select id="time-numerator" aria-label="Numérateur de la prochaine mesure"></select><span>/</span><select id="time-denominator" aria-label="Dénominateur de la prochaine mesure"></select></label>
             <label class="reference-control">Référence <select id="reference-tone" aria-label="Tonalité de référence"></select></label>
+            <label class="bracket-control" for="pickup-check"><input id="pickup-check" type="checkbox"> Anacrouse</label>
+            <label class="bracket-control" for="notation-disposition">Disposition <select id="notation-disposition"><option value="default">Habituelle</option><option value="linear">Units séparées par :</option></select></label>
             <label class="bracket-control" for="show-bracket"><input id="show-bracket" type="checkbox" checked> Accolade</label>
+            <label class="bracket-control" for="show-phrase-bars"><input id="show-phrase-bars" type="checkbox" checked> Doubles barres de phrase</label>
           </div>
         </div>
 
@@ -71,6 +75,7 @@
         <section id="score" class="score" data-mode="render" aria-live="polite"></section>
         <div class="below-score">
           <button id="add-measure" class="text-button" type="button">＋ Ajouter une mesure</button>
+          <button id="remove-measure" class="text-button" type="button">− Supprimer la mesure courante</button>
           <button id="add-voice" class="text-button" type="button">＋ Ajouter une voix</button>
         </div>
         <div id="validation-message" class="validation-message" role="status"></div>
@@ -87,6 +92,12 @@
             <div class="field-divider"></div>
             <label class="field-label" for="lyric-input">Parole de cette unité</label>
             <div class="couplet-controls"><select id="couplet-select" aria-label="Couplet de paroles"></select><button id="add-couplet" class="text-button" type="button">＋ Couplet</button><button id="remove-couplet" class="text-button" type="button" aria-label="Supprimer le couplet sélectionné">×</button></div>
+            <label class="field-label" for="lyric-mode">Présentation des couplets</label>
+            <select id="lyric-mode" class="full-select">
+              <option value="under_notes">Tous sous les notes</option>
+              <option value="under_notes_and_below">Premier sous les notes, tous sous la partition</option>
+              <option value="all_under_and_below">Tous aux deux emplacements</option>
+            </select>
             <input id="lyric-input" class="text-input" type="text" placeholder="Saisir le texte de la cellule…" maxlength="100">
             <p class="field-help">Le texte est aligné dans la cellule de l’unité : une entrée par mesure et unité. En mode Édition, saisissez-le aussi directement sous chaque unité.</p>
           </div>
@@ -94,12 +105,42 @@
 
         <section class="inspector-card card modulation-card">
           <div class="inspector-heading"><div><p class="eyebrow">TONALITÉ</p><h2>Changement de référence</h2></div><span class="key-icon">♯</span></div>
-          <p class="field-help">Optionnel. Le changement s’applique au début de la mesure choisie.</p>
+          <p class="field-help">Le changement s’applique dès le début de l’unité choisie.</p>
           <label class="field-label" for="modulation-measure">Mesure</label>
           <select id="modulation-measure" class="full-select"></select>
+          <label class="field-label" for="modulation-unit">Unité</label>
+          <select id="modulation-unit" class="full-select"></select>
+          <label class="check-row modulation-bar-option"><input id="show-modulation-bar" type="checkbox" checked><span>Afficher une grande barre avant le changement</span></label>
           <label class="field-label" for="modulation-tone">Nouvelle référence</label>
           <div class="modulation-row"><select id="modulation-tone" class="full-select"></select><button id="set-modulation" class="button button-small" type="button">Définir</button></div>
           <div id="modulation-list" class="modulation-list"></div>
+        </section>
+
+        <section class="inspector-card card">
+          <div class="inspector-heading"><div><p class="eyebrow">PORTÉES</p><h2>Voix et référence</h2></div><span class="key-icon">♮</span></div>
+          <label class="field-label" for="voice-select">Voix</label>
+          <select id="voice-select" class="full-select"></select>
+          <label class="field-label" for="voice-name">Nom libre</label>
+          <input id="voice-name" class="text-input" type="text" maxlength="40">
+          <label class="field-label" for="voice-reference">Référence de portée</label>
+          <select id="voice-reference" class="full-select"></select>
+        </section>
+
+        <section class="inspector-card card">
+          <div class="inspector-heading"><div><p class="eyebrow">INFORMATIONS SUPPLÉMENTAIRES</p><h2>Annotations musicales</h2></div></div>
+          <label class="field-label" for="information-type">Type</label>
+          <select id="information-type" class="full-select">
+            <option value="dynamic">Nuance</option>
+            <option value="tempo">Tempo</option>
+            <option value="articulation">Articulation</option>
+            <option value="chordSymbol">Symbole d’accord</option>
+            <option value="romanDegree">Degré romain</option>
+            <option value="rehearsalMark">Repère de répétition</option>
+          </select>
+          <label class="field-label" for="information-value">Valeur / symbole</label>
+          <input id="information-value" class="text-input" type="text" maxlength="60" placeholder="p, ff, Allegro, I, Gm7…">
+          <button id="set-information" class="button button-small" type="button">Ajouter</button>
+          <div id="information-list" class="modulation-list"></div>
         </section>
 
         <section class="inspector-card card guide-card">

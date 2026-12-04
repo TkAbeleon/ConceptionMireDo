@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createPartition, hydrate, lyricAt, serialize, setLyric } from '../src/domain/model.js';
+import { addInformation, createPartition, hydrate, lyricAt, serialize, setLyric,
+  setLyricPresentation, setNotationDisposition, setVoiceProperties } from '../src/domain/model.js';
 
 // Règle du dépôt : les paroles restent organisées au niveau des unités
 // musicales et leur texte est aligné dans la cellule de chaque unité
@@ -152,4 +153,25 @@ test('l\u2019exemple réel partition-446.json s\u2019ouvre sans modifier les cel
   // Mesure 2, unité 2 → index (1, 1) porte « lo- ».
   assert.equal(lyricAt(partition, { measureIndex: 1, unitIndex: 1, voiceId: 'soprano', position: '0/1' }), 'lo-');
   assert.equal(lyricAt(partition, { measureIndex: 1, unitIndex: 2, voiceId: 'soprano', position: '0/1' }), 'tro');
+});
+
+test('configuration des voix, disposition et présentation des couplets', () => {
+  const partition = createPartition();
+  setVoiceProperties(partition, 'soprano', { name: 'Voix 1', referencePortee: -2 });
+  setNotationDisposition(partition, 'linear');
+  setLyricPresentation(partition, 'all_under_and_below');
+  assert.equal(partition.voices[0].name, 'Voix 1');
+  assert.equal(partition.voices[0].referencePortee.value, -2);
+  assert.equal(partition.layout.notationDisposition, 'linear');
+  assert.equal(partition.lyrics.mode, 'all_under_and_below');
+});
+
+test('annotations musicales ponctuelles et tempo interprétable', () => {
+  const partition = createPartition();
+  addInformation(partition, 'chordSymbol', 0, 0, 'Gm7');
+  addInformation(partition, 'tempo', 0, 0, '96');
+  const symbols = partition.annotations.filter((item) => item.category === 'information');
+  assert.equal(symbols.find((item) => item.family === 'chordSymbol').value.text, 'Gm7');
+  const tempo = partition.annotations.find((item) => item.type === 'tempo');
+  assert.equal(tempo.interpretation.bpm, 96);
 });

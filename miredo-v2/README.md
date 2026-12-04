@@ -1,6 +1,6 @@
 # MireDo v2 — éditeur Sol-fa avec lecteur audio
 
-Éditeur autonome de saisie et de rendu de partitions en notation Tonic Sol-fa. Il respecte les trois références du dépôt : le rendu Sol-fa établi par la grille du générateur de tableaux rythmiques, les règles Tonic Sol-fa documentées dans `02 - Notation Tonic Sol-fa/`, et le système de fichiers MireDo (JSON de travail 0.1, exemple réel `partition-446.json`). Le format natif `.mrd` définitif reste à concevoir ; cette v2 n’en fige pas le schéma.
+Éditeur autonome de saisie et de rendu de partitions en notation Tonic Sol-fa. Il respecte les trois références du dépôt : le rendu Sol-fa établi par la grille du générateur de tableaux rythmiques, les règles Tonic Sol-fa documentées dans `02 - Notation Tonic Sol-fa/`, et le système de fichiers MireDo (JSON de travail 0.2, exemple réel `partition-446.mrd`). Le format natif `.mrd` définitif reste à concevoir ; cette v2 n’en fige pas le schéma.
 
 ## Utilisation
 
@@ -13,10 +13,14 @@ Les données sont conservées comme brouillon local et peuvent être ouvertes ou
 ## Rendu de la partition
 
 - chaque unité native dispose d’une cellule distincte partagée par toutes les voix ;
+- chaque mesure possède un identifiant stable ; son numéro d’affichage est calculé par ordre. Le numéro 0 est réservé à une anacrouse explicite ; sans anacrouse, la première mesure complète porte le numéro 1 ;
 - les cellules de saisie sont encadrées et indépendantes pour chaque voix ;
 - les séparateurs `:` et `!` occupent des colonnes fixes alignées entre les voix ;
 - `!` est rendu comme une petite barre verticale, sans remplacer le caractère source ;
 - la barre de mesure est une colonne verticale commune traversant toutes les voix du système ;
+- les doubles barres de fin de phrase restent des marques de barre et ne créent pas de mesure ;
+- une modulation au milieu d’une mesure peut afficher une grande barre interne, masquable dans les préférences ;
+- `partition-446-erreur.mrd` garde les fragments d’origine pour visualiser les erreurs de mesure ; `partition-446.mrd` regroupe ses 64 unités en 16 mesures complètes de 4/4, avec les doubles barres aux fins de phrase ;
 - le crochet de système est affiché par défaut et peut être masqué ;
 - les paroles restent alignées sous les unités et distinctes des événements musicaux.
 
@@ -45,7 +49,7 @@ Le parseur applique la convention documentée :
 - `:` sépare les unités natives ; `!` sépare les groupes égaux lorsque la disposition documentée le prévoit (4/4 et 6/4 et 6/8 après la 2e/3e unité, 9/8 après les 3e et 6e unités) ;
 - `|` termine une mesure ; `||` marque une double barre ;
 - `-` prolonge la note précédente ; une suite entre `[` et `]` est marquée comme mélisme ;
-- `(l_1)s_1` : indication de transition entre deux tonalités (05 - Rythme et durée §9) — le groupe entre parenthèses représente, dans la tonalité précédente, l’équivalent de la note suivante, laquelle est écrite dans la nouvelle tonalité ; ce n’est ni une note supplémentaire ni un remplacement, et la graphie `(l_1)s_1` reste conservée telle quelle.
+- Les transitions de tonalité sont déterminées par les annotations de mesure et d’unité ; le rendu place l’équivalence en exposant à droite de la note concernée. Les anciens marqueurs saisis dans une note sont signalés et retirés de l’événement au chargement.
 
 Les signes autonomes `♮`, `♯` et `♭` ne sont pas des altérations des notes Sol-fa ; les références tonales utilisent `b` et `#` selon la convention documentée.
 
@@ -58,7 +62,7 @@ Le lecteur intégré permet d’écouter la partition. Il utilise **l’API Web 
 - **Volume** : réglage global de la lecture, sans effet sur les données du fichier.
 - **Voix** : chaque voix peut être rendue muette individuellement ; les timbres simples diffèrent par rang de voix pour distinguer les lignes.
 - **Hauteurs** : la lecture suit l’axe chromatique entier validé ; la valeur 0 de l’axe est placée sur MIDI 60 (do médium) selon la référence tonale déclarée ; les déplacements d’octave écrits (`d1`, `d_1`, `d'`) s’appliquent tels quels ; les codes de hauteurs graves suivent l’échelle documentée des événements (coordonnée = code + 2 pour les codes ≤ -3). Ce placement d’octave de base reste un choix de lecture provisoire.
-- **Modulations** : les changements de référence s’appliquent à partir de la mesure choisie, comme dans le rendu écrit. À l’ouverture d’un fichier, les changements déclarés par le format d’échange (éléments `text` de type `keyChange`, `sectionInfo.keyChange`) deviennent des annotations de modulation ; un retour à la tonalité d’origine reste enregistré.
+- **Modulations** : chaque changement référence l’identifiant stable d’une mesure et l’index 0-based de son unité. La tonalité s’applique à partir de cette unité. L’équivalence de la première note de chaque voix est calculée depuis les annotations globales, puis rendue en exposant à droite de la note. Elle n’est pas stockée dans l’événement de note. Les anciennes déclarations du format d’échange (`text` de type `keyChange`, `sectionInfo.keyChange`) sont converties à l’ouverture ; un retour à la tonalité d’origine reste enregistré.
 - **Durées** : fractions exactes rapportées à l’unité native (en noires, une unité vaut 4/dénominateur de la signature) ; les prolongations sont fusionnées avec la note précédente, y compris à travers `:`, `!` et les barres de mesure ; les silences sont respectés.
 - **Suivi visuel** : la note en cours est surlignée et la progression indique la mesure et l’unité courantes.
 
@@ -66,7 +70,7 @@ Le lecteur interprète l’état de la partition au moment du démarrage. Les r�
 
 ## Structure de fichier
 
-Le JSON enregistré conserve `document.format: "mrd"`, la version de travail `0.1`, les métadonnées, les voix, les mesures communes, les unités, les positions fractionnaires, les paroles, les annotations, la mise en page et `partition.notation.sourceByVoice`. La source par voix reste la référence éditoriale pour l’ouverture en mode édition.
+Le JSON enregistré conserve `document.format: "mrd"`, la version de travail `0.2`, les métadonnées, les voix, les mesures communes, les unités, les positions fractionnaires, les paroles, les annotations, la mise en page et `partition.notation.sourceByVoice`. La source par voix reste la référence éditoriale pour l’ouverture en mode édition. Les fichiers v0.1 sont convertis à l’ouverture, y compris les index de mesure des annotations.
 
 Le dossier contient aussi l’exemple réel `partition-446.mrd` (la partition n° 446 du recueil FFPM, quatre voix, paroles alignées par cellule) : il s’ouvre directement via « Ouvrir JSON » et sert de cas d’essai de bout en bout.
 

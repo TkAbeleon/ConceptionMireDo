@@ -94,7 +94,8 @@ test('applique le changement de référence à partir de la mesure choisie', () 
   isolateSoprano(partition);
   partition.sourceByVoice.soprano = '|d:d||d:d||';
   rebuildPartitionFromNotation(partition);
-  partition.annotations.push({ type: 'modulation', measure: 2, position: '0/1', scope: 'measure', value: { referenceTone: 'Eb' } });
+  partition.annotations.push({ type: 'modulation', measureId: partition.measures[1].id, unitIndex: 0,
+    position: '0/1', scope: 'measure', value: { referenceTone: 'Eb' } });
   const timeline = buildTimeline(partition);
   const first = timeline.notes.find((note) => note.measureIndex === 0);
   const second = timeline.notes.find((note) => note.measureIndex === 1);
@@ -162,23 +163,26 @@ test('ouverture : les changements de tonalité du JSON deviennent des annotation
   const partition = hydrate(json);
   const modulations = partition.annotations
     .filter((item) => item.type === 'modulation')
-    .map((item) => [item.measure, item.value.referenceTone]);
+    .map((item) => [partition.measures.findIndex((measure) => measure.id === item.measureId), item.unitIndex, item.value.referenceTone]);
   // sectionInfo F# est normalisé en Gb (préférence bémol documentée) ;
   // « Do dia Eb » est reconnu par son dernier mot.
-  assert.deepEqual(modulations, [[1, 'Gb'], [2, 'Eb']]);
+  assert.deepEqual(modulations, [[0, 0, 'Gb'], [1, 0, 'Eb']]);
 });
 
-test('partition 446 réelle : transitions, apostrophe d’octave et changements de tonalité', () => {
+test('partition 446 corrigée : 16 mesures pleines, transitions et apostrophe d’octave', () => {
   const raw = JSON.parse(readFileSync(new URL('../partition-446.mrd', import.meta.url), 'utf8'));
   const partition = hydrate(raw);
-  // Les deux changements de tonalité déclarés (text + sectionInfo concordants).
+  // Les annotations sont à base 0 et suivent les unités après regroupement.
   assert.deepEqual(
     partition.annotations
       .filter((item) => item.type === 'modulation')
-      .map((item) => [item.measure, item.value.referenceTone]),
-    [[6, 'Eb'], [10, 'Ab']],
+      .map((item) => [partition.measures.findIndex((measure) => measure.id === item.measureId), item.unitIndex, item.value.referenceTone]),
+    [[4, 0, 'Eb'], [7, 1, 'Ab']],
   );
   rebuildPartitionFromNotation(partition);
+  assert.equal(partition.measures.length, 16);
+  assert.ok(partition.measures.every((measure) => measure.units.length === 4));
+  assert.equal(partition.diagnostics.filter((item) => item.severity === 'error').length, 0);
   // Plus aucun caractère « ( », « ) » ou « ' » non reconnu.
   assert.ok(!partition.diagnostics.some((item) => item.message.includes('non reconnu')),
     partition.diagnostics.map((item) => item.message).join('\n'));
@@ -187,19 +191,31 @@ test('partition 446 réelle : transitions, apostrophe d’octave et changements 
     timeline.notes.find((note) =>
       note.voiceId === voiceId && note.measureIndex === measureIndex && note.unitIndex === unitIndex
       && note.position === '0/1')?.midi;
-  // Anacrouse (mesure 1, référence Ab) : s_1 → coordonnée -5 → MIDI 63 (Eb4).
+  // La partition ne commence pas par une anacrouse : le premier bar est une mesure pleine.
+  // Son premier s_1 → coordonnée -5 → MIDI 63 (Eb4).
   assert.equal(midiOf('soprano', 0, 0), 63);
-  // Mesure 2, basse : d_1 → coordonnée -12 → MIDI 56 (Ab3).
-  assert.equal(midiOf('bass', 1, 0), 56);
-  // Mesure 6 (anacrouse en Eb) : (m)l écrit dans la nouvelle tonalité →
+  // L’ancien M2 U1 est maintenant le 2e temps de la première vraie mesure.
+  // d_1 → coordonnée -12 → MIDI 56 (Ab3).
+  assert.equal(midiOf('bass', 0, 1), 56);
+  // L’ancien M6 U1 est maintenant M4 U1 en Eb : (m)l écrit dans la nouvelle tonalité →
   // l de Eb = 60+3+9 = 72, équivalent de m dans la tonalité précédente (60+8+4).
-  assert.equal(midiOf('soprano', 5, 0), 72);
-  // Mesure 10 (retour en Ab) : (d)s_1 → 60+8-5 = 63, équivalent de d en Eb (60+3).
-  assert.equal(midiOf('soprano', 9, 0), 63);
-  // Ténor mesure 10 : (m)t_1 → coordonnée -1 → 67, équivalent de m en Eb (60+3+4).
-  assert.equal(midiOf('tenor', 9, 0), 67);
+  assert.equal(midiOf('soprano', 4, 0), 72);
+  // L’ancien M10 U1 devient M7 U2 en Ab : (d)s_1 → MIDI 63.
+  assert.equal(midiOf('soprano', 7, 1), 63);
+  // Même position pour le ténor : (m)t_1 → MIDI 67.
+  assert.equal(midiOf('tenor', 7, 1), 67);
   // d' à l'apostrophe : une octave au-dessus (code 12), dans la section en Eb.
   const apostrophe = timeline.notes.find((note) => note.label === 'd' && note.octave === 1);
   assert.ok(apostrophe, 'la note d’ doit être reconnue');
   assert.equal(apostrophe.midi, 60 + 3 + 12);
+});
+
+test('le fichier exemple erroné signale les fragments 4/4 incomplets', () => {
+  const raw = JSON.parse(readFileSync(new URL('../partition-446-erreur.mrd', import.meta.url), 'utf8'));
+  const partition = hydrate(raw);
+  rebuildPartitionFromNotation(partition);
+  const errors = partition.diagnostics.filter((item) => item.severity === 'error');
+  assert.equal(errors.length, 8);
+  assert.ok(errors.some((item) => item.message.includes('1 unité trouvée, 4 attendues')));
+  assert.ok(errors.some((item) => item.message.includes('3 unités trouvées, 4 attendues')));
 });

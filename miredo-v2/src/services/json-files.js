@@ -1,5 +1,5 @@
 // Fichiers JSON MireDo v2 : brouillon local, ouverture et enregistrement.
-// Le JSON conserve `document.format: "mrd"`, la version de travail 0.1, les
+// Le JSON conserve `document.format: "mrd"`, la version de travail 0.2, les
 // métadonnées, les voix, les mesures, les unités, les positions fractionnaires,
 // les paroles (une entrée par cellule d'unité), les annotations, la mise en page
 // et `partition.notation.sourceByVoice`.
