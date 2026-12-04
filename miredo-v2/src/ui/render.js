@@ -12,7 +12,7 @@
 //   musicaux : chaque cellule de paroles est sur la colonne de son unité, et
 //   en mode Édition le texte se saisit directement dans la cellule.
 import { modulationAt } from '../domain/model.js';
-import { defaultSeparatorForSignature, traditionalPitch } from '../domain/notation.js';
+import { defaultSeparatorForSignature, noteDisplay } from '../domain/notation.js';
 
 const MAX_SYSTEM_MEASURES = 4;
 const LABEL_WIDTH = 78;
@@ -320,14 +320,14 @@ function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode
     return `<button class="mrd-note ${marked ? 'melisma-mark' : ''} ${isSelected ? 'selected-note' : ''}"
       type="button" data-note="" data-measure="${measureIndex}" data-unit="${unitIndex}"
       data-voice="${html(voiceId)}" data-position="${html(position)}"
-      title="${html(token.written)}">${html(traditionalPitch(token))}</button>`;
+      title="${html(token.written)}">${html(noteDisplay(token))}</button>`;
   }).join('');
 }
 
 function formattedUnit(voiceData) {
   if (!voiceData?.tokens?.length) return '';
   return voiceData.tokens.map((token) =>
-    token.type === 'note' ? traditionalPitch(token)
+    token.type === 'note' ? noteDisplay(token)
       : token.type === 'hold' ? '–' : token.written
   ).join('');
 }
@@ -339,7 +339,7 @@ function tokenWidth(voiceData, mode) {
   }
   if (mode === 'edit') return Math.max(1.8, (voiceData.raw?.length ?? 0) * 0.61 + 0.55);
   return voiceData.tokens.reduce((sum, token) => {
-    if (token.type === 'note') return sum + Math.max(1, traditionalPitch(token).length * 0.58) + 0.16;
+    if (token.type === 'note') return sum + Math.max(1, noteDisplay(token).length * 0.58) + 0.16;
     return sum + (token.type === 'hold' ? 0.5 : 0.34);
   }, 0) + 0.55;
 }

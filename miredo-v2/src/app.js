@@ -12,8 +12,8 @@ import {
   removeVoice, setLyric, setMelisma, createPartition,
 } from './domain/model.js';
 import {
-  emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
-  replaceUnitSource, traditionalPitch,
+  emptyMeasureNotation, noteDisplay, rebuildPartitionFromNotation, replaceUnitSeparator,
+  replaceUnitSource,
 } from './domain/notation.js';
 import { renderScore } from './ui/render.js';
 import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
@@ -225,7 +225,7 @@ function commitUnitCell(cell) {
 function displayUnitText(cell) {
   const voice = partition.measures[Number(cell.dataset.measure)]?.units[Number(cell.dataset.unit)]?.voices[cell.dataset.voice];
   return (voice?.tokens ?? []).map((token) =>
-    token.type === 'note' ? traditionalPitch(token) : token.type === 'hold' ? '–' : token.written).join('');
+    token.type === 'note' ? noteDisplay(token) : token.type === 'hold' ? '–' : token.written).join('');
 }
 
 // ---- Cellules de paroles : texte aligné dans la cellule de chaque unité ----
