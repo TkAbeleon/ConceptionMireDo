@@ -1,0 +1,45 @@
+/* Tous les sélecteurs sont confinés à .mrd-viewer pour protéger le thème hôte. */
+.mrd-viewer{width:100%;min-width:0;background:#fff;color:#000;font:14px/1.45 Georgia,"Times New Roman",serif}
+.mrd-viewer *{box-sizing:border-box}
+.mrd-viewer [hidden]{display:none!important}
+.mrd-viewer__player{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px;padding:8px 0 12px;border-bottom:1px solid #ddd;font:12px/1.4 system-ui,sans-serif}
+.mrd-viewer__player button{width:34px;height:34px;border:1px solid #aaa;border-radius:50%;background:#fff;color:#111;cursor:pointer}
+.mrd-viewer__player label{display:inline-flex;align-items:center;gap:5px;margin:0;color:#333}
+.mrd-viewer__player input[type=number]{width:58px}
+.mrd-viewer__player input[type=range]{width:90px}
+.mrd-viewer__player [data-part=voices]{display:flex;flex-wrap:wrap;gap:6px}
+.mrd-viewer__player [data-part=voices] label{padding:3px 7px;border:1px solid #bbb;border-radius:20px}
+.mrd-viewer__player [data-part=progress]{flex:1 1 180px;min-width:140px}
+.mrd-viewer__track{height:5px;margin-top:4px;background:#eee}
+.mrd-viewer__track i{display:block;width:0;height:100%;background:#222}
+.mrd-viewer [data-role=error]{padding:8px;border-left:3px solid #a22;background:#fff4f4;color:#711;font:13px system-ui,sans-serif}
+.mrd-viewer .score{display:grid;gap:1.8em;min-width:0;padding:16px 8px;background:#fff;color:#000;font:16px Georgia,"Times New Roman",serif}
+.mrd-viewer .notation-system{min-width:0;overflow-x:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.mrd-viewer .notation-system-header{display:none}
+.mrd-viewer .notation-system-rows{display:grid;position:relative;min-width:0;font-size:var(--note-size);line-height:1.25}
+.mrd-viewer .notation-voice-label,.mrd-viewer .notation-unit-cell,.mrd-viewer .notation-separator,.mrd-viewer .notation-lyric-cell{position:relative;display:flex;align-items:center;min-width:0;min-height:1.9em}
+.mrd-viewer .notation-voice-label{z-index:2;padding-right:.4em;background:#fff;color:#000;font-size:.75em;font-weight:600}
+.mrd-viewer .notation-voice-label.no-name{padding:0;min-width:0}
+.mrd-viewer .voice-name-full{display:none}
+.mrd-viewer .voice-name-abbr{display:inline}
+.mrd-viewer .notation-unit-cell{justify-content:center;white-space:nowrap}
+.mrd-viewer .notation-separator{justify-content:center;color:#111}
+.mrd-viewer .notation-separator.is-half .mrd-half-separator{display:block;width:1px;height:1.4em;background:#000}
+.mrd-viewer .notation-major-bar{position:relative;background:#fff}
+.mrd-viewer .notation-major-bar i{position:absolute;top:2px;bottom:2px;left:50%;width:1px;background:#000}
+.mrd-viewer .notation-major-bar.is-double i:first-child{left:calc(50% - 2px)}
+.mrd-viewer .notation-major-bar.is-double i:last-child{left:calc(50% + 1px)}
+.mrd-viewer .notation-brace{position:relative}
+.mrd-viewer .notation-brace svg{position:absolute;inset:0;width:100%;height:100%}
+.mrd-viewer .notation-brace path{fill:none;stroke:#000;stroke-width:2.4;vector-effect:non-scaling-stroke}
+.mrd-viewer .mrd-note{display:inline-block;margin:0;padding:.1em .12em;border:0;border-radius:0;background:transparent;color:#000;font:1em Georgia,"Times New Roman",serif;white-space:nowrap;cursor:default}
+.mrd-viewer .mrd-note.playing-note{background:#f5e7b4;box-shadow:0 0 0 1px #d7bd6d}
+.mrd-viewer .mrd-note.melisma-mark{text-decoration:underline;text-underline-offset:.2em}
+.mrd-viewer .mrd-transition-mark{font-size:.68em;vertical-align:super}
+.mrd-viewer .mrd-sub,.mrd-viewer .mrd-hold{color:#000;font-family:Georgia,serif}
+.mrd-viewer .notation-lyric-cell{align-items:flex-start;justify-content:center;min-height:1.2em;padding:.05em .1em .15em;color:#000;font:.78em/1.3 Georgia,"Times New Roman",serif;text-align:center;white-space:nowrap}
+.mrd-viewer .da-capo-mark{display:inline-block;margin:.1em .2em;color:#000;border:1px solid #555;padding:.08em .2em;font:600 .65em system-ui,sans-serif}
+.mrd-viewer .score-print-title{text-align:center;margin:0 0 .4em}
+.mrd-viewer .score-print-title h2{margin:0;color:#000;font:700 1.35em Georgia,"Times New Roman",serif}
+@media(max-width:640px){.mrd-viewer__player [data-part=progress]{flex-basis:100%}.mrd-viewer .score{padding:10px 0}}
+@media print{.mrd-viewer__player,.mrd-viewer [data-role=error]{display:none!important}.mrd-viewer .score{padding:0}.mrd-viewer .notation-system{break-inside:avoid}}

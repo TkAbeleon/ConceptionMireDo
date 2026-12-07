@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MireDo · Visualiseur</title><link rel="stylesheet" href="./src/viewer/viewer.css"><style>body{margin:0;background:#fff;font:14px system-ui,sans-serif}.tools{padding:10px;border-bottom:1px solid #ddd}main{max-width:1100px;margin:auto;padding:12px}</style></head>
+<body><div class="tools"><strong>MireDo · Lecture seule</strong> · <label>Ouvrir une partition <input id="file" type="file" accept=".mrd,.json,application/json"></label></div><main><div id="viewer"></div></main>
+<script type="module">
+import {mount} from './src/viewer/index.js';
+const viewer=mount(document.getElementById('viewer'),{source:'./partition-446.mrd'});
+document.getElementById('file').addEventListener('change',e=>{if(e.target.files[0])viewer.load(e.target.files[0]);});
+window.addEventListener('pagehide',()=>viewer.destroy(),{once:true});
+</script></body></html>
