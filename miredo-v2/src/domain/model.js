@@ -277,7 +277,7 @@ export function modulationAt(partition, measureId, unitIndex = null) {
 export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
   const measure = partition.measures.find((item) => item.id === measureId);
   const index = Number(unitIndex);
-  const match = /^(\\d+)\\/(\\d+)$/.exec(String(position));
+  const match = /^(\d+)\/(\d+)$/.exec(String(position));
   if (!measure || !Number.isInteger(index) || index < 0 || index >= measure.units.length || !match) return false;
   const numerator = Number(match[1]);
   const denominator = Number(match[2]);
@@ -484,17 +484,21 @@ function normalizeLyrics(source, voices) {
         const measure = Number(entry.measure);
         const unit = Number(entry.unit);
         const text = String(entry.text ?? '').trim();
+        const hasSecondPassText = Object.hasOwn(entry, 'secondPassText');
         const secondPassText = String(entry.secondPassText ?? '').trim();
-        if (!Number.isFinite(measure) || !Number.isFinite(unit) || (!text && !secondPassText)) continue;
-        const key = `${measure}:${unit}`;
+        if (!Number.isFinite(measure) || !Number.isFinite(unit) || (!text && !hasSecondPassText)) continue;
+        const key = \`\${measure}:\${unit}\`;
         if (merged.has(key)) {
           if (text) merged.get(key).texts.push(text);
-          if (secondPassText) merged.get(key).secondPassTexts.push(secondPassText);
+          if (hasSecondPassText && secondPassText) merged.get(key).secondPassTexts.push(secondPassText);
+          merged.get(key).hasSecondPassText ||= hasSecondPassText;
         } else {
           merged.set(key, {
             measure, unit, order: fractionValue(entry.position ?? '0/1'),
             texts: text ? [text] : [], secondPassTexts: secondPassText ? [secondPassText] : [],
+            hasSecondPassText,
           });
+        }
         }
       }
       const entries = [...merged.values()]
@@ -502,7 +506,7 @@ function normalizeLyrics(source, voices) {
         .map((item) => ({
           measure: item.measure, unit: item.unit, position: '0/1',
           text: item.texts.join(' '),
-          ...(item.secondPassTexts.length ? { secondPassText: item.secondPassTexts.join(' ') } : {}),
+          ...(item.hasSecondPassText ? { secondPassText: item.secondPassTexts.join(' ') } : {}),
         }));
       return { ...couplet, entries };
     }),
