@@ -90,6 +90,19 @@ Le lecteur intégré permet d’écouter la partition. Il utilise **l’API Web 
 
 Le lecteur interprète l’état de la partition au moment du démarrage. Les réglages de lecture (tempo, volume, voix muettes) ne sont pas enregistrés dans le JSON : ils concernent l’interprétation, pas la notation.
 
+## Reprise D.C. et paroles du second passage
+
+MireDo prend en charge une reprise **Da Capo (D.C.)** définie à une position musicale exacte :
+
+- le signe est associé à une mesure, à une unité précise et à une fraction de cette unité (`0/1`, `1/2`, `2/3`, etc.) ;
+- le premier passage est lu du début jusqu'à cette position exacte ; les notes qui la dépasseraient sont interrompues à cet endroit ;
+- le lecteur revient ensuite au début et rejoue la partition complète jusqu'à sa fin. La progression et le suivi visuel tiennent compte des deux passages ;
+- le D.C. est une instruction de lecture globale : les notes ne sont pas dupliquées dans les données de la partition.
+
+Les paroles restent dans **le même couplet**. Chaque cellule peut conserver le texte du premier passage et, si nécessaire, un texte alternatif destiné au retour D.C. Dans l'inspecteur, le choix « Passage du même couplet » permet d'éditer séparément les deux versions. Pendant la lecture, MireDo affiche automatiquement les paroles correspondant au passage joué. Si aucune variante n'est renseignée pour une cellule, le texte initial est réutilisé ; une variante explicitement vide permet de ne pas chanter de parole à cet emplacement au second passage.
+
+Le point D.C. et les variantes de paroles sont enregistrés dans le JSON de travail et sont conservés après enregistrement puis réouverture.
+
 ## Structure de fichier
 
 Le JSON enregistré conserve `document.format: "mrd"`, la version de travail `0.2`, les métadonnées, les voix, les mesures communes, les unités, les positions fractionnaires, les paroles, les annotations, la mise en page et `partition.notation.sourceByVoice`. La source par voix reste la référence éditoriale pour l’ouverture en mode édition. Les fichiers v0.1 sont convertis à l’ouverture, y compris les index de mesure des annotations.
