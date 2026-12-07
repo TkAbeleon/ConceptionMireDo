@@ -125,3 +125,19 @@ Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous
 - `src/ui/render.js` : grille partagée et fluide, systèmes responsives, cellules, barres, crochet, notes et paroles alignées.
 - `src/app.js` : événements de l’interface et synchronisation du modèle.
 - `styles/main.css` : style du compositeur, rendu de partition et barre du lecteur.
+
+
+## Visualiseur portable en lecture seule
+
+Le visualiseur autonome avec écoute audio est disponible via `viewer.html` et le bouton **Aperçu / Lecture seule** de l'éditeur. Il réutilise le modèle, le parseur, le moteur de rendu et le lecteur Web Audio de MireDo. Les notes sont non interactives et la partition source n'est jamais réécrite.
+
+Voir [docs/VIEWER.md](docs/VIEWER.md) pour l'API, les options et l'intégration dans un site externe.
+
+Pour produire les fichiers distribuables :
+
+```sh
+npm install --no-save --package-lock=false esbuild@0.25.12
+npm run build:viewer
+```
+
+Les fichiers sont générés dans `dist/` : `miredo-viewer.js` (global `MireDoViewer`), `miredo-viewer.esm.js`, `miredo-viewer.css` et `version.json`. La CI publie le dossier comme artefact `miredo-viewer`.
