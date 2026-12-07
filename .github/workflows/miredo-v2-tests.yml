@@ -1,0 +1,24 @@
+name: MireDo v2 tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "miredo-v2/**"
+      - ".github/workflows/miredo-v2-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Node.js tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run MireDo v2 tests
+        run: npm test
+        working-directory: miredo-v2
