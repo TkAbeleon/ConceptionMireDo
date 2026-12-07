@@ -318,7 +318,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
         const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
         if (voice.id === partition.voices[0]?.id && daCapo?.measureId === measure.id
           && Number(daCapo.unitIndex ?? 0) === unitIndex) {
-          content += `<span class="da-capo-mark" title="D.C. · position ${html(daCapo.position ?? '0/1')}">D.C.</span>`;
+          content += `<span class="da-capo-mark" title="D.C. · position ${html(daCapo.position ?? '0/1')}">D.C. ${html(daCapo.position ?? '0/1')}</span>`;
         }
         const editingClass = mode === 'edit' ? ' is-editing' : '';
         addCell(
