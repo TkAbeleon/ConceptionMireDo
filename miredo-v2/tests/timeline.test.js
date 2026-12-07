@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 import { createPartition, hydrate, serialize } from '../src/domain/model.js';
 import { rebuildPartitionFromNotation } from '../src/domain/notation.js';
-import { buildTimeline, coordinateFromCode, midiToFrequency, referenceOffset } from '../src/domain/timeline.js';
+import { buildTimeline, coordinateFromCode, midiToFrequency, referenceOffset, referencePorteeOffset } from '../src/domain/timeline.js';
 
 // Seule la voix soprano est écrite dans ces tests : les autres voix restent
 // vides pour que la chronologie ne contienne que les notes de la source testée.
@@ -20,6 +20,33 @@ test('place la valeur 0 de l’axe sur MIDI 60 selon la référence déclarée',
   rebuildPartitionFromNotation(partition);
   const timeline = buildTimeline(partition);
   assert.equal(timeline.notes[0].midi, 60);
+});
+
+test('applique la référence de portée à la hauteur jouée de chaque voix', () => {
+  assert.equal(referencePorteeOffset({ mode: 'numeric', value: 0 }), 0);
+  assert.equal(referencePorteeOffset({ mode: 'numeric', value: -1 }), -12);
+  assert.equal(referencePorteeOffset({ mode: 'numeric', value: 1 }), 12);
+  assert.equal(referencePorteeOffset(-2), -24);
+  assert.equal(referencePorteeOffset(undefined), 0);
+  assert.equal(referencePorteeOffset({ mode: 'numeric', value: 'invalide' }), 0);
+
+  const partition = createPartition();
+  for (const voice of partition.voices) {
+    partition.sourceByVoice[voice.id] = '|d|';
+  }
+  partition.voices.find((voice) => voice.id === 'soprano').referencePortee = { mode: 'numeric', value: 0 };
+  partition.voices.find((voice) => voice.id === 'alto').referencePortee = { mode: 'numeric', value: 0 };
+  partition.voices.find((voice) => voice.id === 'tenor').referencePortee = { mode: 'numeric', value: -1 };
+  partition.voices.find((voice) => voice.id === 'bass').referencePortee = { mode: 'numeric', value: 1 };
+
+  rebuildPartitionFromNotation(partition);
+  const timeline = buildTimeline(partition);
+  const midiOf = (voiceId) => timeline.notes.find((note) => note.voiceId === voiceId)?.midi;
+
+  assert.equal(midiOf('soprano'), 60);
+  assert.equal(midiOf('alto'), 60);
+  assert.equal(midiOf('tenor'), 48);
+  assert.equal(midiOf('bass'), 72);
 });
 
 test('exprime les durées en noires selon la signature : 4/4 → 1 noire par unité', () => {
@@ -195,15 +222,15 @@ test('partition 446 corrigée : 16 mesures pleines, transitions et apostrophe d�
   // Son premier s_1 → coordonnée -5 → MIDI 63 (Eb4).
   assert.equal(midiOf('soprano', 0, 0), 63);
   // L’ancien M2 U1 est maintenant le 2e temps de la première vraie mesure.
-  // d_1 → coordonnée -12 → MIDI 56 (Ab3).
-  assert.equal(midiOf('bass', 0, 1), 56);
+  // d_1 → coordonnée -12, avec la référence de portée Fa (-1 octave).
+  assert.equal(midiOf('bass', 0, 1), 44);
   // L’ancien M6 U1 est maintenant M4 U1 en Eb : (m)l écrit dans la nouvelle tonalité →
   // l de Eb = 60+3+9 = 72, équivalent de m dans la tonalité précédente (60+8+4).
   assert.equal(midiOf('soprano', 4, 0), 72);
   // L’ancien M10 U1 devient M7 U2 en Ab : (d)s_1 → MIDI 63.
   assert.equal(midiOf('soprano', 7, 1), 63);
-  // Même position pour le ténor : (m)t_1 → MIDI 67.
-  assert.equal(midiOf('tenor', 7, 1), 67);
+  // Même position pour le ténor : (m)t_1, avec la référence de portée Fa (-1 octave).
+  assert.equal(midiOf('tenor', 7, 1), 55);
   // d' à l'apostrophe : une octave au-dessus (code 12), dans la section en Eb.
   const apostrophe = timeline.notes.find((note) => note.label === 'd' && note.octave === 1);
   assert.ok(apostrophe, 'la note d’ doit être reconnue');
