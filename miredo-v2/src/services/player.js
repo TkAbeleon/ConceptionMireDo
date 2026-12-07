@@ -91,18 +91,21 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
 
   function state() {
     const beat = currentBeat();
-    const measure = measureAtBeat(beat);
+    const pass = timeline?.passAtPlaybackBeat?.(beat) ?? 1;
+    const scoreBeat = timeline?.scoreBeatAtPlaybackBeat?.(beat) ?? beat;
+    const measure = measureAtBeat(scoreBeat);
     return {
-      playing, beat,
+      playing, beat, scoreBeat, pass,
       totalBeats: timeline?.totalBeats ?? 0,
       progress: timeline?.totalBeats ? clamp(beat / timeline.totalBeats, 0, 1) : 0,
       bpm: bpm ?? timeline?.initialTempo ?? 80, volume,
       mutedVoices: [...mutedVoices],
       measureIndex: measure?.index ?? null,
       unitNumber: measure
-        ? measure.unitNumberOffset + Math.min(measure.unitCount, Math.floor((beat - measure.startBeats) / measure.unitBeats) + 1)
+        ? measure.unitNumberOffset + Math.min(measure.unitCount, Math.floor((scoreBeat - measure.startBeats) / measure.unitBeats) + 1)
         : null,
       hasNotes: Boolean(timeline?.notes.length),
+      hasDaCapo: Boolean(timeline?.hasDaCapo),
     };
   }
 
@@ -278,7 +281,11 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
     // Position fraîche pour la boucle d'affichage (progression, mesure, unité).
     position: () => {
       const snapshot = state();
-      return { beat: snapshot.beat, progress: snapshot.progress, measureIndex: snapshot.measureIndex, unitNumber: snapshot.unitNumber };
+      return {
+        beat: snapshot.beat, scoreBeat: snapshot.scoreBeat, progress: snapshot.progress,
+        measureIndex: snapshot.measureIndex, unitNumber: snapshot.unitNumber,
+        pass: snapshot.pass, hasDaCapo: snapshot.hasDaCapo,
+      };
     },
     snapshot: () => timeline,
   };
