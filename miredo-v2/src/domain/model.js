@@ -94,26 +94,35 @@ export function setMelisma(partition, selection, enabled) {
 
 // Le texte est rattaché à la cellule (mesure + unité) de la sélection,
 // quel que soit le sous-emplacement sélectionné à l'intérieur de l'unité.
-export function setLyric(partition, selection, text, coupletId = 1) {
+export function setLyric(partition, selection, text, coupletId = 1, pass = 1) {
   if (!selection) return;
   let couplet = partition.lyrics.couplets.find((item) => item.id === coupletId && item.voice === selection.voiceId);
   if (!couplet) {
     couplet = { id: coupletId, voice: selection.voiceId, entries: [] };
     partition.lyrics.couplets.push(couplet);
   }
-  couplet.entries = couplet.entries.filter((entry) =>
-    !(entry.measure === selection.measureIndex + 1 && entry.unit === selection.unitIndex + 1));
-  if (text.trim()) {
-    couplet.entries.push({ measure: selection.measureIndex + 1, unit: selection.unitIndex + 1, position: '0/1', text: text.trim() });
+  const measure = selection.measureIndex + 1;
+  const unit = selection.unitIndex + 1;
+  let entry = couplet.entries.find((item) => item.measure === measure && item.unit === unit);
+  if (!entry) {
+    entry = { measure, unit, position: '0/1', text: '' };
+    couplet.entries.push(entry);
+  }
+  const field = Number(pass) === 2 ? 'secondPassText' : 'text';
+  entry[field] = String(text ?? '').trim();
+  if (!entry.text && !entry.secondPassText) {
+    couplet.entries = couplet.entries.filter((item) => item !== entry);
   }
 }
 
-export function lyricAt(partition, selection, coupletId = 1) {
+export function lyricAt(partition, selection, coupletId = 1, pass = 1) {
   if (!selection) return '';
   const entry = partition.lyrics.couplets
     .find((item) => item.id === coupletId && item.voice === selection.voiceId)
     ?.entries.find((item) => item.measure === selection.measureIndex + 1 && item.unit === selection.unitIndex + 1);
-  return entry?.text ?? '';
+  if (!entry) return '';
+  if (Number(pass) === 2 && Object.hasOwn(entry, 'secondPassText')) return entry.secondPassText ?? '';
+  return entry.text ?? '';
 }
 
 export function addCouplet(partition) {
@@ -259,6 +268,37 @@ export function modulationAt(partition, measureId, unitIndex = null) {
   return partition.annotations.find((item) => item.type === 'modulation'
     && item.measureId === measureId
     && (unitIndex == null || Number(item.unitIndex ?? 0) === Number(unitIndex)))?.value.referenceTone ?? null;
+}
+
+/**
+ * Place l'instruction D.C. à une position rythmique précise, dans une unité.
+ * Elle est globale à la partition et provoque un seul retour au début.
+ */
+export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
+  const measure = partition.measures.find((item) => item.id === measureId);
+  const index = Number(unitIndex);
+  const match = /^(\\d+)\\/(\\d+)$/.exec(String(position));
+  if (!measure || !Number.isInteger(index) || index < 0 || index >= measure.units.length || !match) return false;
+  const numerator = Number(match[1]);
+  const denominator = Number(match[2]);
+  if (denominator <= 0 || numerator < 0 || numerator >= denominator) return false;
+
+  partition.annotations = (partition.annotations ?? []).filter((item) => item.type !== 'daCapo');
+  partition.annotations.push({
+    type: 'daCapo', measureId, unitIndex: index,
+    position: `${numerator}/${denominator}`, scope: 'position',
+  });
+  return true;
+}
+
+export function removeDaCapo(partition) {
+  const before = (partition.annotations ?? []).length;
+  partition.annotations = (partition.annotations ?? []).filter((item) => item.type !== 'daCapo');
+  return partition.annotations.length !== before;
+}
+
+export function daCapoAt(partition) {
+  return (partition.annotations ?? []).find((item) => item.type === 'daCapo') ?? null;
 }
 
 export function measureDisplayNumber(partition, arrayIndex) {
@@ -444,14 +484,26 @@ function normalizeLyrics(source, voices) {
         const measure = Number(entry.measure);
         const unit = Number(entry.unit);
         const text = String(entry.text ?? '').trim();
-        if (!Number.isFinite(measure) || !Number.isFinite(unit) || !text) continue;
+        const secondPassText = String(entry.secondPassText ?? '').trim();
+        if (!Number.isFinite(measure) || !Number.isFinite(unit) || (!text && !secondPassText)) continue;
         const key = `${measure}:${unit}`;
-        if (merged.has(key)) merged.get(key).texts.push(text);
-        else merged.set(key, { measure, unit, order: fractionValue(entry.position ?? '0/1'), texts: [text] });
+        if (merged.has(key)) {
+          if (text) merged.get(key).texts.push(text);
+          if (secondPassText) merged.get(key).secondPassTexts.push(secondPassText);
+        } else {
+          merged.set(key, {
+            measure, unit, order: fractionValue(entry.position ?? '0/1'),
+            texts: text ? [text] : [], secondPassTexts: secondPassText ? [secondPassText] : [],
+          });
+        }
       }
       const entries = [...merged.values()]
         .sort((a, b) => (a.measure - b.measure) || (a.unit - b.unit) || (a.order - b.order))
-        .map((item) => ({ measure: item.measure, unit: item.unit, position: '0/1', text: item.texts.join(' ') }));
+        .map((item) => ({
+          measure: item.measure, unit: item.unit, position: '0/1',
+          text: item.texts.join(' '),
+          ...(item.secondPassTexts.length ? { secondPassText: item.secondPassTexts.join(' ') } : {}),
+        }));
       return { ...couplet, entries };
     }),
     shared: source?.shared ?? null,
