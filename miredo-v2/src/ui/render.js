@@ -94,6 +94,7 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1,
     .join('');
 
   const mode = score.dataset.mode === 'edit' ? 'edit' : 'render';
+  const readOnly = score.dataset.readonly === 'true';
   const editMode = score.dataset.editMode === 'lyrics' ? 'lyrics' : 'notes';
   const width = score.clientWidth || 960;
   const size = scoreFontSize(width);
@@ -104,7 +105,7 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1,
   score.style?.setProperty('--note-size', `${size.toFixed(2)}px`);
   score.dataset.narrow = narrow ? 'true' : 'false';
 
-  const context = { mode, editMode, size, narrow, showNames, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
+  const context = { mode, editMode, size, narrow, showNames, readOnly, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
   const transitions = automaticTransitions(partition);
   context.transitions = transitions;
   const ranges = systemRanges(partition, context);
@@ -368,7 +369,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
         const globalMeasure = start + localMeasure;
         const voiceData = unit.voices?.[voice.id];
         let content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, editMode, transitions,
-          measure.id, measureDisplayNumber(partition, globalMeasure));
+          measure.id, measureDisplayNumber(partition, globalMeasure), context.readOnly);
         const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
         if (voice.id === partition.voices[0]?.id && daCapo?.measureId === measure.id
           && Number(daCapo.unitIndex ?? 0) === unitIndex) {
@@ -538,7 +539,7 @@ function lyricTextAt(partition, voiceId, coupletId, measureNumber, unitNumber, p
   return entries.map((entry) => lyricTextForPass(entry, pass)).filter(Boolean).join(' ');
 }
 
-function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, editMode, transitions, measureId, displayNumber) {
+function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, editMode, transitions, measureId, displayNumber, readOnly = false) {
   if (mode === 'edit' && editMode === 'notes') {
     const raw = voiceData?.raw ?? '';
     return `<span class="notation-edit-cell" contenteditable="true" spellcheck="false"
@@ -566,10 +567,13 @@ function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode
     const marked = Boolean(token.melisma || event?.melisma);
 
     const automatic = transitions.get(`${voiceId}:${measureId}:${unitIndex}:${position}`);
-    return `<button class="mrd-note ${marked ? 'melisma-mark' : ''} ${isSelected ? 'selected-note' : ''}"
-      type="button" data-note="" data-measure="${measureIndex}" data-unit="${unitIndex}"
+    const tag = readOnly ? 'span' : 'button';
+    const control = readOnly ? 'role="img" aria-label="' + html(token.written) + '"' : 'type="button"';
+    const selectedClass = isSelected && !readOnly ? 'selected-note' : '';
+    return `<${tag} class="mrd-note ${marked ? 'melisma-mark' : ''} ${selectedClass}"
+      ${control} data-note="" data-measure="${measureIndex}" data-unit="${unitIndex}"
       data-voice="${html(voiceId)}" data-position="${html(position)}"
-      title="${html(token.written)}">${noteMarkup(token, automatic)}</button>`;
+      title="${html(token.written)}">${noteMarkup(token, automatic)}</${tag}>`;
   }).join('');
 }
 
