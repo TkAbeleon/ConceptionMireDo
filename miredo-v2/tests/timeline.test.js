@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { createPartition, hydrate, serialize } from '../src/domain/model.js';
+import { createPartition, hydrate, serialize, setDaCapo, setLyric, lyricAt } from '../src/domain/model.js';
 import { rebuildPartitionFromNotation } from '../src/domain/notation.js';
 import { buildTimeline, coordinateFromCode, midiToFrequency, referenceOffset, referencePorteeOffset } from '../src/domain/timeline.js';
 
@@ -42,6 +42,54 @@ test('la référence de portée règle le registre audio propre à chaque voix',
   assert.equal(midiOf('alto'), 60);
   assert.equal(midiOf('tenor'), 48);
   assert.equal(midiOf('bass'), 48);
+});
+
+test('D.C. déclenche un retour au début à une fraction exacte de l’unité', () => {
+  const partition = createPartition();
+  isolateSoprano(partition);
+  partition.sourceByVoice.soprano = '|d.di:r:m:f|';
+  rebuildPartitionFromNotation(partition);
+
+  const measureId = partition.measures[0].id;
+  assert.equal(setDaCapo(partition, measureId, 0, '1/2'), true);
+  assert.equal(setDaCapo(partition, measureId, 0, '1/1'), false);
+  const timeline = buildTimeline(partition);
+  const soprano = timeline.notes.filter((note) => note.voiceId === 'soprano');
+
+  assert.equal(timeline.hasDaCapo, true);
+  assert.equal(timeline.daCapoBeat, 0.5);
+  assert.equal(timeline.scoreTotalBeats, 4);
+  assert.equal(timeline.totalBeats, 4.5);
+  assert.equal(timeline.passAtPlaybackBeat(0.49), 1);
+  assert.equal(timeline.passAtPlaybackBeat(0.5), 2);
+  assert.equal(timeline.scoreBeatAtPlaybackBeat(0.25), 0.25);
+  assert.equal(timeline.scoreBeatAtPlaybackBeat(0.75), 0.25);
+
+  const firstPassD = soprano.find((note) => note.passNumber === 1);
+  assert.equal(firstPassD.label, 'd');
+  assert.equal(firstPassD.startBeats, 0);
+  assert.equal(firstPassD.durationBeats, 0.5);
+  assert.equal(soprano.some((note) => note.passNumber === 1 && note.label === 'di'), false);
+
+  const secondPassD = soprano.find((note) => note.passNumber === 2 && note.label === 'd');
+  const secondPassDi = soprano.find((note) => note.passNumber === 2 && note.label === 'di');
+  assert.equal(secondPassD.startBeats, 0.5);
+  assert.equal(secondPassDi.startBeats, 1);
+});
+
+test('D.C. et paroles alternatives restent dans le même couplet après réouverture', () => {
+  const partition = createPartition();
+  const selection = { measureIndex: 0, unitIndex: 0, voiceId: 'soprano', position: '0/1' };
+  setLyric(partition, selection, 'Texte du premier passage', 1, 1);
+  setLyric(partition, selection, 'Texte après D.C.', 1, 2);
+  assert.equal(partition.lyrics.couplets.length, 1);
+  assert.equal(lyricAt(partition, selection, 1, 1), 'Texte du premier passage');
+  assert.equal(lyricAt(partition, selection, 1, 2), 'Texte après D.C.');
+
+  const restored = hydrate(JSON.parse(JSON.stringify(serialize(partition))));
+  assert.equal(restored.lyrics.couplets.length, 1);
+  assert.equal(lyricAt(restored, selection, 1, 1), 'Texte du premier passage');
+  assert.equal(lyricAt(restored, selection, 1, 2), 'Texte après D.C.');
 });
 
 test('exprime les durées en noires selon la signature : 4/4 → 1 noire par unité', () => {
