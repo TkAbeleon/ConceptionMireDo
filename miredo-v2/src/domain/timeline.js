@@ -1,11 +1,10 @@
 // Chronologie audible de la partition (MireDo v2).
 //
 // Règles du dépôt appliquées :
-// - les hauteurs vivent sur l'axe chromatique entier ℤ ; la référence
-//   tonale détermine le décalage chromatique ; la référence de portée de
-//   chaque voix détermine son octave de base (0 = clé de Sol, -1 = clé de Fa,
-//   chaque unité entière représentant une octave, soit 12 demi-tons) ;
-//   la référence de portée 0 est ancrée sur MIDI 60 (do médium) ;
+// - les hauteurs vivent sur l'axe chromatique entier ℤ ; la valeur 0 est la
+//   référence tonale déclarée ; pour la lecture, la valeur 0 est placée sur
+//   MIDI 60 (do médium) — choix de lecture provisoire, le rendu d'octave
+//   reste « à préciser » côté conception ;
 // - les codes d'événement suivent l'échelle documentée (06 - Échelle
 //   numérique des événements) : -1 silence, -2 prolongation, et pour les
 //   hauteurs graves (code ≤ -3) la coordonnée chromatique vaut code + 2 ;
@@ -26,24 +25,6 @@ const REFERENCE_OFFSETS = new Map(REFERENCES.map((tone, index) => [tone, index])
 export function referenceOffset(tone) {
   const normalized = normalizeReferenceTone(tone);
   return normalized ? REFERENCE_OFFSETS.get(normalized) : 0;
-}
-
-/**
- * Décalage chromatique apporté par la référence numérique de portée.
- * 0 (clé de Sol) conserve l'octave de base ; -1 (clé de Fa) descend d'une
- * octave. Chaque unité entière déplace la voix de 12 demi-tons.
- * Les anciens fichiers sans référence restent sur la valeur 0.
- */
-export function referencePorteeOffset(referencePortee) {
-  if (referencePortee && typeof referencePortee === 'object'
-    && referencePortee.mode && referencePortee.mode !== 'numeric') return 0;
-  const rawValue = typeof referencePortee === 'object' && referencePortee !== null
-    ? referencePortee.value
-    : referencePortee;
-  const value = Number(rawValue ?? 0);
-  if (!Number.isSafeInteger(value)) return 0;
-  const offset = value * 12;
-  return Number.isSafeInteger(offset) ? offset : 0;
 }
 
 // Coordonnée chromatique d'un code d'événement (06 - Échelle numérique des
@@ -107,7 +88,6 @@ export function buildTimeline(partition) {
   const notes = [];
   for (const voice of partition.voices) {
     let currentTone = partition.metadata?.referenceTone ?? 'C';
-    const staffOffset = referencePorteeOffset(voice.referencePortee);
     let lastNote = null;
     partition.measures.forEach((measure, measureIndex) => {
       const meta = measureMeta[measureIndex];
@@ -130,7 +110,7 @@ export function buildTimeline(partition) {
               voiceId: voice.id, measureIndex, unitIndex, position: slot.position,
               // Le code d'événement est converti en coordonnée chromatique
               // (décalage de 2 pour les hauteurs graves, doc 06 §2.2).
-              midi: 60 + offset + staffOffset + coordinateFromCode(slot.event.code),
+              midi: 60 + offset + coordinateFromCode(slot.event.code),
               label: slot.event.label ?? null, octave: Number(slot.event.octave) || 0,
               startBeats, durationBeats,
             };
