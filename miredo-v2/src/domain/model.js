@@ -487,7 +487,7 @@ function normalizeLyrics(source, voices) {
         const hasSecondPassText = Object.hasOwn(entry, 'secondPassText');
         const secondPassText = String(entry.secondPassText ?? '').trim();
         if (!Number.isFinite(measure) || !Number.isFinite(unit) || (!text && !hasSecondPassText)) continue;
-        const key = \`\${measure}:\${unit}\`;
+        const key = `${measure}:${unit}`;
         if (merged.has(key)) {
           if (text) merged.get(key).texts.push(text);
           if (hasSecondPassText && secondPassText) merged.get(key).secondPassTexts.push(secondPassText);
