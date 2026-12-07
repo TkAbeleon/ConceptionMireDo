@@ -147,6 +147,60 @@ export function buildTimeline(partition) {
   }
 
   notes.sort((a, b) => a.startBeats - b.startBeats);
+
+  // D.C. : premier passage jusqu'à la position exacte du signe, puis retour
+  // au début et lecture complète. La deuxième occurrence est une copie de
+  // lecture ; les données de la partition ne sont jamais dupliquées.
+  const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo') ?? null;
+  const daCapoMeasureIndex = daCapo
+    ? partition.measures.findIndex((measure) => measure.id === daCapo.measureId)
+    : -1;
+  const daCapoMeasure = measureMeta[daCapoMeasureIndex];
+  const daCapoUnitIndex = Number(daCapo?.unitIndex);
+  const daCapoPosition = fractionValue(daCapo?.position ?? '0/1');
+  const hasDaCapo = Boolean(daCapoMeasure
+    && Number.isInteger(daCapoUnitIndex)
+    && daCapoUnitIndex >= 0
+    && daCapoUnitIndex < daCapoMeasure.unitCount
+    && Number.isFinite(daCapoPosition)
+    && daCapoPosition >= 0
+    && daCapoPosition < 1);
+  const daCapoBeat = hasDaCapo
+    ? daCapoMeasure.startBeats + (daCapoUnitIndex + daCapoPosition) * daCapoMeasure.unitBeats
+    : null;
+  const playbackTotalBeats = hasDaCapo ? cursor + daCapoBeat : cursor;
+  const playbackNotes = hasDaCapo
+    ? [
+      ...notes
+        .filter((note) => note.startBeats < daCapoBeat - 1e-9)
+        .map((note) => ({
+          ...note,
+          durationBeats: Math.min(note.durationBeats, daCapoBeat - note.startBeats),
+          scoreStartBeats: note.startBeats,
+          passNumber: 1,
+        }))
+        .filter((note) => note.durationBeats > 1e-9),
+      ...notes.map((note) => ({
+        ...note,
+        startBeats: daCapoBeat + note.startBeats,
+        scoreStartBeats: note.startBeats,
+        passNumber: 2,
+      })),
+    ]
+    : notes.map((note) => ({ ...note, scoreStartBeats: note.startBeats, passNumber: 1 }));
+
+  const passAtPlaybackBeat = (beat) => {
+    const target = Math.max(0, Number(beat) || 0);
+    return hasDaCapo && target >= daCapoBeat - 1e-9 ? 2 : 1;
+  };
+  const scoreBeatAtPlaybackBeat = (beat) => {
+    const target = Math.max(0, Number(beat) || 0);
+    const sourceBeat = hasDaCapo && target >= daCapoBeat - 1e-9
+      ? target - daCapoBeat
+      : target;
+    return Math.min(cursor, Math.max(0, sourceBeat));
+  };
+
   const tempoPoints = (partition.annotations ?? [])
     .filter((item) => item.type === 'tempo')
     .map((item) => {
@@ -170,10 +224,16 @@ export function buildTimeline(partition) {
   const metadataTempo = Number(partition.metadata?.tempo?.bpm ?? partition.metadata?.tempo);
   const initialTempo = tempoPoints.find((point) => point.startBeats <= 1e-9)?.bpm
     ?? (Number.isFinite(metadataTempo) && metadataTempo > 0 ? metadataTempo : 80);
+  const playbackTempoPoints = hasDaCapo
+    ? [
+      ...tempoPoints.filter((point) => point.startBeats < daCapoBeat - 1e-9),
+      ...tempoPoints.map((point) => ({ ...point, startBeats: daCapoBeat + point.startBeats })),
+    ]
+    : tempoPoints;
   const normalizedTempoPoints = [{ startBeats: 0, bpm: initialTempo }];
-  for (const point of tempoPoints) {
+  for (const point of playbackTempoPoints) {
     if (point.startBeats <= 1e-9) normalizedTempoPoints[0] = { startBeats: 0, bpm: point.bpm };
-    else if (point.startBeats < cursor) normalizedTempoPoints.push(point);
+    else if (point.startBeats < playbackTotalBeats) normalizedTempoPoints.push(point);
   }
   normalizedTempoPoints.sort((a, b) => a.startBeats - b.startBeats);
   const tempoMap = normalizedTempoPoints.map((point, index) => {
@@ -202,13 +262,18 @@ export function buildTimeline(partition) {
     return point.startBeats + (target - point.startSeconds) * point.bpm / 60;
   };
   return {
-    notes,
+    notes: playbackNotes,
     measureStarts: measureMeta.map((meta, measureIndex) => ({
       index: partition.measures[0]?.isPickup ? measureIndex : measureIndex + 1,
       startBeats: meta.startBeats, beats: meta.beats, unitBeats: meta.unitBeats,
       unitCount: meta.unitCount, unitNumberOffset: meta.unitNumberOffset,
     })),
-    totalBeats: cursor,
+    totalBeats: playbackTotalBeats,
+    scoreTotalBeats: cursor,
+    hasDaCapo,
+    daCapoBeat,
+    passAtPlaybackBeat,
+    scoreBeatAtPlaybackBeat,
     referenceTone: partition.metadata?.referenceTone ?? 'C',
     initialTempo,
     tempoMap,
