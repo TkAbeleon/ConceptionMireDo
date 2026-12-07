@@ -27,6 +27,24 @@ export function referenceOffset(tone) {
   return normalized ? REFERENCE_OFFSETS.get(normalized) : 0;
 }
 
+/**
+ * Décalage d'octave défini par la référence numérique de portée.
+ * La référence 0 (clé de Sol) est l'octave de base ; -1 (clé de Fa)
+ * correspond à une octave plus bas. Chaque unité vaut 12 demi-tons.
+ * Les fichiers anciens sans propriété utilisent la référence 0.
+ */
+export function referencePorteeOffset(referencePortee) {
+  if (referencePortee && typeof referencePortee === 'object'
+    && referencePortee.mode && referencePortee.mode !== 'numeric') return 0;
+  const rawValue = typeof referencePortee === 'object' && referencePortee !== null
+    ? referencePortee.value
+    : referencePortee;
+  const value = Number(rawValue ?? 0);
+  if (!Number.isSafeInteger(value)) return 0;
+  const offset = value * 12;
+  return Number.isSafeInteger(offset) ? offset : 0;
+}
+
 // Coordonnée chromatique d'un code d'événement (06 - Échelle numérique des
 // événements §2.2) : les codes ≤ -3 représentent les hauteurs graves avec le
 // décalage de deux unités, -1 et -2 restant réservés au silence et à la
@@ -88,6 +106,7 @@ export function buildTimeline(partition) {
   const notes = [];
   for (const voice of partition.voices) {
     let currentTone = partition.metadata?.referenceTone ?? 'C';
+    const staffOffset = referencePorteeOffset(voice.referencePortee);
     let lastNote = null;
     partition.measures.forEach((measure, measureIndex) => {
       const meta = measureMeta[measureIndex];
@@ -110,7 +129,7 @@ export function buildTimeline(partition) {
               voiceId: voice.id, measureIndex, unitIndex, position: slot.position,
               // Le code d'événement est converti en coordonnée chromatique
               // (décalage de 2 pour les hauteurs graves, doc 06 §2.2).
-              midi: 60 + offset + coordinateFromCode(slot.event.code),
+              midi: 60 + offset + staffOffset + coordinateFromCode(slot.event.code),
               label: slot.event.label ?? null, octave: Number(slot.event.octave) || 0,
               startBeats, durationBeats,
             };
