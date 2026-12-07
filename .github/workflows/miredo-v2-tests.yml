@@ -19,6 +19,18 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install viewer build tool
+        run: npm install --no-save --package-lock=false esbuild@0.25.12
+        working-directory: miredo-v2
       - name: Run MireDo v2 tests
         run: npm test
         working-directory: miredo-v2
+      - name: Build portable viewer
+        run: npm run build:viewer
+        working-directory: miredo-v2
+      - name: Upload portable viewer
+        uses: actions/upload-artifact@v4
+        with:
+          name: miredo-viewer
+          path: miredo-v2/dist/
+          if-no-files-found: error
