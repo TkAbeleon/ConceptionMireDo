@@ -35,6 +35,8 @@ export function referenceOffset(tone) {
  * Les anciens fichiers sans référence restent sur la valeur 0.
  */
 export function referencePorteeOffset(referencePortee) {
+  if (referencePortee && typeof referencePortee === 'object'
+    && referencePortee.mode && referencePortee.mode !== 'numeric') return 0;
   const rawValue = typeof referencePortee === 'object' && referencePortee !== null
     ? referencePortee.value
     : referencePortee;
