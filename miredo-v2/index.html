@@ -93,6 +93,13 @@
             <div class="field-divider"></div>
             <label class="field-label" for="lyric-input">Parole de cette unité</label>
             <div class="couplet-controls"><select id="couplet-select" aria-label="Couplet de paroles"></select><button id="add-couplet" class="text-button" type="button">＋ Couplet</button><button id="remove-couplet" class="text-button" type="button" aria-label="Supprimer le couplet sélectionné">×</button></div>
+            <div id="lyric-pass-row" class="lyric-pass-row" hidden>
+              <label class="field-label" for="lyric-pass">Passage du même couplet</label>
+              <select id="lyric-pass" class="full-select">
+                <option value="1">1er passage · paroles initiales</option>
+                <option value="2">2e passage · paroles après D.C.</option>
+              </select>
+            </div>
             <label class="field-label" for="lyric-mode">Présentation des couplets</label>
             <select id="lyric-mode" class="full-select">
               <option value="under_notes">Tous sous les notes</option>
@@ -142,6 +149,20 @@
           <label class="field-label" for="modulation-tone">Nouvelle référence</label>
           <div class="modulation-row"><select id="modulation-tone" class="full-select"></select><button id="set-modulation" class="button button-small" type="button">Définir</button></div>
           <div id="modulation-list" class="modulation-list"></div>
+        </section>
+
+        <section class="inspector-card card da-capo-card">
+          <div class="inspector-heading"><div><p class="eyebrow">REPRISE</p><h2>Da Capo (D.C.)</h2></div><span class="key-icon">↶</span></div>
+          <p class="field-help">Le D.C. est placé dans une unité précise. Au premier passage, la lecture s’arrête à cette position, puis revient au début et rejoue la partition complète.</p>
+          <label class="field-label" for="da-capo-measure">Mesure</label>
+          <select id="da-capo-measure" class="full-select"></select>
+          <label class="field-label" for="da-capo-unit">Unité</label>
+          <select id="da-capo-unit" class="full-select"></select>
+          <label class="field-label" for="da-capo-position">Position dans l’unité (fraction)</label>
+          <input id="da-capo-position" class="text-input" type="text" value="0/1" placeholder="0/1, 1/2, 2/3…" maxlength="24">
+          <button id="set-da-capo" class="button button-small" type="button">Définir le D.C.</button>
+          <div id="da-capo-current" class="field-help" role="status">Aucun D.C. défini.</div>
+          <button id="remove-da-capo" class="text-button remove-da-capo" type="button" hidden>Supprimer le D.C.</button>
         </section>
 
         <section class="inspector-card card">
