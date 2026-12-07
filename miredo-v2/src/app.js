@@ -11,7 +11,7 @@ import {
   addCouplet, addModulation, addVoice, eventAt, lyricAt, removeCouplet,
   removeVoice, setLyric, setMelisma, createPartition, measureDisplayNumber, unitDisplayNumber,
   removeMeasure, setPickup, setVoiceProperties, setLyricPresentation, setNotationDisposition,
-  addInformation, setDaCapo, removeDaCapo, daCapoAt,
+  addInformation, setDaCapo, removeDaCapo, daCapoAt, serialize,
 } from './domain/model.js';
 import {
   emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
@@ -23,6 +23,7 @@ import {
 } from './domain/lyrics-layout.js';
 import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
 import { createMireDoPlayer } from './services/player.js';
+import { mount as mountMireDoViewer } from './viewer/index.js';
 
 const $ = (selector) => document.querySelector(selector);
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -982,6 +983,40 @@ voiceNamesToggle.addEventListener('change', () => {
   elements.score.dataset.voiceNames = voiceNamesToggle.checked ? 'show' : 'hide';
   try { localStorage.setItem(VOICE_NAMES_KEY, String(voiceNamesToggle.checked)); } catch { /* préférence non conservée */ }
   renderScore(partition, selection, elements, selectedCouplet);
+});
+
+
+// ---- Aperçu autonome en lecture seule -------------------------------------
+// Le visualiseur reçoit une copie sérialisée : le modèle édité reste intact.
+let previewViewer = null;
+const previewOverlay = $('#preview-overlay');
+const previewHost = $('#preview-host');
+
+function openPreview() {
+  player.stop();
+  clearPlaybackHighlight();
+  previewViewer?.destroy();
+  previewOverlay.hidden = false;
+  document.body.classList.add('mrd-preview-active');
+  previewViewer = mountMireDoViewer(previewHost, {
+    source: serialize(partition),
+    options: { couplet: selectedCouplet, showVoiceNames: false, showBrace: true },
+  });
+  $('#close-preview').focus();
+}
+
+function closePreview() {
+  previewViewer?.destroy();
+  previewViewer = null;
+  previewOverlay.hidden = true;
+  document.body.classList.remove('mrd-preview-active');
+  $('#open-preview').focus();
+}
+
+$('#open-preview').addEventListener('click', openPreview);
+$('#close-preview').addEventListener('click', closePreview);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !previewOverlay.hidden) closePreview();
 });
 
 
