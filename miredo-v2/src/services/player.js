@@ -273,8 +273,39 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
     return mutedVoices.has(voiceId);
   }
 
+  // Reset state when a viewer switches to another score.
+  // The AudioContext remains lazy and can be reused by the next play action.
+  function reset() {
+    pendingBegin = false;
+    if (schedulerTimer) clearInterval(schedulerTimer);
+    schedulerTimer = null;
+    playing = false;
+    stopActiveVoices();
+    timeline = null;
+    bpm = null;
+    tempoScale = 1;
+    pausedBeat = 0;
+    originBeat = 0;
+    originScoreSeconds = 0;
+    nextNoteIndex = 0;
+    voiceIndexes = new Map();
+    mutedVoices.clear();
+    onStateChange(state());
+  }
+
+  // Final cleanup for embedded instances. AudioContext.close() is asynchronous.
+  async function destroy() {
+    reset();
+    const oldContext = context;
+    context = null;
+    masterGain = null;
+    if (oldContext && oldContext.state !== 'closed' && typeof oldContext.close === 'function') {
+      try { await oldContext.close(); } catch { /* already closed by the browser */ }
+    }
+  }
+
   return {
-    play, pause, stop, setBpm, setVolume, setVoiceMuted, isVoiceMuted,
+    play, pause, stop, reset, destroy, setBpm, setVolume, setVoiceMuted, isVoiceMuted,
     scoreTempo: () => buildTimeline(getPartition()).initialTempo,
     isPlaying: () => playing,
     currentBeat,
