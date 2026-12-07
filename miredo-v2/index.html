@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f4f6f2">
     <title>MireDo v2 — éditeur Sol-fa</title>
     <link rel="stylesheet" href="./styles/main.css">
+    <link rel="stylesheet" href="./src/viewer/viewer.css">
   </head>
   <body>
     <header class="topbar">
@@ -14,6 +15,7 @@
         <span id="save-status" class="save-status">Nouveau document</span>
         <button id="new-file" class="button button-quiet" type="button">Nouvelle partition</button>
         <button id="open-file" class="button button-quiet" type="button">Ouvrir JSON</button>
+        <button id="open-preview" class="button button-quiet" type="button">Aperçu / Lecture seule</button>
         <button id="save-file" class="button button-primary" type="button">Enregistrer</button>
         <input id="file-input" type="file" accept="application/json,.json" hidden>
       </div>
@@ -203,6 +205,10 @@
       </aside>
     </main>
     <footer class="footer-note">MireDo v2 · prototype local · lecteur Web Audio · paroles alignées par cellule · enregistrement au format JSON</footer>
+    <div id="preview-overlay" class="preview-overlay" role="dialog" aria-modal="true" aria-label="Aperçu en lecture seule" hidden>
+      <div class="preview-overlay-bar"><strong>Aperçu · Lecture seule</strong><button id="close-preview" class="button" type="button">← Retour à l’éditeur</button></div>
+      <div id="preview-host" class="preview-overlay-body"></div>
+    </div>
     <script type="module" src="./src/app.js"></script>
   </body>
 </html>
