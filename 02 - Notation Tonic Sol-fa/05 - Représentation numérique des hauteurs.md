@@ -81,6 +81,8 @@ Chaque voix définit sa propre référence. Pour la structure SATB par défaut :
 
 Pour les autres structures vocales, le compositeur choisit la référence de chaque voix en utilisant les entiers selon cette convention. Le nom de la voix, sa référence de portée et sa tessiture restent trois informations distinctes.
 
+Pour la lecture audio, cette référence fixe l'octave de base de la voix : `0` conserve l'octave de référence, `-1` place la voix une octave plus bas et `+1` une octave plus haut. Chaque unité de référence vaut douze demi-tons. Les suffixes d'octave saisis sur les notes (`d1`, `d_1`, etc.) se calculent ensuite par rapport à cette octave de base. La tessiture reste une information séparée : elle décrit l'étendue vocale, pas le décalage appliqué à la lecture.
+
 **Ne pas confondre :**
 - la coordonnée chromatique d'une note, qui appartient à ℤ ;
 - la référence de portée d'une voix, qui est également un entier mais indique le placement de 0 sur cette portée ;
