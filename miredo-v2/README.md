@@ -24,6 +24,28 @@ Les données sont conservées comme brouillon local et peuvent être ouvertes ou
 - le crochet de système est affiché par défaut et peut être masqué ;
 - les paroles restent alignées sous les unités et distinctes des événements musicaux.
 
+## Rendu responsive
+
+Le rendu s'adapte à la largeur disponible (téléphone, tablette, bureau) et garde l'aspect des partitions du dossier `01 - Vision/` (PDF 210, 445, 446, 451 et captures d'écran) :
+
+- **grille fluide** : toutes les dimensions sont en `em` ; les colonnes d'unité sont `minmax(<contenu>em, <contenu>fr)`. Chaque système occupe donc toute la largeur, comme une ligne justifiée de partition imprimée, et une longue syllabe élargit sa colonne au lieu de déborder ;
+- **taille de note adaptative** : `--note-size` varie de 13 px (téléphone) à 16 px (grand écran) selon la largeur du conteneur ;
+- **mesures par système** : recalculées selon la largeur (une mesure sur téléphone, jusqu'à quatre sur grand écran), réparties de façon équilibrée (2 + 2 plutôt que 3 + 1). `layout.lineBreaks` (numéros de mesures après lesquelles la partition passe à la ligne, comme `[4, 8, 12, 16]` dans `partition-446.mrd`) est respecté tant que la largeur le permet ; un changement de disposition des paroles impose aussi un nouveau système ;
+- **voix abrégées** : S, A, T, B en mode Rendu et sur petit écran (le nom complet reste en infobulle) ; les noms complets apparaissent en mode Édition sur écran large ;
+- **mélismes soulignés** comme dans les partitions réelles, plus de cadres autour des cellules en mode Rendu ;
+- **recalcul au redimensionnement** : seulement quand la largeur change (rotation, fenêtre). L'ouverture du clavier d'un téléphone ne casse pas la saisie ; pendant l'édition d'une cellule, le recalcul attend la fin de la saisie ;
+- en mode Édition sur écran étroit, un système trop large défile horizontalement dans son cadre, la page ne défile jamais latéralement.
+
+## Modes de paroles : commune, propre à certaines voix, propre à toutes
+
+Règle du dépôt (`02 - Notation Tonic Sol-fa/06 - Voix et portées` §7.1, exigences du format §8) confirmée par les partitions réelles : les paroles peuvent être **communes** ou **propres aux voix**, et une même partition peut combiner les deux selon le passage. Trois modes sont pris en charge :
+
+1. **Paroles communes** : une seule ligne partagée par les voix, jamais dupliquée, placée **sous la basse** (partitions 111, 210, 445, 446) ou **entre l'alto et le ténor** (partition 111). Variante « par groupes » : une ligne commune aux voix hautes (sous l'alto) et une aux voix basses (sous la basse), comme au début de la partition 451 ;
+2. **Paroles indépendantes pour certaines voix** : les voix choisies ont leur propre ligne juste sous leur portée ; les autres voix partagent une ligne commune (partition 445 : le soprano a son texte, les trois autres partagent la ligne sous la basse) ;
+3. **Paroles indépendantes pour toutes les voix** : une ligne sous chaque voix (fin de la partition 451).
+
+Le mode se choisit dans l'inspecteur, panneau **Disposition des paroles**, à partir d'une mesure donnée jusqu'à la disposition suivante. Stockage dans le JSON de travail : `lyrics.layouts = [{ "from": 1, "mode": "common", "position": "between" }, { "from": 5, "mode": "partial", "independent": ["soprano"] }]` (`from` = numéro de mesure, `mode` ∈ `common | groups | partial | independent`). Le texte reste dans les couplets, rattaché à la voix propriétaire de la ligne (la première voix du groupe qui a du texte) ; la musique n'est pas dupliquée. Un fichier sans disposition déclarée (anciens fichiers) est déduit : texte sous une seule voix = paroles communes sous la basse ; texte sous toutes les voix = indépendantes.
+
 ## Règle des paroles : texte aligné dans chaque cellule (unité)
 
 Les documents du dépôt définissent les paroles comme une information attachée aux unités musicales : « les paroles restent organisées au niveau des unités musicales » (05 - Organisation temporelle §8.4 ; 06 - Voix et portées §7.5). La v2 applique cette règle telle quelle :
@@ -76,7 +98,7 @@ Le dossier contient aussi l’exemple réel `partition-446.mrd` (la partition n�
 
 ## Tests
 
-Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous les modules JavaScript puis lance les tests du parseur, de la règle des paroles alignées par cellule et de la chronologie de lecture (hauteurs, durées, prolongations, modulations).
+Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous les modules JavaScript puis lance les tests du parseur, de la règle des paroles alignées par cellule, des trois modes de paroles, du rendu responsive et de la chronologie de lecture (hauteurs, durées, prolongations, modulations).
 
 ## Organisation du code
 
@@ -86,6 +108,7 @@ Depuis ce dossier, exécuter `npm test`. La commande vérifie la syntaxe de tous
 - `src/domain/timeline.js` : chronologie audible (hauteurs MIDI, durées en noires, modulations).
 - `src/services/player.js` : lecteur audio Web Audio (planification, tempo, voix, enveloppes).
 - `src/services/json-files.js` : brouillon local, ouverture et enregistrement JSON.
-- `src/ui/render.js` : grille partagée, cellules, barres, crochet, notes et paroles alignées.
+- `src/domain/lyrics-layout.js` : modes de paroles (communes, par groupes, propres à certaines voix, propres à toutes), sections par passage, déduction pour les anciens fichiers.
+- `src/ui/render.js` : grille partagée et fluide, systèmes responsives, cellules, barres, crochet, notes et paroles alignées.
 - `src/app.js` : événements de l’interface et synchronisation du modèle.
 - `styles/main.css` : style du compositeur, rendu de partition et barre du lecteur.

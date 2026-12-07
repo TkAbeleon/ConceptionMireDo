@@ -104,6 +104,33 @@
           </div>
         </section>
 
+        <section class="inspector-card card lyric-layout-card">
+          <div class="inspector-heading"><div><p class="eyebrow">PAROLES</p><h2>Disposition des paroles</h2></div><span class="key-icon">♪</span></div>
+          <p class="field-help">Le mode s’applique à partir de la mesure choisie, jusqu’à la prochaine disposition. La musique n’est jamais dupliquée.</p>
+          <label class="field-label" for="lyric-layout-from">À partir de la mesure</label>
+          <select id="lyric-layout-from" class="full-select"></select>
+          <label class="field-label" for="lyric-layout-mode">Mode</label>
+          <select id="lyric-layout-mode" class="full-select">
+            <option value="common">Communes à toutes les voix</option>
+            <option value="groups">Communes par groupes (voix hautes / voix basses)</option>
+            <option value="partial">Indépendantes pour certaines voix</option>
+            <option value="independent">Indépendantes pour toutes les voix</option>
+          </select>
+          <div id="lyric-layout-position-row" hidden>
+            <label class="field-label" for="lyric-layout-position">Emplacement de la ligne commune</label>
+            <select id="lyric-layout-position" class="full-select">
+              <option value="below">Sous la dernière voix (basse)</option>
+              <option value="between">Entre les voix hautes et basses (alto / ténor)</option>
+            </select>
+          </div>
+          <fieldset id="lyric-layout-voices-row" class="lyric-voice-fieldset" hidden>
+            <legend class="field-label">Voix avec paroles propres</legend>
+            <div id="lyric-layout-voices" class="lyric-voice-list"></div>
+          </fieldset>
+          <button id="apply-lyric-layout" class="button button-small" type="button">Appliquer</button>
+          <div id="lyric-layout-list" class="modulation-list"></div>
+        </section>
+
         <section class="inspector-card card modulation-card">
           <div class="inspector-heading"><div><p class="eyebrow">TONALITÉ</p><h2>Changement de référence</h2></div><span class="key-icon">♯</span></div>
           <p class="field-help">Le changement s’applique dès le début de l’unité choisie.</p>

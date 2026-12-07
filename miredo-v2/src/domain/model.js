@@ -14,6 +14,7 @@
 //   propres à une voix ; la musique n'est jamais dupliquée pour les textes.
 import { PITCHES, eventCode, normalizeReferenceTone, parsePitch } from './pitch.js';
 import { defaultSeparatorForSignature, emptyMeasureNotation, sourcePitch } from './notation.js';
+import { normalizeLyricLayouts } from './lyrics-layout.js';
 
 export const DEFAULT_VOICES = Object.freeze([
   { id: 'soprano', name: 'Soprano', referencePortee: { mode: 'numeric', value: 0 } },
@@ -29,7 +30,7 @@ export function createPartition() {
     metadata: { referenceTone: 'C', timeSignature: { numerator: 4, denominator: 4 } }, voices,
     sourceByVoice: Object.fromEntries(voices.map((voice) => [voice.id, '|d:d!d:d|'])),
     measures: [],
-    lyrics: { mode: 'under_notes', couplets: [{ id: 1, voice: 'soprano', entries: [] }], shared: null },
+    lyrics: { mode: 'under_notes', couplets: [{ id: 1, voice: 'soprano', entries: [] }], shared: null, layouts: [] },
     annotations: [],
     layout: { barline: { style: 'single', start: '|', end: '|', showBracket: true, showModulation: true, showPhraseBars: true } },
   };
@@ -454,6 +455,9 @@ function normalizeLyrics(source, voices) {
       return { ...couplet, entries };
     }),
     shared: source?.shared ?? null,
+    // Disposition des paroles par passage : communes, propres à certaines voix
+    // ou propres à toutes (voir lyrics-layout.js).
+    layouts: normalizeLyricLayouts(source?.layouts, voices),
   };
 }
 

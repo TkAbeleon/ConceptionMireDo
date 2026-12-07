@@ -109,28 +109,44 @@ button { font: inherit; }
 .player-track-fill { height: 100%; width: 0; background: var(--accent); transition: width 0.1s linear; }
 
 /* ---- Rendu de la partition ---- */
-.score { display: grid; gap: 14px; }
-.notation-system { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 14px; overflow-x: auto; }
+/* Toutes les dimensions sont en em : `--note-size` est calculé par le rendu
+   selon la largeur disponible, donc la partition se réduit sur téléphone et
+   garde, sur grand écran, l'aspect d'une partition imprimée. */
+.score { display: grid; gap: 14px; --note-size: 16px; min-width: 0; }
+.notation-system {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px 12px 14px; overflow-x: auto; overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
 .notation-system-header { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-soft); font-size: 11px; padding: 2px 2px 8px; }
-.notation-system-rows { display: grid; position: relative; }
+.notation-system-details { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.notation-system-rows { display: grid; position: relative; font-size: var(--note-size); line-height: 1.25; }
 
 .notation-voice-label, .notation-unit-cell, .notation-separator, .notation-lyric-cell {
-  position: relative; display: flex; align-items: center; min-height: 42px; border-bottom: 1px solid #f0f1ec;
+  position: relative; display: flex; align-items: center; min-height: 1.9em; min-width: 0;
 }
-.notation-voice-label { font-size: 12px; font-weight: 600; color: var(--ink); min-width: 0; white-space: nowrap; overflow: visible; z-index: 2; background: #fff; }
+.notation-voice-label { font-size: 0.75em; font-weight: 600; color: var(--ink); white-space: nowrap; z-index: 2; background: #fff; padding-right: 0.4em; }
+.voice-name-abbr { display: none; text-decoration: none; cursor: help; }
 .remove-voice { border: 0; background: transparent; color: var(--danger); cursor: pointer; font-size: 13px; padding: 0 3px; }
-.lyric-label { min-height: 18px; }
+.lyric-label { min-height: 1.2em; }
+.lyric-label-text { font-weight: 500; color: var(--lyric); font-size: 0.9em; }
+
+/* Mode Rendu : libellés abrégés (S, A, T, B), comme sur les partitions. */
+.score[data-mode="render"] .voice-name-full,
+.score[data-narrow="true"] .voice-name-full { display: none; }
+.score[data-mode="render"] .voice-name-abbr,
+.score[data-narrow="true"] .voice-name-abbr { display: inline; }
 
 .notation-unit-cell { justify-content: center; }
 .notation-edit-cell {
-  width: 100%; text-align: center; outline: none; border-radius: 6px; padding: 3px 4px;
-  font-family: Georgia, "Times New Roman", serif; font-size: 16px; cursor: text;
+  width: 100%; text-align: center; outline: none; border-radius: 6px; padding: 0.15em 0.2em;
+  font-family: Georgia, "Times New Roman", serif; font-size: 1em; cursor: text; min-width: 0;
 }
 .is-editing .notation-unit-cell { border: 1px solid #ccd4c8; border-radius: 7px; margin: 2px 0; background: #fff; }
 .is-editing .notation-unit-cell:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
-.notation-separator { justify-content: center; color: var(--ink-soft); font-size: 15px; }
-.notation-separator.is-half .mrd-half-separator { display: block; width: 2px; height: 24px; background: var(--ink); border-radius: 2px; }
+.notation-separator { justify-content: center; color: var(--ink-soft); font-size: 0.95em; }
+.notation-separator.is-half .mrd-half-separator { display: block; width: 2px; height: 1.4em; background: var(--ink); border-radius: 2px; }
 .notation-leading-separator { color: #b6bcb0; }
 
 .notation-major-bar { position: relative; background: #fff; }
@@ -140,31 +156,42 @@ button { font: inherit; }
 
 .notation-brace { position: relative; }
 .notation-brace svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.notation-brace path { fill: none; stroke: var(--ink); stroke-width: 2.4; }
+.notation-brace path { fill: none; stroke: var(--ink); stroke-width: 2.4; vector-effect: non-scaling-stroke; }
 
 .mrd-note {
-  border: 0; background: transparent; cursor: pointer; padding: 2px 4px; border-radius: 6px;
-  font-family: Georgia, "Times New Roman", serif; font-size: 17px; color: var(--ink);
+  border: 0; background: transparent; cursor: pointer; padding: 0.1em 0.12em; border-radius: 6px;
+  font-family: Georgia, "Times New Roman", serif; font-size: 1em; color: var(--ink); touch-action: manipulation;
 }
 .mrd-note:hover { background: var(--accent-soft); }
 .mrd-note.selected-note { background: var(--accent); color: #fff; }
 .mrd-transition-note { white-space: nowrap; }
 .mrd-transition-mark { font-size: 0.68em; vertical-align: super; margin-right: 1px; font-weight: 500; }
 .mrd-note.playing-note { background: var(--highlight); box-shadow: 0 0 0 2px #e6cd85; }
-.mrd-note.melisma-mark::after { content: "‿"; display: block; height: 8px; margin-top: -6px; color: var(--accent); font-size: 12px; line-height: 8px; }
-.mrd-sub { color: var(--ink-soft); font-size: 13px; padding: 0 1px; font-family: Georgia, serif; }
-.mrd-hold { color: var(--ink-soft); font-family: Georgia, serif; padding: 0 2px; }
+/* Mélisme : plusieurs notes sur une même syllabe, soulignées comme dans les
+   partitions Sol-fa du dossier « 01 - Vision ». */
+.mrd-note.melisma-mark { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+.mrd-sub { color: var(--ink); font-size: 0.9em; padding: 0 1px; font-family: Georgia, serif; }
+.mrd-hold { color: var(--ink); font-family: Georgia, serif; padding: 0 0.1em; }
 .empty-unit { visibility: hidden; }
 
 /* ---- Paroles : cellules alignées sur les unités ---- */
+/* Le texte est centré sous sa colonne d'unité (comme sur les partitions
+   réelles) ; la colonne s'élargit pour contenir une longue syllabe. */
 .notation-lyric-cell {
-  align-items: flex-start; min-height: 18px; padding: 1px 3px 0; color: var(--lyric);
-  font: 11px/1.3 system-ui, sans-serif; white-space: nowrap; overflow: hidden; border-bottom: 0;
+  align-items: flex-start; justify-content: center; text-align: center; min-height: 1.2em;
+  padding: 0.05em 0.1em 0.15em; color: var(--ink);
+  font: 0.78em/1.3 Georgia, "Times New Roman", serif; white-space: nowrap; overflow: visible;
 }
-.notation-lyric-cell.is-editing { border: 1px dashed #d8cdb0; border-radius: 6px; margin: 1px 0; background: #fffdf5; }
-.notation-edit-lyric { width: 100%; outline: none; cursor: text; min-height: 13px; }
+.notation-lyric-cell.is-editing { border: 1px dashed #d8cdb0; border-radius: 6px; margin: 1px 0; background: #fffdf5; font-family: system-ui, sans-serif; }
+.notation-edit-lyric { width: 100%; outline: none; cursor: text; min-height: 1em; text-align: center; }
 .notation-lyric-cell.is-editing:focus-within { border-color: var(--accent); background: #fff; }
-.information-mark { color: var(--accent); font-weight: 700; font-size: 11px; }
+.information-mark { color: var(--accent); font-weight: 700; }
+
+/* ---- Disposition des paroles ---- */
+.lyric-voice-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.lyric-voice-list { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.lyric-voice-list label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.lyric-layout-card .button { margin-top: 10px; }
 
 /* ---- Inspecteur ---- */
 .inspector-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
@@ -199,7 +226,32 @@ button { font: inherit; }
 @media (max-width: 980px) {
   .workspace { grid-template-columns: 1fr; }
 }
+
+/* ---- Téléphone et petites tablettes ---- */
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+  .file-actions { flex-wrap: wrap; gap: 6px; width: 100%; }
+  .save-status { flex: 1 1 100%; }
+  .button { padding: 8px 12px; }
+  .workspace { padding: 10px; gap: 12px; }
+  .page-heading { flex-direction: column; align-items: stretch; }
+  .title-input { font-size: 20px; }
+  .document-badge { align-self: flex-start; }
+  .mode-toolbar { flex-direction: column; align-items: stretch; }
+  .mode-switch { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .mode-button { padding: 8px 6px; font-size: 13px; }
+  .score-actions { width: 100%; }
+  .score-actions label { flex: 1 1 auto; }
+  .player-bar { gap: 10px; }
+  .player-progress { flex-basis: 100%; }
+  .below-score { flex-wrap: wrap; gap: 6px 14px; }
+  .notation-system { padding: 8px 6px 10px; border-radius: 10px; }
+  .notation-system-header { font-size: 10px; }
+  .notation-system-details { display: none; }
+  .footer-note { padding: 10px 12px 18px; }
+}
 @media print {
   .topbar, .player-bar, .toolbar, .below-score, .inspector-column, .footer-note, .score-toolbar, .validation-message { display: none; }
-  .notation-system { break-inside: avoid; border-color: #ccc; }
+  .workspace { display: block; padding: 0; }
+  .notation-system { break-inside: avoid; border-color: #ccc; overflow: visible; }
 }

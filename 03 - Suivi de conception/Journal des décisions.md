@@ -203,3 +203,12 @@ Ce journal conserve les décisions de conception confirmées. Les propositions n
 - **Précision :** les propriétés propres à chaque famille sont documentées dans « Matrice des propriétés des informations supplémentaires ».
 - **Statut :** matrice conceptuelle documentée ; les noms de clés JSON et les types techniques restent volontairement non définis.
 - **Préparation au schéma :** le périmètre conceptuel des informations supplémentaires est suffisamment structuré pour servir à la modélisation. L'inventaire exhaustif des symboles, les parcours complexes, les limites du moteur de lecture et les décisions transversales de format restent à traiter ou à intégrer au schéma extensible.
+
+## 2026-12-07 — MireDo v2 : rendu responsive et modes de paroles
+
+- **Contexte :** relecture des règles de paroles de la documentation (« Voix et portées » §7.1 ; exigences du format §8 : paroles « dessous ou entre des groupes de portées ») et comparaison avec les partitions réelles de `01 - Vision/` (PDF 210, 445, 446, 451 et captures d'écran).
+- **Mise en œuvre (MireDo v2, hors format natif) :** les trois modes de paroles — communes, propres à certaines voix, propres à toutes — sont rendus et éditables, par passage, sans dupliquer la musique. Le rendu de la partition est responsive (grille fluide, nombre de mesures par système selon la largeur, mélismes soulignés, voix abrégées).
+- **Provisoire :** l'emplacement des lignes communes (sous la basse, ou entre l'alto et le ténor) et le regroupement « voix hautes / voix basses » sont déduits des partitions réelles ; les noms de clés JSON `lyrics.layouts` (`from`, `mode`, `position`, `independent`) sont ceux du JSON de travail 0.2 de la v2 et ne figent pas le schéma du format `.mrd`.
+- **À clarifier :** présentation des couplets suivants sous la partition (modes 2 et 3 de §7.3, comme les couplets 2 et 3 de la partition 445), qui n'est pas encore rendue ; paroles différentes selon l'occurrence d'une reprise (§7.6).
+- **Statut :** implémentation de travail ; non validé comme spécification.
+

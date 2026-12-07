@@ -17,7 +17,10 @@ import {
   emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
   replaceUnitSource,
 } from './domain/notation.js';
-import { renderScore } from './ui/render.js';
+import { renderScore, resizeSystemGrid } from './ui/render.js';
+import {
+  describeLyricSpec, lyricLayoutSections, lyricOwnerFor, removeLyricLayout, resolveLyricLayout, setLyricLayout,
+} from './domain/lyrics-layout.js';
 import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
 import { createMireDoPlayer } from './services/player.js';
 
@@ -73,6 +76,7 @@ function renderAll() {
   renderScore(partition, selection, elements, selectedCouplet);
   renderSelection();
   renderCoupletSelect();
+  renderLyricLayout();
   renderModulations();
   renderVoices();
   renderInformations();
@@ -94,7 +98,7 @@ function renderSelection() {
   elements.melisma.disabled = event?.kind !== 'note';
   elements.melisma.checked = Boolean(event?.melisma);
   // La parole de la sélection est celle de sa cellule (mesure + unité).
-  elements.lyric.value = lyricAt(partition, selection, selectedCouplet);
+  elements.lyric.value = lyricAt(partition, lyricSelectionOwner(selection), selectedCouplet);
   renderInformations();
 }
 
@@ -278,6 +282,72 @@ function commitUnitCell(cell) {
   changed();
 }
 
+// Le texte d'une ligne de paroles est rattaché à la voix « propriétaire » du
+// groupe (paroles communes : une seule ligne pour plusieurs voix). Une
+// sélection sur n'importe quelle voix du groupe écrit donc dans cette ligne.
+function lyricSelectionOwner(item) {
+  if (!item) return item;
+  const measure = partition.measures[item.measureIndex];
+  if (!measure) return item;
+  return { ...item, voiceId: lyricOwnerFor(partition, measure.index, item.voiceId) };
+}
+
+// ---- Disposition des paroles : communes / propres à certaines voix / à toutes ----
+
+function renderLyricLayout() {
+  const fromSelect = $('#lyric-layout-from');
+  const previousFrom = fromSelect.value;
+  fromSelect.innerHTML = partition.measures
+    .map((measure, index) => `<option value="${measure.index}">Mesure ${measureDisplayNumber(partition, index)}</option>`)
+    .join('');
+  if ([...fromSelect.options].some((option) => option.value === previousFrom)) fromSelect.value = previousFrom;
+  syncLyricLayoutForm();
+
+  const sections = lyricLayoutSections(partition);
+  $('#lyric-layout-list').innerHTML = sections.map((section) => {
+    const measureIndex = Math.min(partition.measures.length, Math.max(1, section.from)) - 1;
+    const label = `Mesure ${measureDisplayNumber(partition, measureIndex)} · ${describeLyricSpec(resolveLyricLayout(partition, section.from).spec, partition.voices)}${section.inferred ? ' (déduite)' : ''}`;
+    return `<div class="modulation-item"><span>${html(label)}</span>${section.inferred ? '' : `<button type="button" data-remove-lyric-layout="${section.from}" aria-label="Supprimer cette disposition">×</button>`}</div>`;
+  }).join('');
+}
+
+// Remplit le formulaire avec la disposition en vigueur à la mesure choisie.
+function syncLyricLayoutForm() {
+  const from = Number($('#lyric-layout-from').value) || 1;
+  const { spec } = resolveLyricLayout(partition, from);
+  $('#lyric-layout-mode').value = spec.mode;
+  $('#lyric-layout-position').value = spec.position ?? 'below';
+  $('#lyric-layout-voices').innerHTML = partition.voices.map((voice) =>
+    `<label><input type="checkbox" value="${html(voice.id)}" ${(spec.independent ?? []).includes(voice.id) ? 'checked' : ''}> ${html(voice.name)}</label>`).join('');
+  updateLyricLayoutVisibility();
+}
+
+function updateLyricLayoutVisibility() {
+  const mode = $('#lyric-layout-mode').value;
+  $('#lyric-layout-position-row').hidden = mode !== 'common';
+  $('#lyric-layout-voices-row').hidden = mode !== 'partial';
+}
+
+$('#lyric-layout-from').addEventListener('change', syncLyricLayoutForm);
+$('#lyric-layout-mode').addEventListener('change', updateLyricLayoutVisibility);
+$('#apply-lyric-layout').addEventListener('click', () => {
+  const independent = [...$('#lyric-layout-voices').querySelectorAll('input:checked')].map((input) => input.value);
+  setLyricLayout(partition, Number($('#lyric-layout-from').value) || 1, {
+    mode: $('#lyric-layout-mode').value,
+    position: $('#lyric-layout-position').value,
+    independent,
+  });
+  renderAll();
+  changed();
+});
+$('#lyric-layout-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-remove-lyric-layout]');
+  if (!button) return;
+  removeLyricLayout(partition, Number(button.dataset.removeLyricLayout));
+  renderAll();
+  changed();
+});
+
 // ---- Cellules de paroles : texte aligné dans la cellule de chaque unité ----
 
 function lyricSelection(cell) {
@@ -368,27 +438,7 @@ elements.score.addEventListener('input', (event) => {
 });
 
 function resizeScoreGrid(grid) {
-  if (!grid) return;
-  const tracks = [];
-  for (const cell of grid.children) {
-    const column = Number.parseInt(cell.style.gridColumn, 10);
-    if (!Number.isFinite(column) || column < 1) continue;
-
-    let width = 17;
-    if (cell.classList.contains('notation-voice-label')) width = 78;
-    else if (cell.classList.contains('notation-brace')) width = 20;
-    else if (cell.classList.contains('notation-unit-cell')) {
-      const source = cell.querySelector('[data-edit-unit]')?.dataset.source ?? cell.textContent ?? '';
-      width = Math.max(78, source.length * 11.5 + 16);
-    } else if (cell.classList.contains('notation-lyric-cell')) {
-      width = Math.max(78, (cell.textContent ?? '').length * 7 + 12);
-    } else if (cell.classList.contains('notation-separator') || cell.classList.contains('notation-major-bar')) {
-      width = 17;
-    }
-
-    tracks[column - 1] = Math.max(tracks[column - 1] ?? 0, width);
-  }
-  grid.style.gridTemplateColumns = tracks.map((width) => `${width || 17}px`).join(' ');
+  resizeSystemGrid(grid);
 }
 
 elements.score.addEventListener('focus', (event) => {
@@ -529,7 +579,7 @@ elements.melisma.addEventListener('change', () => {
 
 // La parole saisie ici est écrite dans la cellule de l'unité sélectionnée.
 elements.lyric.addEventListener('input', () => {
-  setLyric(partition, selection, elements.lyric.value, selectedCouplet);
+  setLyric(partition, lyricSelectionOwner(selection), elements.lyric.value, selectedCouplet);
   renderScore(partition, selection, elements, selectedCouplet);
   changed();
 });
@@ -815,4 +865,39 @@ $('#save-file').addEventListener('click', async () => {
 });
 
 initializeControls();
-window.addEventListener('resize', () => renderScore(partition, selection, elements, selectedCouplet));
+
+// Rendu responsive : la partition est recalculée (nombre de mesures par
+// système, taille des notes) quand la LARGEUR du conteneur change : rotation,
+// redimensionnement, ouverture d'un panneau. L'apparition du clavier d'un
+// téléphone ne change que la hauteur et ne doit pas interrompre une saisie ;
+// si une cellule est en cours d'édition, le recalcul attend la fin de la saisie.
+let lastScoreWidth = elements.score.clientWidth;
+let resizeTimer = null;
+let resizePending = false;
+
+function scoreIsBeingEdited() {
+  return elements.score.contains(document.activeElement)
+    && Boolean(document.activeElement?.isContentEditable);
+}
+
+function applyResponsiveLayout() {
+  resizeTimer = null;
+  const width = elements.score.clientWidth;
+  if (!width || Math.abs(width - lastScoreWidth) < 2) return;
+  if (scoreIsBeingEdited()) { resizePending = true; return; }
+  lastScoreWidth = width;
+  resizePending = false;
+  renderScore(partition, selection, elements, selectedCouplet);
+}
+
+function scheduleResponsiveLayout() {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(applyResponsiveLayout, 120);
+}
+
+if (typeof ResizeObserver === 'function') new ResizeObserver(scheduleResponsiveLayout).observe(elements.score);
+else window.addEventListener('resize', scheduleResponsiveLayout);
+elements.score.addEventListener('focusout', () => {
+  if (resizePending) setTimeout(() => { if (!scoreIsBeingEdited()) applyResponsiveLayout(); }, 0);
+});
+
