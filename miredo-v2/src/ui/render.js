@@ -33,10 +33,11 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1)
     .join('');
 
   const mode = score.dataset.mode === 'edit' ? 'edit' : 'render';
+  const editMode = score.dataset.editMode === 'lyrics' ? 'lyrics' : 'notes';
   const ranges = systemRanges(partition, score.clientWidth, mode);
   const transitions = automaticTransitions(partition);
   score.innerHTML = ranges.map(([start, end], index) =>
-    renderSystem(partition, start, end, index + 1, selection, selectedCouplet, mode, transitions)
+    renderSystem(partition, start, end, index + 1, selection, selectedCouplet, mode, editMode, transitions)
   ).join('');
 }
 
@@ -97,7 +98,7 @@ function hasModulationBar(partition, measureId, unitIndex) {
     && Number(item.unitIndex ?? 0) === Number(unitIndex));
 }
 
-function renderSystem(partition, start, end, systemNumber, selection, selectedCouplet, mode, transitions) {
+function renderSystem(partition, start, end, systemNumber, selection, selectedCouplet, mode, editMode, transitions) {
   const measures = partition.measures.slice(start, end);
   const showBrace = partition.layout?.barline?.showBracket !== false;
   const firstMeasureIsPickup = hasLeadingSeparator(measures[0] ?? {});
@@ -197,7 +198,7 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
       measure.units.forEach((unit, unitIndex) => {
         const globalMeasure = start + localMeasure;
         const voiceData = unit.voices?.[voice.id];
-        const content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, transitions,
+        const content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, editMode, transitions,
           measure.id, measureDisplayNumber(partition, globalMeasure));
         const editingClass = mode === 'edit' ? ' is-editing' : '';
         addCell(
@@ -232,14 +233,15 @@ function renderSystem(partition, start, end, systemNumber, selection, selectedCo
     // colonne de l'unité (règle du dépôt). En mode Édition la rangée est
     // toujours proposée, pour saisir le texte directement dans les cellules ;
     // en mode Rendu elle n'apparaît que si la voix porte des paroles.
-    if (mode === 'edit' || hasLyrics(partition, voice.id, measures, selectedCouplet)) {
+    if ((mode === 'edit' && editMode === 'lyrics') || (mode === 'render' && hasLyrics(partition, voice.id, measures, selectedCouplet))) {
       addCell('notation-voice-label lyric-label', 1, '', '', 20);
       measureColumns.forEach((map, localMeasure) => {
         const measure = measures[localMeasure];
         measure.units.forEach((unit, unitIndex) => {
           const text = lyricTextAt(partition, voice.id, selectedCouplet, measure.index, unitIndex + 1);
-          const editingClass = mode === 'edit' ? ' is-editing' : '';
-          const content = mode === 'edit'
+          const lyricsEditing = mode === 'edit' && editMode === 'lyrics';
+          const editingClass = lyricsEditing ? ' is-editing' : '';
+          const content = lyricsEditing
             ? `<span class="notation-edit-lyric" contenteditable="true" spellcheck="false" role="textbox"
               aria-label="Paroles, mesure ${measureDisplayNumber(partition, start + localMeasure)}, unité ${unitIndex + 1}, ${html(voice.name)}"
               data-lyric-unit="" data-text="${html(text)}" data-measure="${start + localMeasure}"
@@ -333,8 +335,8 @@ function lyricTextAt(partition, voiceId, coupletId, measureNumber, unitNumber) {
   return entries.map((entry) => String(entry.text ?? '').trim()).filter(Boolean).join(' ');
 }
 
-function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, transitions, measureId, displayNumber) {
-  if (mode === 'edit') {
+function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, editMode, transitions, measureId, displayNumber) {
+  if (mode === 'edit' && editMode === 'notes') {
     const raw = voiceData?.raw ?? '';
     return `<span class="notation-edit-cell" contenteditable="true" spellcheck="false"
       role="textbox" aria-label="Saisie Sol-fa, mesure ${displayNumber}, unité ${unitIndex + 1}"

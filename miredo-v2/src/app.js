@@ -338,6 +338,18 @@ function adjacentCell(cell, direction) {
   return cells[index + direction] ?? null;
 }
 
+function verticalVoiceCell(cell, direction, getCells) {
+  const measureIndex = Number(cell.dataset.measure);
+  const unitIndex = Number(cell.dataset.unit);
+  const voiceIndex = partition.voices.findIndex((voice) => voice.id === cell.dataset.voice);
+  const targetVoice = partition.voices[voiceIndex + direction];
+  if (!targetVoice) return null;
+  return getCells().find((item) =>
+    item.dataset.voice === targetVoice.id
+    && item.dataset.measure === String(measureIndex)
+    && item.dataset.unit === String(unitIndex)) ?? null;
+}
+
 // ---- Événements de la grille ----------------------------------------------
 
 elements.score.addEventListener('input', (event) => {
@@ -389,14 +401,19 @@ elements.score.addEventListener('focus', (event) => {
 elements.score.addEventListener('keydown', (event) => {
   const lyricCell = event.target.closest('[data-lyric-unit]');
   if (lyricCell) {
-    if (event.key === 'Tab') {
+    if (event.key === 'Tab' || event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
       event.preventDefault();
       commitLyricCell(lyricCell);
-      focusCell(adjacentLyricCell(lyricCell, event.shiftKey ? -1 : 1));
-    } else if (event.key === 'Enter') {
+      const direction = event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
+      focusCell(adjacentLyricCell(lyricCell, direction));
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
       commitLyricCell(lyricCell);
-      focusCell(adjacentLyricVoiceCell(lyricCell, event.shiftKey ? -1 : 1));
+      focusCell(verticalVoiceCell(
+        lyricCell,
+        event.key === 'ArrowUp' ? -1 : 1,
+        lyricCells
+      ));
     }
     return;
   }
@@ -404,12 +421,17 @@ elements.score.addEventListener('keydown', (event) => {
   if (!cell) return;
   const measureIndex = Number(cell.dataset.measure);
   const unitIndex = Number(cell.dataset.unit);
-  const voiceIndex = partition.voices.findIndex((voice) => voice.id === cell.dataset.voice);
   let target = null;
 
   if (event.key === ':' || event.key === '!') {
     event.preventDefault();
     commitUnitCell(cell);
+    let targetMeasure = measureIndex;
+    let targetUnit = unitIndex + 1;
+    if (targetUnit >= (partition.measures[measureIndex]?.units.length ?? 0)) {
+      targetMeasure += 1;
+      targetUnit = 0;
+    }
     // Les séparateurs : et ! structurent la mesure commune :
     // une action depuis une voix est propagée à toutes les voix.
     for (const voice of partition.voices) {
@@ -418,33 +440,28 @@ elements.score.addEventListener('keydown', (event) => {
     }
     rebuildPartitionFromNotation(partition);
     renderScore(partition, selection, elements, selectedCouplet);
-    target = elements.score.querySelector(`[data-edit-unit][data-voice="${cell.dataset.voice}"][data-measure="${measureIndex}"][data-unit="${unitIndex + 1}"]`);
+    target = editorCells().find((item) =>
+      item.dataset.voice === cell.dataset.voice
+      && item.dataset.measure === String(targetMeasure)
+      && item.dataset.unit === String(targetUnit)) ?? null;
     focusCell(target);
     renderDiagnostics();
     changed();
     return;
   }
-  if (event.key === 'Tab') {
+  if (event.key === 'Tab' || event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
     event.preventDefault();
     commitUnitCell(cell);
-    target = adjacentCell(cell, event.shiftKey ? -1 : 1);
-  } else if (event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const direction = event.key === 'ArrowLeft' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
+    target = adjacentCell(cell, direction);
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
     commitUnitCell(cell);
-    const direction = event.key === 'ArrowUp' ? -1 : 1;
-    let targetVoice = partition.voices[voiceIndex + direction];
-    let targetMeasure = measureIndex;
-    if (!targetVoice && event.key === 'Enter' && direction > 0) {
-      targetMeasure += 1;
-      targetVoice = partition.voices[0];
-    } else if (!targetVoice && event.key === 'Enter' && direction < 0) {
-      targetMeasure = Math.max(0, measureIndex - 1);
-      targetVoice = partition.voices[partition.voices.length - 1];
-    }
-    target = editorCells().find((item) =>
-      item.dataset.voice === targetVoice?.id
-      && item.dataset.measure === String(targetMeasure)
-      && item.dataset.unit === String(unitIndex)) ?? null;
+    target = verticalVoiceCell(
+      cell,
+      event.key === 'ArrowUp' ? -1 : 1,
+      editorCells
+    );
   }
   if (target) focusCell(target);
 });
@@ -701,19 +718,27 @@ elements.playerVoices.addEventListener('change', (event) => {
 // ---- Modes d'affichage ------------------------------------------------------
 
 function setMode(mode) {
-  const editing = mode === 'edit';
+  const editingNotes = mode === 'notes';
+  const editingLyrics = mode === 'lyrics';
+  const editing = editingNotes || editingLyrics;
   elements.score.dataset.mode = editing ? 'edit' : 'render';
-  $('#mode-edit').classList.toggle('active', editing);
-  $('#mode-render').classList.toggle('active', !editing);
-  $('#mode-edit').setAttribute('aria-pressed', String(editing));
-  $('#mode-render').setAttribute('aria-pressed', String(!editing));
-  elements.hint.textContent = editing
-    ? 'Cellules encadrées : saisie Sol-fa et paroles directement dans les cellules. Tab change d’unité, Entrée change de voix. : et ! restent des séparateurs communs.'
-    : 'Rendu Sol-fa : notes, silences, prolongations, graphies originales et paroles alignées sous chaque unité.';
+  elements.score.dataset.editMode = editingNotes ? 'notes' : editingLyrics ? 'lyrics' : 'none';
+  $('#mode-render').classList.toggle('active', mode === 'render');
+  $('#mode-edit-notes').classList.toggle('active', editingNotes);
+  $('#mode-edit-lyrics').classList.toggle('active', editingLyrics);
+  $('#mode-render').setAttribute('aria-pressed', String(mode === 'render'));
+  $('#mode-edit-notes').setAttribute('aria-pressed', String(editingNotes));
+  $('#mode-edit-lyrics').setAttribute('aria-pressed', String(editingLyrics));
+  elements.hint.textContent = editingNotes
+    ? 'Mode notes : Tab et droite passent à l’unité suivante ; gauche à la précédente ; haut/bas changent de voix.'
+    : editingLyrics
+      ? 'Mode paroles : Tab et droite passent à l’unité suivante ; gauche à la précédente ; haut/bas changent de voix.'
+      : 'Rendu Sol-fa : notes, silences, prolongations, graphies originales et paroles alignées sous chaque unité.';
   renderScore(partition, selection, elements, selectedCouplet);
 }
 $('#mode-render').addEventListener('click', () => setMode('render'));
-$('#mode-edit').addEventListener('click', () => setMode('edit'));
+$('#mode-edit-notes').addEventListener('click', () => setMode('notes'));
+$('#mode-edit-lyrics').addEventListener('click', () => setMode('lyrics'));
 
 elements.bracket.addEventListener('change', () => {
   partition.layout ??= {};
