@@ -19,7 +19,7 @@ function render(partition, width, dataset = {}) {
 function rowOrder(html) {
   const system = html.split('<article')[1];
   const rows = [];
-  for (const match of system.matchAll(/class="(notation-voice-label(?: lyric-label)?)" style="grid-column:1;grid-row:(\d+)"/g)) {
+  for (const match of system.matchAll(/class="(notation-voice-label[^"]*)" style="grid-column:1;grid-row:(\d+)"/g)) {
     rows.push([Number(match[2]), match[1].includes('lyric-label') ? 'paroles' : 'voix']);
   }
   return rows.sort((a, b) => a[0] - b[0]).map((row) => row[1]);
@@ -94,4 +94,24 @@ test('taille de note bornée et abréviations des voix', () => {
   assert.equal(voiceAbbreviation('Soprano'), 'S');
   assert.equal(voiceAbbreviation('Ténor'), 'T');
   assert.equal(voiceAbbreviation('Voix 1'), 'V1');
+});
+
+test('noms des voix masqués par défaut en Rendu, accolade conservée', () => {
+  const { html } = render(sample(), 1400);
+  assert.doesNotMatch(html, /voice-name-abbr|voice-name-full/);
+  assert.match(html, /notation-brace/);
+});
+
+test('option « Noms des voix » : affichés à la demande, même alignement des colonnes', () => {
+  const hidden = render(sample(), 1400).html;
+  const shown = render(sample(), 1400, { voiceNames: 'show' }).html;
+  assert.match(shown, /voice-name-abbr/);
+  assert.match(shown, /notation-brace/);
+  const columns = (html) => html.match(/grid-template-columns:([^;"]+)/)[1].split(' ').slice(1).join(' ');
+  assert.equal(columns(hidden), columns(shown));
+  assert.deepEqual(rowOrder(hidden), rowOrder(shown));
+});
+
+test('les noms des voix restent visibles en mode Édition', () => {
+  assert.match(render(sample(), 1400, { mode: 'edit' }).html, /voice-name-abbr/);
 });

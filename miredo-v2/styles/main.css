@@ -187,6 +187,28 @@ button { font: inherit; }
 .notation-lyric-cell.is-editing:focus-within { border-color: var(--accent); background: #fff; }
 .information-mark { color: var(--accent); font-weight: 700; }
 
+
+/* ---- Mode Rendu : partition imprimée ---- */
+/* Fond blanc, noir et blanc, sérif, sans cartes ni cadres arrondis ; les
+   systèmes sont séparés par un espacement régulier, comme sur le papier. */
+.score[data-mode="render"] {
+  --ink: #000; --ink-soft: #444; --lyric: #000;
+  background: #fff; color: #000; gap: 1.9em; padding: 20px 14px 26px;
+  font-family: Georgia, "Times New Roman", serif; border-radius: 0;
+}
+.score[data-mode="render"] .notation-system { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
+.score[data-mode="render"] .notation-system-header { display: none; }
+.score[data-mode="render"] .notation-voice-label.no-name { padding: 0; min-width: 0; }
+.score[data-mode="render"] .notation-lyric-cell { color: #000; }
+.score[data-mode="render"] .mrd-note.selected-note { background: #000; color: #fff; }
+.score[data-mode="render"] .mrd-note:hover { background: #eee; }
+.score-print-title { text-align: center; margin: 0 0 0.4em; }
+.score-print-title h2 { margin: 0; font: 700 1.35em/1.3 Georgia, "Times New Roman", serif; letter-spacing: 0.01em; color: #000; }
+@media print {
+  .score[data-mode="render"] { padding: 0; }
+  .score[data-mode="render"] .notation-system { break-inside: avoid; }
+}
+
 /* ---- Disposition des paroles ---- */
 .lyric-voice-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .lyric-voice-list { display: flex; flex-wrap: wrap; gap: 6px 12px; }

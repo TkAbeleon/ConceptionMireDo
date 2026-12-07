@@ -970,6 +970,21 @@ $('#save-file').addEventListener('click', async () => {
   }
 });
 
+
+// Option d'affichage « Noms des voix » : préférence d'interface (jamais
+// enregistrée dans la partition), masquée par défaut comme sur une partition
+// imprimée. L'accolade reste affichée dans les deux cas.
+const VOICE_NAMES_KEY = 'miredo-v2.showVoiceNames';
+const voiceNamesToggle = $('#show-voice-names');
+try { voiceNamesToggle.checked = localStorage.getItem(VOICE_NAMES_KEY) === 'true'; } catch { voiceNamesToggle.checked = false; }
+elements.score.dataset.voiceNames = voiceNamesToggle.checked ? 'show' : 'hide';
+voiceNamesToggle.addEventListener('change', () => {
+  elements.score.dataset.voiceNames = voiceNamesToggle.checked ? 'show' : 'hide';
+  try { localStorage.setItem(VOICE_NAMES_KEY, String(voiceNamesToggle.checked)); } catch { /* préférence non conservée */ }
+  renderScore(partition, selection, elements, selectedCouplet);
+});
+
+
 initializeControls();
 
 // Rendu responsive : la partition est recalculée (nombre de mesures par

@@ -64,13 +64,18 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1,
   const width = score.clientWidth || 960;
   const size = scoreFontSize(width);
   const narrow = width < NARROW_WIDTH;
+  // Noms des voix : masqués par défaut en mode Rendu (partition imprimée),
+  // option d'affichage ; toujours visibles en Édition (suppression, repérage).
+  const showNames = mode === 'edit' || score.dataset.voiceNames === 'show';
   score.style?.setProperty('--note-size', `${size.toFixed(2)}px`);
   score.dataset.narrow = narrow ? 'true' : 'false';
 
-  const context = { mode, editMode, size, narrow, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
+  const context = { mode, editMode, size, narrow, showNames, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
   const ranges = systemRanges(partition, context);
   const transitions = automaticTransitions(partition);
-  score.innerHTML = ranges.map(([start, end], index) =>
+  const printTitle = mode === 'render' && partition.title
+    ? `<header class="score-print-title"><h2>${html(partition.title)}</h2></header>` : '';
+  score.innerHTML = printTitle + ranges.map(([start, end], index) =>
     renderSystem(partition, start, end, index + 1, selection, context, transitions)
   ).join('');
 }
@@ -101,7 +106,8 @@ function measureWidthEm(partition, measure, context) {
 }
 
 function labelWidthPx(context) {
-  const { mode, narrow, size } = context;
+  const { mode, narrow, size, showNames } = context;
+  if (!showNames) return 0;
   if (mode === 'render') return size * 1.8;
   return narrow ? size * 2.6 : 82;
 }
@@ -266,7 +272,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
       ? `<span class="lyric-label-text" title="Paroles : ${html(groupNames.join(', '))}">${html(group.voices
         .map((id) => voiceAbbreviation(partition.voices.find((voice) => voice.id === id)?.name)).join('·'))}</span>`
       : '';
-    addCell('notation-voice-label lyric-label', 1, label);
+    addCell(`notation-voice-label lyric-label${label ? '' : ' no-name'}`, 1, label);
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       measure.units.forEach((unit, unitIndex) => {
@@ -286,11 +292,13 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
 
   partition.voices.forEach((voice) => {
     addCell(
-      'notation-voice-label',
+      `notation-voice-label${context.showNames ? '' : ' no-name'}`,
       1,
-      `<span class="voice-name-full">${html(voice.name)}</span><abbr class="voice-name-abbr" title="${html(voice.name)}">${html(voiceAbbreviation(voice.name))}</abbr>${mode === 'edit'
-        ? ` <button class="remove-voice" type="button" data-remove-voice="${html(voice.id)}" aria-label="Supprimer ${html(voice.name)}">×</button>`
-        : ''}`
+      context.showNames
+        ? `<span class="voice-name-full">${html(voice.name)}</span><abbr class="voice-name-abbr" title="${html(voice.name)}">${html(voiceAbbreviation(voice.name))}</abbr>${mode === 'edit'
+          ? ` <button class="remove-voice" type="button" data-remove-voice="${html(voice.id)}" aria-label="Supprimer ${html(voice.name)}">×</button>`
+          : ''}`
+        : ''
     );
 
     measureColumns.forEach((map, localMeasure) => {
