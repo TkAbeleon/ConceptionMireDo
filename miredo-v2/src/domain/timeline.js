@@ -1,10 +1,12 @@
 // Chronologie audible de la partition (MireDo v2).
 //
 // Règles du dépôt appliquées :
-// - les hauteurs vivent sur l'axe chromatique entier ℤ ; la valeur 0 est la
-//   référence tonale déclarée ; pour la lecture, la valeur 0 est placée sur
-//   MIDI 60 (do médium) — choix de lecture provisoire, le rendu d'octave
-//   reste « à préciser » côté conception ;
+// - les hauteurs vivent sur l'axe chromatique entier ℤ ; la référence
+//   tonale détermine le décalage chromatique ; la référence numérique de
+//   portée détermine le registre de base propre à chaque voix : 0 conserve
+//   l'octave de base, -1 descend d'une octave, +1 monte d'une octave ; chaque
+//   unité vaut 12 demi-tons. Avec la référence tonale C et la portée 0,
+//   la valeur chromatique 0 est ancrée sur MIDI 60 (do médium) ;
 // - les codes d'événement suivent l'échelle documentée (06 - Échelle
 //   numérique des événements) : -1 silence, -2 prolongation, et pour les
 //   hauteurs graves (code ≤ -3) la coordonnée chromatique vaut code + 2 ;
