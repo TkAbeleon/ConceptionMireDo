@@ -948,6 +948,8 @@ function loadPartition(loaded, name) {
   partition = loaded;
   selection = null;
   selectedCouplet = 1;
+  selectedLyricPass = 1;
+  displayedPlaybackPass = 1;
   rebuildPartitionFromNotation(partition);
   initializeControls();
   changed();
