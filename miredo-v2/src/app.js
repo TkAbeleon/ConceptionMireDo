@@ -11,7 +11,7 @@ import {
   addCouplet, addModulation, addVoice, eventAt, lyricAt, removeCouplet,
   removeVoice, setLyric, setMelisma, createPartition, measureDisplayNumber, unitDisplayNumber,
   removeMeasure, setPickup, setVoiceProperties, setLyricPresentation, setNotationDisposition,
-  addInformation,
+  addInformation, setDaCapo, removeDaCapo, daCapoAt,
 } from './domain/model.js';
 import {
   emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
@@ -30,7 +30,10 @@ const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
 }[char]));
 const elements = {
   score: $('#score'), summary: $('#score-summary'), modulationMeasure: $('#modulation-measure'),
-  modulationUnit: $('#modulation-unit'),
+  modulationUnit: $('#modulation-unit'), daCapoMeasure: $('#da-capo-measure'),
+  daCapoUnit: $('#da-capo-unit'), daCapoPosition: $('#da-capo-position'),
+  daCapoCurrent: $('#da-capo-current'), daCapoRemove: $('#remove-da-capo'),
+  lyricPass: $('#lyric-pass'), lyricPassRow: $('#lyric-pass-row'),
   title: $('#title-input'), status: $('#save-status'), selectionEmpty: $('#selection-empty'),
   selectionDetails: $('#selection-details'), selectionPath: $('#selection-path'),
   melisma: $('#melisma-check'), lyric: $('#lyric-input'), hint: $('#tool-hint'),
@@ -42,6 +45,8 @@ const elements = {
 let partition = restoreLocal() ?? createPartition();
 let selection = null;
 let selectedCouplet = 1;
+let selectedLyricPass = 1;
+let displayedPlaybackPass = 1;
 let saveTimer = null;
 rebuildPartitionFromNotation(partition);
 
@@ -72,8 +77,20 @@ function initializeControls() {
   renderAll();
 }
 
+function scorePassForRender() {
+  if (elements.score.dataset.mode === 'edit') return selectedLyricPass;
+  const snapshot = player.snapshot();
+  if (snapshot?.hasDaCapo && (player.isPlaying() || player.position().beat > 0)) {
+    return player.position().pass;
+  }
+  return selectedLyricPass;
+}
+
 function renderAll() {
-  renderScore(partition, selection, elements, selectedCouplet);
+  renderDaCapo();
+  const pass = scorePassForRender();
+  renderScore(partition, selection, elements, selectedCouplet, pass);
+  displayedPlaybackPass = pass;
   renderSelection();
   renderCoupletSelect();
   renderLyricLayout();
@@ -98,7 +115,7 @@ function renderSelection() {
   elements.melisma.disabled = event?.kind !== 'note';
   elements.melisma.checked = Boolean(event?.melisma);
   // La parole de la sélection est celle de sa cellule (mesure + unité).
-  elements.lyric.value = lyricAt(partition, lyricSelectionOwner(selection), selectedCouplet);
+  elements.lyric.value = lyricAt(partition, lyricSelectionOwner(selection), selectedCouplet, selectedLyricPass);
   renderInformations();
 }
 
@@ -107,6 +124,46 @@ function renderCoupletSelect() {
   if (!ids.includes(selectedCouplet)) selectedCouplet = ids[0] ?? 1;
   $('#couplet-select').innerHTML = ids.map((id) =>
     `<option value="${id}" ${id === selectedCouplet ? 'selected' : ''}>Couplet ${id}</option>`).join('');
+}
+
+/**
+ * Construit les sélecteurs D.C. en conservant les choix non encore appliqués.
+ * La position est une fraction de l'unité, par exemple 1/2 ou 2/3.
+ */
+function renderDaCapo() {
+  const current = daCapoAt(partition);
+  const priorMeasure = elements.daCapoMeasure.value || current?.measureId || partition.measures[0]?.id;
+  const priorUnit = elements.daCapoUnit.value;
+  const priorPosition = elements.daCapoPosition.value;
+  elements.daCapoMeasure.innerHTML = partition.measures
+    .map((measure, index) => `<option value="${html(measure.id)}">Mesure ${measureDisplayNumber(partition, index)}</option>`)
+    .join('');
+  elements.daCapoMeasure.value = partition.measures.some((measure) => measure.id === priorMeasure)
+    ? priorMeasure : partition.measures[0]?.id ?? '';
+
+  const measure = partition.measures.find((item) => item.id === elements.daCapoMeasure.value);
+  elements.daCapoUnit.innerHTML = (measure?.units ?? []).map((unit, index) =>
+    `<option value="${index}">Unité ${unitDisplayNumber(measure, index)}</option>`).join('');
+  const targetUnit = current?.measureId === measure?.id ? String(current.unitIndex ?? 0) : priorUnit;
+  elements.daCapoUnit.value = [...elements.daCapoUnit.options].some((option) => option.value === targetUnit)
+    ? targetUnit : '0';
+
+  if (document.activeElement !== elements.daCapoPosition) {
+    elements.daCapoPosition.value = current && current.measureId === measure?.id
+      && Number(current.unitIndex ?? 0) === Number(elements.daCapoUnit.value)
+      ? current.position ?? '0/1'
+      : priorPosition || '0/1';
+  }
+
+  const hasDaCapo = Boolean(current);
+  elements.daCapoCurrent.textContent = current
+    ? `D.C. placé : mesure ${measureDisplayNumber(partition, partition.measures.findIndex((item) => item.id === current.measureId))}, unité ${Number(current.unitIndex) + 1}, position ${current.position}`
+    : 'Aucun D.C. défini.';
+  elements.daCapoRemove.hidden = !hasDaCapo;
+  elements.lyricPassRow.hidden = !hasDaCapo;
+  if (!hasDaCapo) selectedLyricPass = 1;
+  elements.lyricPass.value = String(selectedLyricPass);
+  elements.lyricPass.disabled = !hasDaCapo;
 }
 
 function renderVoices() {
