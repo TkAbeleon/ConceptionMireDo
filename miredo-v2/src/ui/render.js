@@ -52,7 +52,7 @@ export function voiceAbbreviation(name) {
   return text.length <= 2 ? text : text[0].toUpperCase();
 }
 
-export function renderScore(partition, selection, elements, selectedCouplet = 1) {
+export function renderScore(partition, selection, elements, selectedCouplet = 1, selectedLyricPass = 1) {
   const { score, summary, modulationMeasure } = elements;
   summary.textContent = `${partition.voices.length} voix · ${partition.measures.length} mesure${partition.measures.length === 1 ? '' : 's'}`;
   modulationMeasure.innerHTML = partition.measures
@@ -67,7 +67,7 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1)
   score.style?.setProperty('--note-size', `${size.toFixed(2)}px`);
   score.dataset.narrow = narrow ? 'true' : 'false';
 
-  const context = { mode, editMode, size, narrow, selectedCouplet, innerWidth: width - SYSTEM_PADDING };
+  const context = { mode, editMode, size, narrow, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
   const ranges = systemRanges(partition, context);
   const transitions = automaticTransitions(partition);
   score.innerHTML = ranges.map(([start, end], index) =>
@@ -85,7 +85,7 @@ function unitContentEm(partition, measure, unitIndex, context, layout) {
   const { mode, selectedCouplet } = context;
   const notes = Math.max(0, ...partition.voices.map((voice) => noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode)));
   const lyrics = Math.max(0, ...layout.groups.map((group) =>
-    lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1))));
+    lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, context.selectedLyricPass))));
   return Math.max(minUnitEm(mode), notes, lyrics);
 }
 
@@ -260,7 +260,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
   // proposée ; en mode Rendu elle n'apparaît que si le groupe a du texte.
   const addLyricRow = (group) => {
     const lyricsEditing = mode === 'edit' && editMode === 'lyrics';
-    if (!lyricsEditing && !(mode === 'render' && hasLyrics(partition, group.owner, measures, selectedCouplet))) return;
+    if (!lyricsEditing && !(mode === 'render' && hasLyrics(partition, group.owner, measures, selectedCouplet, context.selectedLyricPass))) return;
     const groupNames = group.voices.map((id) => partition.voices.find((voice) => voice.id === id)?.name ?? id);
     const label = lyricsEditing
       ? `<span class="lyric-label-text" title="Paroles : ${html(groupNames.join(', '))}">${html(group.voices
@@ -270,7 +270,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       measure.units.forEach((unit, unitIndex) => {
-        const text = lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1);
+        const text = lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, context.selectedLyricPass);
         const editingClass = lyricsEditing ? ' is-editing' : '';
         const content = lyricsEditing
           ? `<span class="notation-edit-lyric" contenteditable="true" spellcheck="false" role="textbox"
@@ -313,8 +313,13 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
       measure.units.forEach((unit, unitIndex) => {
         const globalMeasure = start + localMeasure;
         const voiceData = unit.voices?.[voice.id];
-        const content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, editMode, transitions,
+        let content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, editMode, transitions,
           measure.id, measureDisplayNumber(partition, globalMeasure));
+        const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
+        if (voice.id === partition.voices[0]?.id && daCapo?.measureId === measure.id
+          && Number(daCapo.unitIndex ?? 0) === unitIndex) {
+          content += `<span class="da-capo-mark" title="D.C. · position ${html(daCapo.position ?? '0/1')}">D.C.</span>`;
+        }
         const editingClass = mode === 'edit' ? ' is-editing' : '';
         addCell(
           `notation-unit-cell${editingClass}`,
@@ -449,25 +454,34 @@ export function resizeSystemGrid(grid) {
   }).join(' ');
 }
 
-// Règle du dépôt : un texte par cellule d'unité. Les entrées héritées d'un
-// même emplacement restent jointes pour rester alignées dans la cellule.
-function hasLyrics(partition, voiceId, measures, selectedCouplet) {
+// Une variante vide signifie qu'aucune parole n'est chantée à cet endroit
+// au second passage. Sans variante explicite, le premier texte est réutilisé.
+function lyricTextForPass(entry, pass) {
+  if (Number(pass) === 2 && Object.hasOwn(entry, 'secondPassText')) {
+    return String(entry.secondPassText ?? '').trim();
+  }
+  return String(entry.text ?? '').trim();
+}
+
+function hasLyrics(partition, voiceId, measures, selectedCouplet, pass = 1) {
   return measures.some((measure) => measure.units.some((unit, unitIndex) =>
     partition.lyrics.couplets.some((couplet) =>
       Number(couplet.id) === selectedCouplet
       && couplet.voice === voiceId
-      && couplet.entries.some((entry) => entry.measure === measure.index && entry.unit === unitIndex + 1)
+      && couplet.entries.some((entry) => entry.measure === measure.index
+        && entry.unit === unitIndex + 1
+        && lyricTextForPass(entry, pass))
     )
   ));
 }
 
-function lyricTextAt(partition, voiceId, coupletId, measureNumber, unitNumber) {
+function lyricTextAt(partition, voiceId, coupletId, measureNumber, unitNumber, pass = 1) {
   const entries = partition.lyrics.couplets
     .filter((couplet) => Number(couplet.id) === coupletId && couplet.voice === voiceId)
     .flatMap((couplet) => couplet.entries.filter(
       (entry) => entry.measure === measureNumber && entry.unit === unitNumber
     ));
-  return entries.map((entry) => String(entry.text ?? '').trim()).filter(Boolean).join(' ');
+  return entries.map((entry) => lyricTextForPass(entry, pass)).filter(Boolean).join(' ');
 }
 
 function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, editMode, transitions, measureId, displayNumber) {
