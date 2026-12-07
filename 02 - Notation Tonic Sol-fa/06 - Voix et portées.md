@@ -139,6 +139,22 @@ Une même section musicale peut être chantée plusieurs fois avec des paroles d
 
 Cette possibilité s'applique aussi bien aux paroles communes qu'aux paroles propres à une voix, selon les voix concernées.
 
+### 7.7 Reprise Da Capo (D.C.) et paroles du second passage
+
+Une indication **D.C.** provoque un retour au début de la partition après le premier passage. Cette reprise ne crée pas un nouveau couplet : le second passage appartient toujours au même couplet, mais peut employer un texte différent.
+
+Le point de retour doit être défini avec précision :
+- une mesure ;
+- une unité de cette mesure ;
+- une position fractionnaire à l'intérieur de cette unité (par exemple `1/2` ou `2/3`).
+
+Le D.C. n'est donc pas attaché uniquement à la fin d'une mesure. Le premier passage s'arrête à la position exacte du signe ; la lecture retourne ensuite au début et parcourt la partition complète jusqu'à la fin.
+
+Pour chaque cellule de paroles, MireDo peut conserver le texte du premier passage et une variante du second passage. Les deux textes restent associés au même couplet et à la même voix. Lorsqu'aucune variante n'est définie, le texte initial est repris. Une variante explicitement vide signifie qu'aucune parole ne doit être affichée ou chantée à cet emplacement au second passage.
+
+La reprise est une instruction d'interprétation : elle ne duplique ni les notes, ni les mesures, ni les couplets dans la partition.
+
+
 ## 8. Principes à respecter pour les paroles
 
 - Les paroles peuvent être communes ou propres à chaque voix.
