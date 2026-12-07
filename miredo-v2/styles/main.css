@@ -198,6 +198,7 @@ button { font: inherit; }
 }
 .score[data-mode="render"] .notation-system { background: transparent; border: 0; border-radius: 0; padding: 0; box-shadow: none; }
 .score[data-mode="render"] .notation-system-header { display: none; }
+.notation-unit-cell { white-space: nowrap; }
 .score[data-mode="render"] .notation-voice-label.no-name { padding: 0; min-width: 0; }
 .score[data-mode="render"] .notation-lyric-cell { color: #000; }
 .score[data-mode="render"] .mrd-note.selected-note { background: #000; color: #fff; }

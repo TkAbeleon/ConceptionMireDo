@@ -29,9 +29,43 @@ const NARROW_WIDTH = 560;        // en dessous : libellés abrégés
 const BRACE_EM = 1.25;
 const BAR_EM = 0.95;
 const SEP_EM = 0.95;
-const MIN_UNIT_EM = 2.2;         // mode Rendu
-const MIN_EDIT_UNIT_EM = 4.6;    // mode Édition (cellules saisissables)
-const LYRIC_CHAR_EM = 0.42;      // paroles : ~0,75 em de police par caractère
+const LYRIC_SCALE = 0.78;        // taille des paroles par rapport aux notes (em)
+const MARK_SCALE = 0.65;         // taille de la marque D.C.
+const TRANSITION_EM = 0.6;       // espace réservé à une marque de transition
+
+// Largeurs minimales d'une unité (em), configurables : une unité ne descend
+// jamais en dessous, et s'élargit dès que son contenu est plus large.
+export const renderConfig = { minUnitEm: 2.2, minEditUnitEm: 4.6 };
+export function configureRender(overrides = {}) {
+  for (const key of Object.keys(renderConfig)) {
+    const value = Number(overrides[key]);
+    if (Number.isFinite(value) && value > 0) renderConfig[key] = value;
+  }
+  return { ...renderConfig };
+}
+
+// Largeur réelle d'un texte (em, rapportée à la police de la partition) mesurée
+// avec le canvas du navigateur ; estimation par caractère si indisponible
+// (tests Node). Le résultat est mis en cache.
+let measureContext;
+const widthCache = new Map();
+export function textEm(text, scale = 1) {
+  const value = String(text ?? '');
+  if (!value) return 0;
+  const key = `${scale}|${value}`;
+  if (widthCache.has(key)) return widthCache.get(key);
+  let em;
+  try {
+    if (measureContext === undefined) {
+      measureContext = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+      if (measureContext) measureContext.font = '100px Georgia, "Times New Roman", serif';
+    }
+    if (measureContext) em = (measureContext.measureText(value).width / 100) * scale;
+  } catch { em = undefined; }
+  em ??= value.length * 0.5 * scale;
+  widthCache.set(key, em);
+  return em;
+}
 
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -71,8 +105,9 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1,
   score.dataset.narrow = narrow ? 'true' : 'false';
 
   const context = { mode, editMode, size, narrow, showNames, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
-  const ranges = systemRanges(partition, context);
   const transitions = automaticTransitions(partition);
+  context.transitions = transitions;
+  const ranges = systemRanges(partition, context);
   const printTitle = mode === 'render' && partition.title
     ? `<header class="score-print-title"><h2>${html(partition.title)}</h2></header>` : '';
   score.innerHTML = printTitle + ranges.map(([start, end], index) =>
@@ -81,21 +116,32 @@ export function renderScore(partition, selection, elements, selectedCouplet = 1,
 }
 
 function minUnitEm(mode) {
-  return mode === 'edit' ? MIN_EDIT_UNIT_EM : MIN_UNIT_EM;
+  return mode === 'edit' ? renderConfig.minEditUnitEm : renderConfig.minUnitEm;
 }
 
 // Largeur (em) d'une unité : le plus large de ses événements musicaux et de
 // ses paroles, pour que ni les notes ni un long texte ne se chevauchent.
 function unitContentEm(partition, measure, unitIndex, context, layout) {
-  const { mode, selectedCouplet } = context;
-  const notes = Math.max(0, ...partition.voices.map((voice) => noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode)));
-  const lyrics = Math.max(0, ...layout.groups.map((group) =>
-    lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, context.selectedLyricPass))));
+  const { mode, selectedCouplet, transitions } = context;
+  const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
+  const notes = Math.max(0, ...partition.voices.map((voice, voiceIndex) => {
+    let extra = 0;
+    const prefix = `${voice.id}:${measure.id}:${unitIndex}:`;
+    if (transitions) for (const key of transitions.keys()) if (key.startsWith(prefix)) { extra += TRANSITION_EM; break; }
+    if (voiceIndex === 0 && daCapo?.measureId === measure.id && Number(daCapo.unitIndex ?? 0) === unitIndex) {
+      extra += textEm(`D.C. ${daCapo.position ?? '0/1'}`, MARK_SCALE) + 0.7;
+    }
+    const base = noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode);
+    return base ? base + extra : extra;
+  }));
+  // Les deux passages (D.C.) comptent : la mise en page ne bouge pas quand on bascule.
+  const lyrics = Math.max(0, ...layout.groups.flatMap((group) => [1, 2].map((pass) =>
+    lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, pass)))));
   return Math.max(minUnitEm(mode), notes, lyrics);
 }
 
 function lyricEm(text) {
-  return text ? text.length * LYRIC_CHAR_EM + 0.7 : 0;
+  return text ? textEm(text, LYRIC_SCALE) + 0.8 : 0;
 }
 
 function measureWidthEm(partition, measure, context) {
@@ -440,10 +486,10 @@ export function resizeSystemGrid(grid) {
     else if (cell.classList.contains('notation-brace')) track = { type: 'brace' };
     else if (cell.classList.contains('notation-major-bar')) track = { type: 'bar' };
     else if (cell.classList.contains('notation-unit-cell') || cell.classList.contains('notation-lyric-cell')) {
-      let em = edit ? MIN_EDIT_UNIT_EM : MIN_UNIT_EM;
+      let em = edit ? renderConfig.minEditUnitEm : renderConfig.minUnitEm;
       if (cell.classList.contains('notation-unit-cell')) {
         const source = cell.querySelector('[data-edit-unit]')?.dataset.source ?? cell.textContent ?? '';
-        em = Math.max(em, edit ? source.length * 0.62 + 1.2 : 0);
+        em = Math.max(em, edit ? textEm(source) + 1.2 : 0);
       } else {
         em = Math.max(em, lyricEm((cell.textContent ?? '').trim()));
       }
@@ -548,11 +594,11 @@ function noteMarkup(token, transition, editMode = false) {
 function noteEm(voiceData, mode) {
   if (mode === 'edit') {
     const raw = voiceData?.raw ?? '';
-    return raw ? raw.length * 0.62 + 1.2 : 0;
+    return raw ? textEm(raw) + 1.2 : 0;
   }
   if (!voiceData?.tokens?.length) return 0;
   return voiceData.tokens.reduce((sum, token) => {
-    if (token.type === 'note') return sum + Math.max(0.9, noteDisplay(token).length * 0.62) + 0.15;
+    if (token.type === 'note') return sum + Math.max(0.9, textEm(noteDisplay(token))) + 0.15;
     return sum + (token.type === 'hold' ? 0.75 : 0.4);
   }, 0) + 0.8;
 }

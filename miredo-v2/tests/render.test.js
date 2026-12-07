@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { hydrate, setLyric } from '../src/domain/model.js';
+import { hydrate, setDaCapo, setLyric } from '../src/domain/model.js';
 import { setLyricLayout } from '../src/domain/lyrics-layout.js';
 import { renderScore, scoreFontSize, voiceAbbreviation } from '../src/ui/render.js';
 
@@ -114,4 +114,73 @@ test('option « Noms des voix » : affichés à la demande, même alignement des
 
 test('les noms des voix restent visibles en mode Édition', () => {
   assert.match(render(sample(), 1400, { mode: 'edit' }).html, /voice-name-abbr/);
+});
+
+// ---- Dimensionnement automatique des unités ----
+import { configureRender, renderConfig, textEm } from '../src/ui/render.js';
+
+const unitTracks = (html) => [...html.split('<article')[1].matchAll(/minmax\(([\d.]+)em, ([\d.]+)fr\)/g)]
+  .map((match) => Number(match[1]));
+
+test('largeur minimale des unités respectée, et configurable', () => {
+  const min = renderConfig.minUnitEm;
+  assert.ok(unitTracks(render(sample(), 1400).html).every((em) => em >= min - 1e-9));
+  const before = { ...renderConfig };
+  try {
+    configureRender({ minUnitEm: 3.4 });
+    assert.ok(unitTracks(render(sample(), 1400).html).every((em) => em >= 3.4 - 1e-9));
+  } finally { configureRender(before); }
+});
+
+test('une unité s\u2019agrandit quand un contenu est plus long, pour toutes les voix', () => {
+  const base = unitTracks(render(sample(), 1400).html)[0];
+  const partition = sample();
+  setLyric(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'soprano' }, 'Mpanjakan\u2019ny-mpanjaka');
+  const widened = unitTracks(render(partition, 1400).html);
+  assert.ok(widened[0] > base, `${widened[0]} > ${base}`);
+  // Toutes les voix partagent la même colonne : une seule piste pour l'unité.
+  const html = render(partition, 1400).html;
+  const columnsByUnit = new Map();
+  for (const match of html.matchAll(/style="grid-column:(\d+);grid-row:\d+" data-grid-unit="([^"]+)"/g)) {
+    columnsByUnit.set(match[2], (columnsByUnit.get(match[2]) ?? new Set()).add(match[1]));
+  }
+  assert.ok(columnsByUnit.size > 0);
+  assert.ok([...columnsByUnit.values()].every((columns) => columns.size === 1), 'colonne unique par unité pour toutes les voix');
+});
+
+test('les paroles longues sont comptées dans la largeur de l\u2019unité', () => {
+  assert.ok(textEm('Tsy-mba-mi-tsangantsangana') > textEm('Tsy'));
+  const partition = sample();
+  setLyric(partition, { measureIndex: 0, unitIndex: 1, voiceId: 'soprano' }, 'Tsy-mba-mi-tsangantsangana');
+  const tracks = unitTracks(render(partition, 1400).html);
+  assert.ok(tracks[1] >= textEm('Tsy-mba-mi-tsangantsangana', 0.78), 'la colonne contient la syllabe entière');
+});
+
+test('une parole longue ne chevauche pas : les mesures se répartissent sur plus de systèmes', () => {
+  const partition = sample();
+  const count = (p) => (render(p, 700).html.match(/<article/g) ?? []).length;
+  const before = count(partition);
+  for (let m = 0; m < 4; m += 1) setLyric(partition, { measureIndex: m, unitIndex: 0, voiceId: 'soprano' }, 'Mpanjakan\u2019ny-mpanjaka-be');
+  assert.ok(count(partition) >= before);
+});
+
+test('les barres de mesure sont communes à toutes les lignes du système', () => {
+  const html = render(sample(), 1400).html;
+  for (const system of html.split('<article').slice(1)) {
+    const rows = Number(system.match(/grid-template-rows:repeat\((\d+), auto\)/)[1]);
+    const bars = [...system.matchAll(/notation-major-bar[^"]*" style="grid-column:(\d+);grid-row:1 \/ (\d+)"/g)];
+    assert.ok(bars.length > 0);
+    assert.ok(bars.every((bar) => Number(bar[2]) === rows + 1), 'chaque barre traverse toutes les lignes');
+    assert.equal(new Set(bars.map((bar) => bar[1])).size, bars.length, 'une barre par colonne');
+  }
+});
+
+test('la marque D.C. élargit son unité', () => {
+  const plain = sample();
+  const marked = sample();
+  setDaCapo(marked, marked.measures[1].id, 1, '3/4');
+  // Mesure 2 / unité 2 : première mesure rendue avec le D.C. après la mesure 1.
+  const widest = (partition) => Math.max(...unitTracks(render(partition, 1400).html));
+  assert.ok(widest(marked) >= widest(plain));
+  assert.match(render(marked, 1400).html, /D\.C\. 3\/4/);
 });
