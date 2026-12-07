@@ -499,7 +499,6 @@ function normalizeLyrics(source, voices) {
             hasSecondPassText,
           });
         }
-        }
       }
       const entries = [...merged.values()]
         .sort((a, b) => (a.measure - b.measure) || (a.unit - b.unit) || (a.order - b.order))
