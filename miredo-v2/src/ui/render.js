@@ -12,7 +12,7 @@
 //   musicaux : chaque cellule de paroles est sur la colonne de son unité, et
 //   en mode Édition le texte se saisit directement dans la cellule.
 import { automaticTransitions, defaultSeparatorForSignature, noteDisplay } from '../domain/notation.js';
-import { measureDisplayNumber } from '../domain/model.js';
+import { measureDisplayNumber, pickupPositionValue } from '../domain/model.js';
 import { lyricLayoutSections, resolveLyricLayout } from '../domain/lyrics-layout.js';
 
 // Rendu responsive : toutes les dimensions de la grille sont exprimées en `em`
@@ -287,7 +287,14 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     });
 
     const phraseDouble = measure.endBar === '||';
-    columns.push({ type: 'bar', edge: 'end', double: (phraseDouble && partition.layout?.barline?.showPhraseBars !== false) || measure.endBar === 'final' });
+    const isCompensatingFinal = partition.measures[0]?.isPickup === true
+      && partition.measures.length > 1
+      && start + localMeasure === partition.measures.length - 1;
+    columns.push({
+      type: 'bar', edge: 'end',
+      double: (phraseDouble && partition.layout?.barline?.showPhraseBars !== false) || measure.endBar === 'final',
+      compensatingFinal: isCompensatingFinal,
+    });
     map.endBar = columns.length;
     measureColumns.push(map);
   });
@@ -437,13 +444,24 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     if (column.type !== 'bar') return;
     const col = gridColumn(index + 1);
     cells.push(
-      `<div class="notation-major-bar ${column.double ? 'is-double' : ''}" style="grid-column:${col};grid-row:1 / ${rowCount + 1}" aria-hidden="true"><i></i>${column.double ? '<i></i>' : ''}</div>`
+`<div class="notation-major-bar ${column.double ? 'is-double' : ''} ${column.compensatingFinal ? 'is-compensating-end' : ''}" style="grid-column:${col};grid-row:1 / ${rowCount + 1}" ${column.compensatingFinal ? 'title="Fin de mesure raccourcie par compensation de l’anacrouse"' : 'aria-hidden="true"'}><i></i>${column.double ? '<i></i>' : ''}</div>`
     );
   });
 
   const firstNumber = measureDisplayNumber(partition, start);
   const lastNumber = measureDisplayNumber(partition, Math.max(start, end - 1));
-  const signatures = measures.map((measure, index) => `M${measureDisplayNumber(partition, start + index)} ${measure.signature?.display ?? '4/4'}`).join(' · ');
+  const hasPickup = partition.measures[0]?.isPickup === true;
+  const pickupAt = hasPickup ? pickupPositionValue(partition.measures[0]) : 0;
+  const pickupLabel = Number(pickupAt.toFixed(4)).toString().replace('.', ',');
+  const signatures = measures.map((measure, index) => {
+    const absoluteIndex = start + index;
+    const base = `M${measureDisplayNumber(partition, absoluteIndex)} ${measure.signature?.display ?? '4/4'}`;
+    if (hasPickup && absoluteIndex === 0) return `${base} · anacrouse à ${pickupLabel}`;
+    if (hasPickup && partition.measures.length > 1 && absoluteIndex === partition.measures.length - 1) {
+      return `${base} · fin à ${pickupLabel}`;
+    }
+    return base;
+  }).join(' · ');
   const changes = (partition.annotations ?? [])
     .filter((item) => item.type === 'modulation' && measures.some((measure) => measure.id === item.measureId))
     .sort((a, b) => partition.measures.findIndex((measure) => measure.id === a.measureId)
