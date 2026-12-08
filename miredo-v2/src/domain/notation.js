@@ -428,27 +428,37 @@ export function rebuildPartitionFromNotation(partition) {
     const prior = previousMeasures[measureIndex];
     const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
     const expectedUnits = Number(signature.numerator) || 4;
-    const pickupExpectedUnits = priorPickup && measureIndex === 0
+    const isPickupFirst = Boolean(priorPickup && measureIndex === 0);
+    const isPickupFinal = Boolean(priorPickup && measureCount > 1 && measureIndex === measureCount - 1);
+    const minimumUnits = isPickupFirst
       ? Math.max(1, Math.ceil(expectedUnits - pickupPosition))
-      : priorPickup && measureIndex === measureCount - 1
-        ? Math.max(1, Math.ceil(pickupPosition))
-        : expectedUnits;
+      : isPickupFinal ? Math.max(1, Math.ceil(pickupPosition)) : expectedUnits;
     const counts = partition.voices.map((voice) => ({
       voice,
       units: parsedVoices.get(voice.id)?.[measureIndex]?.units.length ?? 0,
     }));
-    const allowedUnits = pickupExpectedUnits;
-    const mismatches = counts.filter((item) => item.units !== allowedUnits);
+    // La première mesure peut conserver plus d'unités que le strict suffixe
+    // requis : elles sont alignées à droite, puis la position d'anacrouse
+    // coupe le contenu antérieur. La dernière peut aussi conserver des unités
+    // au-delà de la coupure, lesquelles sont ignorées au rendu et à la lecture.
+    const countsDiffer = new Set(counts.map((item) => item.units)).size > 1;
+    const isValidCount = (count) => (isPickupFirst || isPickupFinal)
+      ? count >= minimumUnits && count <= expectedUnits
+      : count === expectedUnits;
+    const mismatches = counts.filter((item) => !isValidCount(item.units) || countsDiffer);
     const sameCount = new Set(mismatches.map((item) => item.units)).size <= 1;
     const entries = sameCount && mismatches.length === counts.length
       ? [{ voiceId: `Mesure ${measureIndex}`, units: mismatches[0].units }]
       : mismatches.map((item) => ({ voiceId: `${item.voice.name ?? item.voice.id}, mesure ${displayMeasureNumber(measureIndex)}`, units: item.units }));
+    const expectation = (isPickupFirst || isPickupFinal)
+      ? `${minimumUnits} à ${expectedUnits} unités possibles`
+      : `${expectedUnits} attendues`;
     for (const item of entries) {
       diagnostics.push({
         voiceId: item.voiceId === `Mesure ${measureIndex}`
           ? `Mesure ${displayMeasureNumber(measureIndex)}` : item.voiceId,
         severity: 'error',
-        message: `Signature ${signature.display ?? `${signature.numerator}/${signature.denominator}`} : ${item.units} unité${item.units === 1 ? '' : 's'} trouvée${item.units === 1 ? '' : 's'}, ${allowedUnits} attendues.`,
+        message: `Signature ${signature.display ?? `${signature.numerator}/${signature.denominator}`} : ${item.units} unité${item.units === 1 ? '' : 's'} trouvée${item.units === 1 ? '' : 's'}, ${expectation}.`,
       });
     }
   }
