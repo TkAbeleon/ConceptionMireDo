@@ -124,6 +124,10 @@ function minUnitEm(mode) {
 // ses paroles, pour que ni les notes ni un long texte ne se chevauchent.
 function unitContentEm(partition, measure, unitIndex, context, layout) {
   const { mode, selectedCouplet, transitions } = context;
+  const measureIndex = partition.measures.indexOf(measure);
+  const [clipStart, clipEnd] = mode === 'render'
+    ? unitClipWindow(partition, measureIndex, unitIndex)
+    : [0, 1];
   const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
   const notes = Math.max(0, ...partition.voices.map((voice, voiceIndex) => {
     let extra = 0;
@@ -132,13 +136,44 @@ function unitContentEm(partition, measure, unitIndex, context, layout) {
     if (voiceIndex === 0 && daCapo?.measureId === measure.id && Number(daCapo.unitIndex ?? 0) === unitIndex) {
       extra += textEm(`D.C. ${daCapo.position ?? '0/1'}`, MARK_SCALE) + 0.7;
     }
-    const base = noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode);
+    const base = noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode, clipStart, clipEnd);
     return base ? base + extra : extra;
   }));
   // Les deux passages (D.C.) comptent : la mise en page ne bouge pas quand on bascule.
   const lyrics = Math.max(0, ...layout.groups.flatMap((group) => [1, 2].map((pass) =>
     lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, pass)))));
-  return Math.max(minUnitEm(mode), notes, lyrics);
+  const minimum = minUnitEm(mode) * (mode === 'render' ? clipEnd - clipStart : 1);
+  return Math.max(minimum, notes, lyrics);
+}
+
+function unitClipWindow(partition, measureIndex, unitIndex) {
+  const first = partition.measures[0];
+  if (first?.isPickup !== true || partition.measures.length < 2) return [0, 1];
+  const pickupAt = pickupPositionValue(first);
+  const whole = Math.floor(pickupAt);
+  const fraction = pickupAt - whole;
+  if (fraction <= 1e-9) return [0, 1];
+  if (measureIndex === 0 && unitIndex === 0) return [fraction, 1];
+  if (measureIndex === partition.measures.length - 1 && unitIndex === whole) return [0, fraction];
+  return [0, 1];
+}
+
+function visibleUnitTokens(voiceData, clipStart, clipEnd) {
+  const tokens = voiceData?.tokens ?? [];
+  if (clipStart <= 1e-9 && clipEnd >= 1 - 1e-9) return tokens;
+  const visible = new Set((voiceData?.slots ?? [])
+    .filter((slot) => slot.tokenIndex != null
+      && Math.min(clipEnd, slot.start + slot.duration) > Math.max(clipStart, slot.start) + 1e-9)
+    .map((slot) => slot.tokenIndex));
+  return tokens.filter((token, index) => {
+    if (token.type === 'note' || token.type === 'hold') return visible.has(index);
+    if (token.type !== 'dot' && token.type !== 'comma') return false;
+    let previous = index - 1;
+    while (previous >= 0 && tokens[previous].type !== 'note' && tokens[previous].type !== 'hold') previous -= 1;
+    let next = index + 1;
+    while (next < tokens.length && tokens[next].type !== 'note' && tokens[next].type !== 'hold') next += 1;
+    return previous >= 0 && next < tokens.length && visible.has(previous) && visible.has(next);
+  });
 }
 
 function lyricEm(text) {
@@ -375,8 +410,11 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
       measure.units.forEach((unit, unitIndex) => {
         const globalMeasure = start + localMeasure;
         const voiceData = unit.voices?.[voice.id];
+        const [clipStart, clipEnd] = mode === 'render'
+          ? unitClipWindow(partition, globalMeasure, unitIndex)
+          : [0, 1];
         let content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, editMode, transitions,
-          measure.id, measureDisplayNumber(partition, globalMeasure), context.readOnly);
+          measure.id, measureDisplayNumber(partition, globalMeasure), context.readOnly, clipStart, clipEnd);
         const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
         if (voice.id === partition.voices[0]?.id && daCapo?.measureId === measure.id
           && Number(daCapo.unitIndex ?? 0) === unitIndex) {
@@ -557,7 +595,7 @@ function lyricTextAt(partition, voiceId, coupletId, measureNumber, unitNumber, p
   return entries.map((entry) => lyricTextForPass(entry, pass)).filter(Boolean).join(' ');
 }
 
-function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, editMode, transitions, measureId, displayNumber, readOnly = false) {
+function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode, editMode, transitions, measureId, displayNumber, readOnly = false, clipStart = 0, clipEnd = 1) {
   if (mode === 'edit' && editMode === 'notes') {
     const raw = voiceData?.raw ?? '';
     return `<span class="notation-edit-cell" contenteditable="true" spellcheck="false"
@@ -566,8 +604,9 @@ function renderUnit(voiceData, selection, measureIndex, unitIndex, voiceId, mode
       data-unit="${unitIndex}" data-voice="${html(voiceId)}">${formattedUnit(voiceData, measureId, unitIndex, voiceId, transitions)}</span>`;
   }
 
-  if (!voiceData?.tokens?.length) return '<span class="empty-unit" aria-hidden="true">&nbsp;</span>';
-  return voiceData.tokens.map((token) => {
+  const tokens = visibleUnitTokens(voiceData, clipStart, clipEnd);
+  if (!tokens.length) return '<span class="empty-unit" aria-hidden="true">&nbsp;</span>';
+  return tokens.map((token) => {
     if (token.type === 'dot' || token.type === 'comma') {
       return `<span class="mrd-sub">${token.written}</span>`;
     }
@@ -613,13 +652,14 @@ function noteMarkup(token, transition, editMode = false) {
 }
 
 // Largeur (em) des événements musicaux d'une unité pour une voix.
-function noteEm(voiceData, mode) {
+function noteEm(voiceData, mode, clipStart = 0, clipEnd = 1) {
   if (mode === 'edit') {
     const raw = voiceData?.raw ?? '';
     return raw ? textEm(raw) + 1.2 : 0;
   }
-  if (!voiceData?.tokens?.length) return 0;
-  return voiceData.tokens.reduce((sum, token) => {
+  const tokens = visibleUnitTokens(voiceData, clipStart, clipEnd);
+  if (!tokens.length) return 0;
+  return tokens.reduce((sum, token) => {
     if (token.type === 'note') return sum + Math.max(0.9, textEm(noteDisplay(token))) + 0.15;
     return sum + (token.type === 'hold' ? 0.75 : 0.4);
   }, 0) + 0.8;
