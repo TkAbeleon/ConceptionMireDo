@@ -53,7 +53,7 @@ export function mount(container,config={}){
   const part=(name)=>q('[data-part="'+name+'"]'),role=(name)=>q('[data-role="'+name+'"]');
   const score=role('score'),renderElements={score,summary:{},modulationMeasure:{}};
   let partition=null,destroyed=false,sequence=0,controller=null,frame=null,resizeTimer=null,observer=null;
-  let renderedPass=1,selectedPass=1,selectedCouplet=1,errorMessage=null,highlighted=[];
+  let renderedPass=1,selectedPass=1,selectedCouplet=options.couplet??null,errorMessage=null,highlighted=[];
   const player=createMireDoPlayer({getPartition:()=>partition,onStateChange:onPlayerState});
   function setError(message){errorMessage=message||null;role('error').textContent=errorMessage||'';role('error').hidden=!errorMessage;if(errorMessage&&config.onError)config.onError(new MireDoViewerError(errorMessage));}
   function draw(pass=renderedPass){
@@ -108,7 +108,7 @@ export function mount(container,config={}){
       const p=parsePartition(raw);
       if(options.showBrace===false){p.layout=p.layout||{};p.layout.barline=p.layout.barline||{};p.layout.barline.showBracket=false;}
       else if(options.showBrace===true){p.layout=p.layout||{};p.layout.barline=p.layout.barline||{};p.layout.barline.showBracket=true;}
-      partition=p;selectedCouplet=options.couplet??Number(p.lyrics?.couplets?.[0]?.id??1);
+      partition=p;selectedCouplet=options.couplet??null;
       selectedPass=1;const hasDc=(p.annotations||[]).some(a=>a.type==='daCapo');
       part('pass').hidden=!(options.showLyricPassSelector&&hasDc);
       player.setBpm(player.scoreTempo());role('tempo').value=String(player.scoreTempo());
