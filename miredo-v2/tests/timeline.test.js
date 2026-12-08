@@ -54,6 +54,12 @@ test('anacrouse fractionnaire et compensation de la dernière mesure : 3/4 à 2,
   assert.equal(lastMeasureThirdUnit.durationBeats, 0.5);
   assert.equal(timeline.notes.some((note) => note.startBeats >= 6), false);
 
+  // Le premier D.C. audible est à 2,5 unités : une position située avant
+  // l'anacrouse est refusée et le D.C. au départ réel vaut le temps zéro.
+  assert.equal(setDaCapo(partition, partition.measures[0].id, 0, '0/1'), false);
+  assert.equal(setDaCapo(partition, partition.measures[0].id, 0, '1/2'), true);
+  assert.equal(buildTimeline(partition).daCapoBeat, 0);
+
   const reopened = hydrate(serialize(partition));
   assert.equal(reopened.measures[0].pickupPosition, '5/2');
   assert.equal(pickupPositionValue(reopened.measures[0]), 2.5);
