@@ -124,7 +124,7 @@ test('tous les couplets restent visibles quel que soit le mode de présentation'
     }
     const { html } = render(partition, 1400, { mode: 'render' }, null);
     const firstSystem = html.split('<article').slice(1)[0];
-    assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\\d+)"/g)].map((match) => match[1]), ['1', '2', '3'], presentation);
+    assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\d+)"/g)].map((match) => match[1]), ['1', '2', '3'], presentation);
     for (const id of [1, 2, 3]) assert.ok(firstSystem.includes(`mode-${presentation}-c${id}-u1`), `couplet ${id} présent en ${presentation}`);
   }
 });
