@@ -24,6 +24,20 @@ Les données sont conservées comme brouillon local et peuvent être ouvertes ou
 - le crochet de système est affiché par défaut et peut être masqué ;
 - les paroles restent alignées sous les unités et distinctes des événements musicaux.
 
+## Anacrouse et dernière mesure compensée
+
+L'option **Anacrouse** active une position de départ dans la mesure théorique complète. Le champ accepte une valeur décimale (par exemple `2.5`) ou une fraction exacte (par exemple `5/2`) ; la virgule décimale est également acceptée.
+
+Pour une signature 3/4 et une position de départ à 2,5 unités :
+
+- la mesure 0 ne contient que la partie située après 2,5 ; sa durée réelle est donc de 0,5 unité ;
+- la première unité enregistrée dans la mesure 0 correspond à la troisième unité théorique. Sa subdivision peut indiquer le silence précédant l'entrée (par exemple `.d` : silence sur la première moitié, note sur la seconde) ;
+- la dernière mesure est automatiquement limitée à 2,5 unités. La lecture coupe les événements et prolongations qui dépasseraient cette limite ;
+- les mesures intermédiaires restent complètes. La durée de la mesure 0 et celle de la dernière mesure forment ensemble une mesure complète ;
+- la même position s'applique à toutes les voix. Le lecteur, les repères de position et les indications D.C./tempo tiennent compte de ce décalage.
+
+La position est enregistrée dans la mesure 0 sous forme fractionnaire, dans `pickupPosition` (par exemple `"5/2"`). Sans option Anacrouse, le comportement des mesures reste inchangé.
+
 ## Rendu responsive
 
 Le rendu s'adapte à la largeur disponible (téléphone, tablette, bureau) et garde l'aspect des partitions du dossier `01 - Vision/` (PDF 210, 445, 446, 451 et captures d'écran) :
