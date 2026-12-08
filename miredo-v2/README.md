@@ -4,7 +4,7 @@
 
 ## Utilisation
 
-Ouvrir `index.html` dans un navigateur moderne. Le mode **Rendu** affiche la partition en systèmes. En mode **Édition**, les cellules d’unité et les cellules de paroles deviennent directement éditables. `Tab` passe à l’unité suivante et `Entrée` à la même unité de la voix suivante (notes comme paroles).
+Ouvrir `index.html` dans un navigateur moderne. Le mode **Rendu** affiche la partition en systèmes. En mode **Édition**, les cellules d’unité et les cellules de paroles deviennent directement éditables. En mode **Notes**, `Tab`/`→` passent à l’unité suivante, `←` à la précédente et `↑`/`↓` changent de voix. En mode **Paroles**, `Tab`/`→` passent à l’unité suivante sur la même ligne, `←` revient à l’unité précédente et `↑`/`↓` parcourent les lignes de paroles visibles, de haut en bas. `Maj`+`Tab` revient également à l’unité précédente.
 
 La signature choisie dans « Signature suivante » s’applique à la prochaine mesure ajoutée. Chaque mesure conserve sa propre signature. La référence tonale est déclarée séparément de la signature et ne détermine pas automatiquement le mode majeur ou mineur.
 
@@ -65,6 +65,17 @@ Règle du dépôt (`02 - Notation Tonic Sol-fa/06 - Voix et portées` §7.1, exi
 3. **Paroles indépendantes pour toutes les voix** : une ligne sous chaque voix (fin de la partition 451).
 
 Le mode se choisit dans l'inspecteur, panneau **Disposition des paroles**, à partir d'une mesure donnée jusqu'à la disposition suivante. Stockage dans le JSON de travail : `lyrics.layouts = [{ "from": 1, "mode": "common", "position": "between" }, { "from": 5, "mode": "partial", "independent": ["soprano"] }]` (`from` = numéro de mesure, `mode` ∈ `common | groups | partial | independent`). Le texte reste dans les couplets, rattaché à la voix propriétaire de la ligne (la première voix du groupe qui a du texte) ; la musique n'est pas dupliquée. Un fichier sans disposition déclarée (anciens fichiers) est déduit : texte sous une seule voix = paroles communes sous la basse ; texte sous toutes les voix = indépendantes.
+
+### Navigation au clavier dans les paroles
+
+La navigation suit les **lignes de paroles affichées**, et non le nombre ni l'identifiant des portées. C'est important lorsqu'une partition comporte quatre voix musicales, mais seulement trois lignes de texte, comme dans l'exemple FF14 fourni :
+
+- `Tab` ou `→` : unité suivante sur la même ligne ;
+- `←` ou `Maj`+`Tab` : unité précédente sur la même ligne ;
+- `↑` : ligne de paroles immédiatement au-dessus, à la même unité ;
+- `↓` : ligne de paroles immédiatement en dessous, à la même unité.
+
+Le texte est enregistré avant chaque déplacement. Les déplacements horizontaux continuent au début ou à la fin d'un système en rejoignant la ligne correspondante du système voisin ; si la disposition des paroles change, le rang visuel de la ligne sert de correspondance de repli. Les modes commun, par groupes, partiel et indépendant déterminent le nombre de lignes disponibles.
 
 ## Règle des paroles : texte aligné dans chaque cellule (unité)
 
