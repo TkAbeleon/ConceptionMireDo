@@ -70,6 +70,18 @@ function fractionValue(key) {
   return parsedNumerator / parsedDenominator;
 }
 
+function pickupPosition(measure) {
+  if (!measure?.isPickup) return 0;
+  const raw = String(measure.pickupPosition ?? '').trim();
+  if (/^\\d+\\s*\\/\\s*\\d+$/.test(raw)) {
+    const [n, d] = raw.split('/').map(Number);
+    if (d > 0 && n > 0) return n / d;
+  }
+  const numerator = Number(measure.signature?.numerator ?? 4);
+  const legacyUnits = Number(measure.units?.length ?? numerator);
+  return Math.max(0, numerator - legacyUnits);
+}
+
 // Construit { notes, measureStarts, totalBeats, referenceTone } :
 // - notes : segments triés par début { voiceId, measureIndex, unitIndex,
 //   position, midi, label, octave, startBeats, durationBeats } ;
@@ -90,13 +102,33 @@ export function buildTimeline(partition) {
     const key = `${item.measureIndex}:${item.unitIndex}`;
     modulationsByPoint.set(key, item);
   }
+  const hasPickup = partition.measures[0]?.isPickup === true;
+  const pickupAt = hasPickup ? pickupPosition(partition.measures[0]) : 0;
+  const pickupWholeUnits = Math.floor(pickupAt);
+  const pickupIsValid = hasPickup
+    && partition.measures.length > 1
+    && Number.isFinite(pickupAt)
+    && pickupAt > 0
+    && pickupAt < Number(partition.measures[0]?.signature?.numerator ?? 4);
   const measureMeta = partition.measures.map((measure, measureIndex) => {
     const unitBeats = 4 / (Number(measure.signature?.denominator) || 4);
     const units = Math.max(1, measure.units.length);
+    const signatureUnits = Number(measure.signature?.numerator) || units;
+    const isPickupMeasure = pickupIsValid && measureIndex === 0;
+    const isCompensatingFinalMeasure = pickupIsValid && measureIndex === partition.measures.length - 1;
+    const startUnit = isPickupMeasure ? pickupWholeUnits : 0;
+    const endUnit = isPickupMeasure ? signatureUnits
+      : isCompensatingFinalMeasure ? pickupAt : signatureUnits;
+    const startOffset = isPickupMeasure ? pickupAt : 0;
     return {
       unitBeats, unitCount: units,
-      unitNumberOffset: measure.isPickup ? Math.max(0, Number(measure.signature?.numerator) - units) : 0,
-      startBeats: 0, beats: units * unitBeats, measureIndex,
+      unitNumberOffset: isPickupMeasure ? pickupWholeUnits : 0,
+      sourceStartUnit: startUnit,
+      sourceStartOffset: startOffset,
+      sourceEndOffset: endUnit,
+      startBeats: 0, beats: Math.max(0, endUnit - startOffset) * unitBeats, measureIndex,
+      isPickup: isPickupMeasure,
+      isCompensatingFinal: isCompensatingFinalMeasure,
     };
   });
   let cursor = 0;
@@ -121,8 +153,17 @@ export function buildTimeline(partition) {
           .sort((a, b) => a.start - b.start);
         ordered.forEach((slot, slotIndex) => {
           const nextStart = ordered[slotIndex + 1]?.start ?? 1;
-          const durationBeats = Math.max(0, nextStart - slot.start) * meta.unitBeats;
-          const startBeats = meta.startBeats + (unitIndex + slot.start) * meta.unitBeats;
+          const sourceUnit = meta.sourceStartUnit + unitIndex;
+          const sourceStart = sourceUnit + slot.start;
+          const sourceEnd = sourceUnit + nextStart;
+          // Les unités écrites restent alignées sur la mesure théorique.
+          // Seule la fenêtre audible/rythmique est réduite : début du morceau
+          // à l'anacrouse, fin du morceau à la durée complémentaire.
+          const visibleStart = Math.max(sourceStart, meta.sourceStartOffset);
+          const visibleEnd = Math.min(sourceEnd, meta.sourceEndOffset);
+          if (visibleEnd <= visibleStart + 1e-9) return;
+          const startBeats = meta.startBeats + (visibleStart - meta.sourceStartOffset) * meta.unitBeats;
+          const durationBeats = (visibleEnd - visibleStart) * meta.unitBeats;
           const kind = !slot.event || slot.event.kind === 'silence' || slot.event.code === -1 ? 'silence'
             : slot.event.kind === 'prolongation' || slot.event.code === -2 ? 'prolongation'
               : 'note';
@@ -267,6 +308,7 @@ export function buildTimeline(partition) {
       index: partition.measures[0]?.isPickup ? measureIndex : measureIndex + 1,
       startBeats: meta.startBeats, beats: meta.beats, unitBeats: meta.unitBeats,
       unitCount: meta.unitCount, unitNumberOffset: meta.unitNumberOffset,
+      isPickup: meta.isPickup, isCompensatingFinal: meta.isCompensatingFinal,
     })),
     totalBeats: playbackTotalBeats,
     scoreTotalBeats: cursor,
