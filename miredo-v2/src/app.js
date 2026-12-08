@@ -1,9 +1,9 @@
 // Interface MireDo v2 : événements et synchronisation du modèle.
 //
 // Paroles : le texte est aligné dans la cellule de chaque unité. En mode
-// Édition, il se saisit directement dans la cellule sous l'unité (Tab passe à
-// l'unité suivante, Entrée à la même unité de la voix suivante). L'inspecteur
-// reste disponible : il écrit dans la cellule de l'unité sélectionnée.
+// Paroles, Tab/droite avancent d'une unité, gauche recule et haut/bas parcourent
+// les lignes de paroles réellement affichées. L'inspecteur écrit dans la cellule
+// de l'unité sélectionnée.
 // Lecteur : lecture / pause / arrêt, tempo, volume, voix muettes et suivi
 // visuel de la note en cours, via l'API Web Audio (bibliothèque du projet).
 import { REFERENCES } from './domain/pitch.js';
@@ -905,7 +905,7 @@ function setMode(mode) {
   elements.hint.textContent = editingNotes
     ? 'Mode notes : Tab et droite passent à l’unité suivante ; gauche à la précédente ; haut/bas changent de voix.'
     : editingLyrics
-      ? 'Mode paroles : Tab et droite passent à l’unité suivante ; gauche à la précédente ; haut/bas changent de voix.'
+      ? 'Mode paroles : Tab et droite passent à l’unité suivante ; gauche à la précédente ; haut/bas passent à la ligne de paroles précédente/suivante.'
       : 'Rendu Sol-fa : notes, silences, prolongations, graphies originales et paroles alignées sous chaque unité.';
   renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
 }
