@@ -240,20 +240,20 @@ test('les barres et l’accolade s’arrêtent à la dernière voix, même avec 
   partition.lyrics.couplets = [];
   for (const id of [1, 2, 3]) {
     for (let unit = 0; unit < 4; unit += 1) {
-      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, `c${id}-u${unit + 1}`, id);
+      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, \`c\${id}-u\${unit + 1}\`, id);
     }
   }
   const html = render(partition, 1400, { voiceNames: 'show' }, null).html;
   for (const system of html.split('<article').slice(1)) {
-    const rows = Number(system.match(/grid-template-rows:repeat\\((\\d+), auto\\)/)[1]);
-    const labels = [...system.matchAll(/class="(notation-voice-label[^"]*)" style="grid-column:1;grid-row:(\\d+)"/g)];
+    const rows = Number(system.match(/grid-template-rows:repeat\((\d+), auto\)/)[1]);
+    const labels = [...system.matchAll(/class="(notation-voice-label[^"]*)" style="grid-column:1;grid-row:(\d+)"/g)];
     const lastVoiceRow = Math.max(...labels
       .filter((match) => !match[1].includes('lyric-label'))
       .map((match) => Number(match[2])));
-    const bars = [...system.matchAll(/notation-major-bar[^"]*" style="grid-column:(\\d+);grid-row:1 \\/ (\\d+)"/g)];
+    const bars = [...system.matchAll(/notation-major-bar[^"]*" style="grid-column:(\d+);grid-row:1 \/ (\d+)"/g)];
     assert.ok(bars.length > 0);
     assert.ok(bars.every((bar) => Number(bar[2]) === lastVoiceRow + 1), 'chaque barre s’arrête à la dernière portée');
-    const brace = system.match(/notation-brace" style="grid-column:2;grid-row:1 \\/ (\\d+)"/);
+    const brace = system.match(/notation-brace" style="grid-column:2;grid-row:1 \/ (\d+)"/);
     assert.ok(brace);
     assert.equal(Number(brace[1]), lastVoiceRow + 1, 'l’accolade groupe uniquement les voix');
     assert.ok(rows > lastVoiceRow, 'les lignes de paroles restent sous la dernière voix');
