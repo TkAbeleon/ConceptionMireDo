@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addInformation, createPartition, hydrate, lyricAt, serialize, setLyric,
+import { addCouplet, addInformation, createPartition, hydrate, lyricAt, removeCouplet, serialize, setLyric,
   setLyricPresentation, setNotationDisposition, setVoiceProperties } from '../src/domain/model.js';
 
 // Règle du dépôt : les paroles restent organisées au niveau des unités
@@ -70,6 +70,27 @@ test('les paroles sont propres à chaque voix et aux couplets identifiés', () =
   assert.equal(lyricAt(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'alto', position: '0/1' }), 'I-');
   assert.equal(lyricAt(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'soprano', position: '0/1' }, 2), 'Nous');
   assert.equal(lyricAt(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'bass', position: '0/1' }), '');
+});
+
+test('ajouter un nouveau couplet le rend disponible pour toutes les voix', () => {
+  const partition = createPartition();
+  setLyric(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'soprano' }, 'Texte initial');
+
+  const newId = addCouplet(partition);
+  assert.equal(newId, 2);
+
+  const newEntries = partition.lyrics.couplets.filter((item) => item.id === newId);
+  assert.deepEqual(newEntries.map((item) => item.voice), partition.voices.map((voice) => voice.id));
+  assert.ok(newEntries.every((item) => item.entries.length === 0));
+
+  setLyric(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'tenor' }, 'Nouveau texte', newId);
+  assert.equal(lyricAt(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'tenor' }, newId), 'Nouveau texte');
+  assert.equal(lyricAt(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'soprano' }, 1), 'Texte initial');
+  assert.equal(lyricAt(partition, { measureIndex: 0, unitIndex: 0, voiceId: 'soprano' }, newId), '');
+
+  assert.equal(removeCouplet(partition, newId), true);
+  assert.equal(partition.lyrics.couplets.some((item) => item.id === newId), false);
+  assert.equal(removeCouplet(partition, 1), false, 'le dernier couplet ne peut pas être supprimé');
 });
 
 test('la sérialisation suit l\u2019exemple réel du dépôt (position "0/1")', () => {
