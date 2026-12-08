@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { hydrate, setDaCapo, setLyric } from '../src/domain/model.js';
+import { createPartition, hydrate, setDaCapo, setLyric, setPickup } from '../src/domain/model.js';
 import { setLyricLayout } from '../src/domain/lyrics-layout.js';
+import { rebuildPartitionFromNotation } from '../src/domain/notation.js';
 import { renderScore, scoreFontSize, voiceAbbreviation } from '../src/ui/render.js';
 
 const sample = () => hydrate(JSON.parse(fs.readFileSync(new URL('../partition-446.mrd', import.meta.url), 'utf8')));
@@ -43,6 +44,23 @@ test('le rendu signale la mesure 0 et la dernière mesure compensée', () => {
   assert.match(html, /anacrouse à 2,5/);
   assert.match(html, /fin à 2,5/);
   assert.match(html, /notation-major-bar[^"]*is-compensating-end/);
+});
+
+test('le rendu coupe le silence avant l’anacrouse et le contenu après la fin compensée', () => {
+  const partition = createPartition();
+  partition.metadata.timeSignature = { numerator: 3, denominator: 4 };
+  partition.measures[0].signature = { numerator: 3, denominator: 4, display: '3/4' };
+  for (const voice of partition.voices) {
+    partition.sourceByVoice[voice.id] = voice.id === 'soprano'
+      ? '|:.d|d:d:d|d:d:d.|'
+      : '|:.|:::|:::|';
+  }
+  assert.equal(setPickup(partition, true, '2.5'), true);
+  rebuildPartitionFromNotation(partition);
+  const html = render(partition, 1400).html;
+  // Les points qui appartiennent aux demi-temps exclus ne sont plus rendus.
+  assert.doesNotMatch(html, /class="mrd-sub"/);
+  assert.match(html, /is-compensating-end/);
 });
 
 test('paroles communes sous la basse : une seule ligne de paroles, après la dernière voix', () => {
