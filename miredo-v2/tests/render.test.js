@@ -240,10 +240,12 @@ test('les barres et l’accolade s’arrêtent à la dernière voix, même avec 
   partition.lyrics.couplets = [];
   for (const id of [1, 2, 3]) {
     for (let unit = 0; unit < 4; unit += 1) {
-      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, `c${id}-u${unit + 1}`, id);
+      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, \`c\${id}-u\${unit + 1}\`, id);
     }
   }
+  setLyricLayout(partition, 1, { mode: 'common', position: 'below' });
   const html = render(partition, 1400, { voiceNames: 'show' }, null).html;
+  let foundLyricsBelowVoices = false;
   for (const system of html.split('<article').slice(1)) {
     const rows = Number(system.match(/grid-template-rows:repeat\((\d+), auto\)/)[1]);
     const labels = [...system.matchAll(/class="(notation-voice-label[^"]*)" style="grid-column:1;grid-row:(\d+)"/g)];
@@ -256,9 +258,11 @@ test('les barres et l’accolade s’arrêtent à la dernière voix, même avec 
     const brace = system.match(/notation-brace" style="grid-column:2;grid-row:1 \/ (\d+)"/);
     assert.ok(brace);
     assert.equal(Number(brace[1]), lastVoiceRow + 1, 'l’accolade groupe uniquement les voix');
-    assert.ok(rows > lastVoiceRow, 'les lignes de paroles restent sous la dernière voix');
+    if (rows > lastVoiceRow) foundLyricsBelowVoices = true;
+    assert.ok(rows >= lastVoiceRow, 'les lignes de paroles ne précèdent pas la dernière voix');
     assert.equal(new Set(bars.map((bar) => bar[1])).size, bars.length, 'une barre par colonne');
   }
+  assert.ok(foundLyricsBelowVoices, 'le scénario comporte des lignes de paroles sous la Basse');
 });
 
 test('la marque D.C. élargit son unité', () => {
