@@ -349,8 +349,10 @@ export function measureDisplayNumber(partition, arrayIndex) {
 }
 
 export function unitDisplayNumber(measure, unitIndex) {
+  // Les unités conservées dans la mesure 0 sont alignées à droite sur la
+  // mesure théorique complète : elles représentent sa partie finale.
   const pickupOffset = measure?.isPickup
-    ? Math.floor(pickupPositionValue(measure))
+    ? Math.max(0, Number(measure.signature?.numerator) - (measure.units?.length ?? 0))
     : 0;
   return pickupOffset + Number(unitIndex) + 1;
 }
