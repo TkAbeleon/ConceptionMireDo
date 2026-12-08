@@ -542,15 +542,14 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
   }
 
   const rowCount = Math.max(1, row - 1);
+  // L'accolade et les grandes barres encadrent les portées musicales seulement.
+  // Les lignes de paroles restent sous la dernière voix, sans agrandir ce groupe.
+  const musicRowsEnd = Math.max(2, lastMusicVoiceRow + 1);
   if (showBrace) {
     cells.push(
-      `<div class="notation-brace" style="grid-column:2;grid-row:1 / ${rowCount + 1}" aria-hidden="true"><svg viewBox="0 0 18 100" preserveAspectRatio="none"><path d="M17 1 C6 1 9 20 9 36 C9 46 5 48 1 50 C5 52 9 54 9 64 C9 80 6 99 17 99" /></svg></div>`
+      `<div class="notation-brace" style="grid-column:2;grid-row:1 / ${musicRowsEnd}" aria-hidden="true"><svg viewBox="0 0 18 100" preserveAspectRatio="none"><path d="M17 1 C6 1 9 20 9 36 C9 46 5 48 1 50 C5 52 9 54 9 64 C9 80 6 99 17 99" /></svg></div>`
     );
   }
-
-  // Les grandes barres traversent les portées musicales et s'arrêtent à
-  // la dernière voix. Les couplets affichés sous la musique ne les prolongent pas.
-  const musicRowsEnd = Math.max(2, lastMusicVoiceRow + 1);
   columns.forEach((column, index) => {
     if (column.type !== 'bar') return;
     const col = gridColumn(index + 1);
