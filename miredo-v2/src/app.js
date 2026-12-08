@@ -97,7 +97,7 @@ function scorePassForRender() {
 function renderAll() {
   renderDaCapo();
   const pass = scorePassForRender();
-  renderScore(partition, selection, elements, selectedCouplet, pass);
+  renderScore(partition, selection, elements, null, pass);
   displayedPlaybackPass = pass;
   renderSelection();
   renderCoupletSelect();
@@ -249,7 +249,7 @@ function renderPlayerState(state) {
     ? state.pass : selectedLyricPass;
   if (elements.score.dataset.mode !== 'edit' && targetPass !== displayedPlaybackPass) {
     clearPlaybackHighlight();
-    renderScore(partition, selection, elements, selectedCouplet, targetPass);
+    renderScore(partition, selection, elements, null, targetPass);
     displayedPlaybackPass = targetPass;
   }
 
@@ -283,7 +283,7 @@ function startPlaybackLoop() {
     const position = player.position();
     if (elements.score.dataset.mode !== 'edit' && position.pass !== displayedPlaybackPass) {
       clearPlaybackHighlight();
-      renderScore(partition, selection, elements, selectedCouplet, position.pass);
+      renderScore(partition, selection, elements, null, position.pass);
       displayedPlaybackPass = position.pass;
     }
     highlightPlayback(position.beat);
@@ -444,12 +444,14 @@ function lyricSelection(cell) {
 
 function commitLyricCell(cell) {
   const text = (cell.innerText ?? cell.textContent ?? '').replace(/\s+/g, ' ').trim();
-  setLyric(partition, lyricSelection(cell), text, selectedCouplet, selectedLyricPass);
+  const coupletId = Number(cell.dataset.couplet ?? selectedCouplet);
+  setLyric(partition, lyricSelection(cell), text, coupletId, selectedLyricPass);
   changed();
 }
 
 function lyricDisplayText(cell) {
-  return lyricAt(partition, lyricSelection(cell), selectedCouplet, selectedLyricPass);
+  const coupletId = Number(cell.dataset.couplet ?? selectedCouplet);
+  return lyricAt(partition, lyricSelection(cell), coupletId, selectedLyricPass);
 }
 
 // La navigation suit les rangées réellement affichées dans la partition.
@@ -557,7 +559,7 @@ elements.score.addEventListener('keydown', (event) => {
       partition.sourceByVoice[voice.id] = replaceUnitSeparator(source, measureIndex, unitIndex, event.key);
     }
     rebuildPartitionFromNotation(partition);
-    renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+    renderScore(partition, selection, elements, null, scorePassForRender());
     target = editorCells().find((item) =>
       item.dataset.voice === cell.dataset.voice
       && item.dataset.measure === String(targetMeasure)
@@ -1000,7 +1002,7 @@ elements.score.dataset.voiceNames = voiceNamesToggle.checked ? 'show' : 'hide';
 voiceNamesToggle.addEventListener('change', () => {
   elements.score.dataset.voiceNames = voiceNamesToggle.checked ? 'show' : 'hide';
   try { localStorage.setItem(VOICE_NAMES_KEY, String(voiceNamesToggle.checked)); } catch { /* préférence non conservée */ }
-  renderScore(partition, selection, elements, selectedCouplet);
+  renderScore(partition, selection, elements, null);
 });
 
 
