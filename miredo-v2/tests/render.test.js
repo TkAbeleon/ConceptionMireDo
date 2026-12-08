@@ -112,6 +112,23 @@ test('trois couplets sont affichés simultanément sous les mêmes unités music
   for (const id of [1, 2, 3]) assert.match(firstSystem, new RegExp(`data-couplet="${id}"[^>]*>c${id}-u1<`));
 });
 
+test('tous les couplets restent visibles quel que soit le mode de présentation', () => {
+  for (const presentation of ['under_notes', 'under_notes_and_below', 'all_under_and_below']) {
+    const partition = sample();
+    partition.lyrics.mode = presentation;
+    partition.lyrics.couplets = [];
+    for (const id of [1, 2, 3]) {
+      for (let unit = 0; unit < 4; unit += 1) {
+        setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, `mode-${presentation}-c${id}-u${unit + 1}`, id);
+      }
+    }
+    const { html } = render(partition, 1400, { mode: 'render' }, null);
+    const firstSystem = html.split('<article').slice(1)[0];
+    assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\\d+)"/g)].map((match) => match[1]), ['1', '2', '3'], presentation);
+    for (const id of [1, 2, 3]) assert.ok(firstSystem.includes(`mode-${presentation}-c${id}-u1`), `couplet ${id} présent en ${presentation}`);
+  }
+});
+
 test('le texte d\u2019une ligne commune se saisit sous la voix propriétaire', () => {
   const partition = sample();
   setLyricLayout(partition, 1, { mode: 'common', position: 'between' });
@@ -218,13 +235,28 @@ test('une parole longue ne chevauche pas : les mesures se répartissent sur plus
   assert.ok(count(partition) >= before);
 });
 
-test('les barres de mesure sont communes à toutes les lignes du système', () => {
-  const html = render(sample(), 1400).html;
+test('les barres et l’accolade s’arrêtent à la dernière voix, même avec plusieurs couplets', () => {
+  const partition = sample();
+  partition.lyrics.couplets = [];
+  for (const id of [1, 2, 3]) {
+    for (let unit = 0; unit < 4; unit += 1) {
+      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, `c${id}-u${unit + 1}`, id);
+    }
+  }
+  const html = render(partition, 1400, { voiceNames: 'show' }, null).html;
   for (const system of html.split('<article').slice(1)) {
-    const rows = Number(system.match(/grid-template-rows:repeat\((\d+), auto\)/)[1]);
-    const bars = [...system.matchAll(/notation-major-bar[^"]*" style="grid-column:(\d+);grid-row:1 \/ (\d+)"/g)];
+    const rows = Number(system.match(/grid-template-rows:repeat\\((\\d+), auto\\)/)[1]);
+    const labels = [...system.matchAll(/class="(notation-voice-label[^"]*)" style="grid-column:1;grid-row:(\\d+)"/g)];
+    const lastVoiceRow = Math.max(...labels
+      .filter((match) => !match[1].includes('lyric-label'))
+      .map((match) => Number(match[2])));
+    const bars = [...system.matchAll(/notation-major-bar[^"]*" style="grid-column:(\\d+);grid-row:1 \\/ (\\d+)"/g)];
     assert.ok(bars.length > 0);
-    assert.ok(bars.every((bar) => Number(bar[2]) === rows + 1), 'chaque barre traverse toutes les lignes');
+    assert.ok(bars.every((bar) => Number(bar[2]) === lastVoiceRow + 1), 'chaque barre s’arrête à la dernière portée');
+    const brace = system.match(/notation-brace" style="grid-column:2;grid-row:1 \\/ (\\d+)"/);
+    assert.ok(brace);
+    assert.equal(Number(brace[1]), lastVoiceRow + 1, 'l’accolade groupe uniquement les voix');
+    assert.ok(rows > lastVoiceRow, 'les lignes de paroles restent sous la dernière voix');
     assert.equal(new Set(bars.map((bar) => bar[1])).size, bars.length, 'une barre par colonne');
   }
 });
