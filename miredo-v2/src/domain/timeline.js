@@ -104,7 +104,6 @@ export function buildTimeline(partition) {
   }
   const hasPickup = partition.measures[0]?.isPickup === true;
   const pickupAt = hasPickup ? pickupPosition(partition.measures[0]) : 0;
-  const pickupWholeUnits = Math.floor(pickupAt);
   const pickupIsValid = hasPickup
     && partition.measures.length > 1
     && Number.isFinite(pickupAt)
@@ -116,13 +115,16 @@ export function buildTimeline(partition) {
     const signatureUnits = Number(measure.signature?.numerator) || units;
     const isPickupMeasure = pickupIsValid && measureIndex === 0;
     const isCompensatingFinalMeasure = pickupIsValid && measureIndex === partition.measures.length - 1;
-    const startUnit = isPickupMeasure ? pickupWholeUnits : 0;
+    // La première mesure conserve un suffixe des unités théoriques.
+    // Ce suffixe est aligné à droite, indépendamment du point exact de levée.
+    const pickupUnitOffset = isPickupMeasure ? Math.max(0, signatureUnits - units) : 0;
+    const startUnit = pickupUnitOffset;
     const endUnit = isPickupMeasure ? signatureUnits
       : isCompensatingFinalMeasure ? pickupAt : signatureUnits;
     const startOffset = isPickupMeasure ? pickupAt : 0;
     return {
       unitBeats, unitCount: units,
-      unitNumberOffset: isPickupMeasure ? pickupWholeUnits : 0,
+      unitNumberOffset: pickupUnitOffset,
       sourceStartUnit: startUnit,
       sourceStartOffset: startOffset,
       sourceEndOffset: endUnit,
