@@ -140,10 +140,15 @@ function unitContentEm(partition, measure, unitIndex, context, layout) {
     const base = noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode, clipStart, clipEnd);
     return base ? base + extra : extra;
   }));
-  // Les deux passages (D.C.) comptent : la mise en page ne bouge pas quand on bascule.
+  // Toutes les lignes de couplets visibles participent à la largeur de l'unité.
+  // Cela évite qu'une syllabe longue d'un couplet secondaire chevauche l'unité voisine.
+  const coupletIds = displayedCoupletIds(partition, selectedCouplet);
   const lyrics = clipEnd > clipStart
-    ? Math.max(0, ...layout.groups.flatMap((group) => [1, 2].map((pass) =>
-      lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, pass)))))
+    ? Math.max(0, ...layout.groups.flatMap((group) => coupletIds.flatMap((coupletId) => {
+      const owner = coupletOwnerForGroup(partition, group, coupletId);
+      return [1, 2].map((pass) =>
+        lyricEm(lyricTextAt(partition, owner, coupletId, measure.index, unitIndex + 1, pass)));
+    })))
     : 0;
   const minimum = minUnitEm(mode) * (mode === 'render' ? clipEnd - clipStart : 1);
   return Math.max(minimum, notes, lyrics);
@@ -394,40 +399,45 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     cells.push(`<div class="${className}" style="grid-column:${column};grid-row:${row}" ${attrs}>${content}</div>`);
   };
 
-  // Rangée de paroles d'un groupe de voix : une cellule par unité, alignée sur
-  // la colonne de l'unité (règle du dépôt), texte rattaché à la voix
-  // propriétaire du groupe. En mode Édition des paroles la rangée est toujours
-  // proposée ; en mode Rendu elle n'apparaît que si le groupe a du texte.
-  const addLyricRow = (group) => {
+  // Une rangée par couplet et par groupe de voix. Chaque syllabe reste dans
+  // la colonne de son unité musicale ; le numéro identifie explicitement le couplet.
+  // `selectedCouplet === null` signifie que tous les couplets doivent être visibles.
+  const addLyricRows = (group) => {
     const lyricsEditing = mode === 'edit' && editMode === 'lyrics';
-    if (!lyricsEditing && !(mode === 'render' && hasLyrics(partition, group.owner, measures, selectedCouplet, context.selectedLyricPass))) return;
+    const coupletIds = displayedCoupletIds(partition, selectedCouplet);
     const groupNames = group.voices.map((id) => partition.voices.find((voice) => voice.id === id)?.name ?? id);
-    const label = lyricsEditing
-      ? `<span class="lyric-label-text" title="Paroles : ${html(groupNames.join(', '))}">${html(group.voices
-        .map((id) => voiceAbbreviation(partition.voices.find((voice) => voice.id === id)?.name)).join('·'))}</span>`
-      : '';
-    addCell(`notation-voice-label lyric-label${label ? '' : ' no-name'}`, 1, label);
-    measureColumns.forEach((map, localMeasure) => {
-      const measure = measures[localMeasure];
-      measure.units.forEach((unit, unitIndex) => {
-        if (map.units[unitIndex] == null) return;
-        const [clipStart, clipEnd] = mode === 'render'
-          ? unitClipWindow(partition, start + localMeasure, unitIndex)
-          : [0, 1];
-        const text = clipEnd > clipStart
-          ? lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, context.selectedLyricPass)
-          : '';
-        const editingClass = lyricsEditing ? ' is-editing' : '';
-        const content = lyricsEditing
-          ? `<span class="notation-edit-lyric" contenteditable="true" spellcheck="false" role="textbox"
-            aria-label="Paroles, mesure ${measureDisplayNumber(partition, start + localMeasure)}, unité ${unitIndex + 1}, ${html(groupNames.join(' et '))}"
-            data-lyric-unit="" data-text="${html(text)}" data-measure="${start + localMeasure}"
-            data-unit="${unitIndex}" data-voice="${html(group.owner)}">${html(text)}</span>`
-          : html(text);
-        addCell(`notation-lyric-cell${editingClass}`, gridColumn(map.units[unitIndex]), content);
+
+    coupletIds.forEach((coupletId) => {
+      const owner = coupletOwnerForGroup(partition, group, coupletId);
+      const hasVisibleText = mode === 'render'
+        && hasLyrics(partition, owner, measures, coupletId, context.selectedLyricPass);
+      if (!lyricsEditing && !hasVisibleText) return;
+
+      const label = `<span class="lyric-couplet-number" title="Couplet ${coupletId}">${coupletId}</span>`;
+      addCell('notation-voice-label lyric-label lyric-couplet-label', 1, label, `data-couplet-row="${coupletId}"`);
+
+      measureColumns.forEach((map, localMeasure) => {
+        const measure = measures[localMeasure];
+        measure.units.forEach((unit, unitIndex) => {
+          if (map.units[unitIndex] == null) return;
+          const [clipStart, clipEnd] = mode === 'render'
+            ? unitClipWindow(partition, start + localMeasure, unitIndex)
+            : [0, 1];
+          const text = clipEnd > clipStart
+            ? lyricTextAt(partition, owner, coupletId, measure.index, unitIndex + 1, context.selectedLyricPass)
+            : '';
+          const editingClass = lyricsEditing ? ' is-editing' : '';
+          const content = lyricsEditing
+            ? `<span class="notation-edit-lyric" contenteditable="true" spellcheck="false" role="textbox"
+              aria-label="Couplet ${coupletId}, mesure ${measureDisplayNumber(partition, start + localMeasure)}, unité ${unitIndex + 1}, ${html(groupNames.join(' et '))}"
+              data-lyric-unit="" data-couplet="${coupletId}" data-text="${html(text)}"
+              data-measure="${start + localMeasure}" data-unit="${unitIndex}" data-voice="${html(owner)}">${html(text)}</span>`
+            : html(text);
+          addCell(`notation-lyric-cell${editingClass}`, gridColumn(map.units[unitIndex]), content);
+        });
       });
+      row += 1;
     });
-    row += 1;
   };
 
   partition.voices.forEach((voice) => {
@@ -501,7 +511,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
 
     // Paroles communes à un groupe de voix : sous la dernière voix du groupe
     // (sous la basse, ou entre l'alto et le ténor) ; paroles propres : sous la voix.
-    lyricLayout.groups.filter((group) => group.after === voice.id).forEach(addLyricRow);
+    lyricLayout.groups.filter((group) => group.after === voice.id).forEach(addLyricRows);
   });
 
   const informationItems = (partition.annotations ?? []).filter((item) =>
@@ -621,6 +631,28 @@ export function resizeSystemGrid(grid) {
     if (track.type === 'brace') return `${BRACE_EM}em`;
     return trackFor(track.type, track.em);
   }).join(' ');
+}
+
+// Couplets affichés : null = tous ; un identifiant = un seul couplet.
+function displayedCoupletIds(partition, selectedCouplet) {
+  if (selectedCouplet != null) return [Number(selectedCouplet)];
+  const ids = [...new Set((partition.lyrics?.couplets ?? [])
+    .map((couplet) => Number(couplet.id))
+    .filter(Number.isFinite))].sort((a, b) => a - b);
+  return ids.length ? ids : [1];
+}
+
+// Dans un groupe de voix, une seule voix porte la ligne de chaque couplet.
+// Si plusieurs voix contiennent un texte dans le même groupe, la première
+// selon l'ordre musical est retenue, comme pour les paroles communes.
+function coupletOwnerForGroup(partition, group, coupletId) {
+  const records = (partition.lyrics?.couplets ?? [])
+    .filter((couplet) => Number(couplet.id) === Number(coupletId));
+  return group.voices.find((voiceId) => records.some((couplet) =>
+    couplet.voice === voiceId && (couplet.entries ?? []).some((entry) =>
+      String(entry.text ?? '').trim() || String(entry.secondPassText ?? '').trim()
+    )
+  )) ?? group.owner;
 }
 
 // Une variante vide signifie qu'aucune parole n'est chantée à cet endroit
