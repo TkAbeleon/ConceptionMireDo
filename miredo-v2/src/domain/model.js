@@ -318,7 +318,10 @@ export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
   const pickupMeasure = partition.measures[0];
   if (pickupMeasure?.isPickup && partition.measures.length > 1) {
     const pickupAt = pickupPositionValue(pickupMeasure);
-    const sourcePosition = (measure === pickupMeasure ? Math.floor(pickupAt) : 0)
+    const pickupUnitOffset = Math.max(
+      0, Number(pickupMeasure.signature?.numerator ?? 4) - (pickupMeasure.units?.length ?? 0),
+    );
+    const sourcePosition = (measure === pickupMeasure ? pickupUnitOffset : 0)
       + index + numerator / denominator;
     if (measure === pickupMeasure && sourcePosition < pickupAt - 1e-9) return false;
     if (measure === partition.measures[partition.measures.length - 1]
