@@ -153,7 +153,13 @@ function unitClipWindow(partition, measureIndex, unitIndex) {
   const whole = Math.floor(pickupAt);
   const fraction = pickupAt - whole;
   if (fraction <= 1e-9) return [0, 1];
-  if (measureIndex === 0 && unitIndex === 0) return [fraction, 1];
+  if (measureIndex === 0) {
+    const signatureUnits = Number(first.signature?.numerator ?? 4);
+    const sourceStartUnit = Math.max(0, signatureUnits - first.units.length);
+    const firstPartialUnit = whole - sourceStartUnit;
+    if (unitIndex < firstPartialUnit) return [0, 0];
+    if (unitIndex === firstPartialUnit) return [fraction, 1];
+  }
   if (measureIndex === partition.measures.length - 1 && unitIndex === whole) return [0, fraction];
   return [0, 1];
 }
