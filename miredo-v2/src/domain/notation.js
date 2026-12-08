@@ -429,9 +429,11 @@ export function rebuildPartitionFromNotation(partition) {
     const prior = previousMeasures[measureIndex];
     const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
     const expectedUnits = Number(signature.numerator) || 4;
-    const pickupExpectedUnits = measureIndex === 0 && prior?.isPickup
-      ? Math.max(1, expectedUnits - pickupUnitOffset)
-      : expectedUnits;
+    const pickupExpectedUnits = priorPickup && measureIndex === 0
+      ? Math.max(1, Math.ceil(expectedUnits - pickupPosition))
+      : priorPickup && measureIndex === measureCount - 1
+        ? Math.max(1, Math.ceil(pickupPosition))
+        : expectedUnits;
     const counts = partition.voices.map((voice) => ({
       voice,
       units: parsedVoices.get(voice.id)?.[measureIndex]?.units.length ?? 0,
