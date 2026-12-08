@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { createPartition, hydrate, serialize, setDaCapo, setLyric, lyricAt } from '../src/domain/model.js';
+import { createPartition, hydrate, serialize, setDaCapo, setLyric, lyricAt, setPickup, pickupPositionValue } from '../src/domain/model.js';
 import { rebuildPartitionFromNotation } from '../src/domain/notation.js';
 import { buildTimeline, coordinateFromCode, midiToFrequency, referenceOffset, referencePorteeOffset } from '../src/domain/timeline.js';
 
@@ -11,6 +11,51 @@ import { buildTimeline, coordinateFromCode, midiToFrequency, referenceOffset, re
 function isolateSoprano(partition) {
   for (const voice of partition.voices) partition.sourceByVoice[voice.id] = '';
 }
+
+test('anacrouse fractionnaire et compensation de la dernière mesure : 3/4 à 2,5 unités', () => {
+  const partition = createPartition();
+  partition.metadata.timeSignature = { numerator: 3, denominator: 4 };
+  partition.measures[0].signature = { numerator: 3, denominator: 4, display: '3/4' };
+  for (const voice of partition.voices) partition.sourceByVoice[voice.id] = '';
+  // La mesure 0 ne contient que l'unité 3 : le point initial représente
+  // le premier demi-temps silencieux, puis la note commence à 2,5.
+  partition.sourceByVoice.soprano = '|:.d|d:d:d|d:d:d.|';
+  assert.equal(setPickup(partition, true, '2.5'), true);
+  rebuildPartitionFromNotation(partition);
+
+  assert.equal(partition.measures.length, 3);
+  assert.equal(partition.measures[0].units.length, 1);
+  assert.equal(partition.measures[2].units.length, 3);
+  assert.equal(pickupPositionValue(partition.measures[0]), 2.5);
+  assert.deepEqual(
+    partition.diagnostics.filter((item) => item.severity === 'error'),
+    [],
+  );
+
+  const timeline = buildTimeline(partition);
+  assert.equal(timeline.measureStarts[0].beats, 0.5);
+  assert.equal(timeline.measureStarts[1].beats, 3);
+  assert.equal(timeline.measureStarts[2].beats, 2.5);
+  assert.equal(timeline.measureStarts[1].startBeats, 0.5);
+  assert.equal(timeline.measureStarts[2].startBeats, 3.5);
+  assert.equal(timeline.totalBeats, 6);
+
+  const pickupNote = timeline.notes.find((note) => note.measureIndex === 0);
+  assert.equal(pickupNote.startBeats, 0);
+  assert.equal(pickupNote.durationBeats, 0.5);
+
+  const lastMeasureThirdUnit = timeline.notes.find((note) => note.measureIndex === 2 && note.unitIndex === 2);
+  assert.ok(lastMeasureThirdUnit);
+  assert.equal(lastMeasureThirdUnit.startBeats, 5.5);
+  assert.equal(lastMeasureThirdUnit.durationBeats, 0.5);
+  assert.equal(timeline.notes.some((note) => note.startBeats >= 6), false);
+
+  const reopened = hydrate(serialize(partition));
+  assert.equal(reopened.measures[0].pickupPosition, '5/2');
+  assert.equal(pickupPositionValue(reopened.measures[0]), 2.5);
+  const reopenedTimeline = buildTimeline(reopened);
+  assert.equal(reopenedTimeline.totalBeats, 6);
+});
 
 test('place la valeur 0 de l’axe sur MIDI 60 selon la référence déclarée', () => {
   assert.equal(referenceOffset('C'), 0);
