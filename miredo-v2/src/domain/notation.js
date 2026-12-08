@@ -424,7 +424,6 @@ export function rebuildPartitionFromNotation(partition) {
       ? Number(pickupRaw.split('/')[0]) / Number(pickupRaw.split('/')[1])
       : Number(pickupRaw))
     : 0;
-  const pickupUnitOffset = priorPickup ? Math.floor(pickupPosition) : 0;
   for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
     const prior = previousMeasures[measureIndex];
     const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
@@ -449,7 +448,7 @@ export function rebuildPartitionFromNotation(partition) {
         voiceId: item.voiceId === `Mesure ${measureIndex}`
           ? `Mesure ${displayMeasureNumber(measureIndex)}` : item.voiceId,
         severity: 'error',
-        message: `Signature ${signature.display ?? `${signature.numerator}/${signature.denominator}`} : ${item.units} unité${item.units === 1 ? '' : 's'} trouvée${item.units === 1 ? '' : 's'}, ${expectedUnits} attendues.`,
+        message: `Signature ${signature.display ?? `${signature.numerator}/${signature.denominator}`} : ${item.units} unité${item.units === 1 ? '' : 's'} trouvée${item.units === 1 ? '' : 's'}, ${allowedUnits} attendues.`,
       });
     }
   }
