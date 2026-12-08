@@ -90,16 +90,6 @@ test('trois lignes de paroles sont affichées pour quatre voix musicales', () =>
   const partition = withLyricsEverywhere('partial', { independent: ['soprano', 'alto'] });
   const { html } = render(partition, 1400, { mode: 'edit', editMode: 'lyrics' });
   const firstSystem = html.split('<article').slice(1)[0];
-  const lyricRows = [...firstSystem.matchAll(/class="notation-voice-label lyric-label[^\"]*" style="grid-column:1;grid-row:(\\d+)"/g)];
-  assert.equal(lyricRows.length, 3);
-  const lyricCells = [...firstSystem.matchAll(/data-lyric-unit=""/g)];
-  assert.ok(lyricCells.length >= 12, 'chaque ligne offre des cellules éditables dans les unités visibles');
-});
-
-test('trois lignes de paroles sont affichées pour quatre voix musicales', () => {
-  const partition = withLyricsEverywhere('partial', { independent: ['soprano', 'alto'] });
-  const { html } = render(partition, 1400, { mode: 'edit', editMode: 'lyrics' });
-  const firstSystem = html.split('<article').slice(1)[0];
   const lyricRows = firstSystem.match(/class="notation-voice-label lyric-label/g) ?? [];
   assert.equal(lyricRows.length, 3);
   const lyricCells = firstSystem.match(/data-lyric-unit=""/g) ?? [];
