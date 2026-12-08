@@ -157,19 +157,49 @@ export function removeMeasure(partition, index) {
   }
 }
 
-export function setPickup(partition, enabled) {
+function parsePickupPosition(value) {
+  const raw = String(value ?? '').trim().replace(',', '.');
+  let numerator;
+  let denominator;
+  if (/^\d+\s*\/\s*\d+$/.test(raw)) {
+    [numerator, denominator] = raw.split('/').map((part) => Number(part.trim()));
+  } else if (/^\d+(?:\.\d+)?$/.test(raw)) {
+    const decimals = raw.split('.')[1]?.length ?? 0;
+    denominator = 10 ** decimals;
+    numerator = Math.round(Number(raw) * denominator);
+  } else return null;
+  if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator) || denominator <= 0) return null;
+  const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a) || 1;
+  const divisor = gcd(numerator, denominator);
+  return { numerator: numerator / divisor, denominator: denominator / divisor };
+}
+
+export function pickupPositionValue(measure) {
+  if (!measure?.isPickup) return 0;
+  const parsed = parsePickupPosition(measure.pickupPosition);
+  if (parsed) return parsed.numerator / parsed.denominator;
+  return Math.max(0, Number(measure.signature?.numerator ?? 4) - (measure.units?.length ?? 0));
+}
+
+export function setPickup(partition, enabled, position = null) {
   const first = partition.measures[0];
-  if (!first) return;
-  first.isPickup = Boolean(enabled);
-  if (enabled && first.units.length > 1) {
-    const unitCount = Math.max(1, Math.floor(Number(first.signature?.numerator ?? 4) / 2));
-    first.units = first.units.slice(0, unitCount);
+  if (!first) return false;
+  if (!enabled) {
+    first.isPickup = false;
+    delete first.pickupPosition;
+    return true;
   }
-  for (const voice of partition.voices) {
-    const source = partition.sourceByVoice[voice.id] ?? '';
-    const parsed = (source.match(/\|/g) ?? []).length;
-    if (enabled && parsed === 0) partition.sourceByVoice[voice.id] = `|${source.replace(/^\|/, '')}`;
-  }
+
+  const numerator = Number(first.signature?.numerator ?? partition.metadata?.timeSignature?.numerator ?? 4);
+  const fallback = first.pickupPosition ?? String(Math.max(0, numerator - 0.5));
+  const parsed = parsePickupPosition(position == null || String(position).trim() === '' ? fallback : position);
+  if (!parsed) return false;
+  const value = parsed.numerator / parsed.denominator;
+  if (!(value > 0 && value < numerator)) return false;
+
+  first.isPickup = true;
+  first.pickupPosition = `${parsed.numerator}/${parsed.denominator}`;
+  return true;
 }
 
 export function setVoiceProperties(partition, voiceId, properties) {
@@ -308,7 +338,7 @@ export function measureDisplayNumber(partition, arrayIndex) {
 
 export function unitDisplayNumber(measure, unitIndex) {
   const pickupOffset = measure?.isPickup
-    ? Math.max(0, Number(measure.signature?.numerator) - (measure.units?.length ?? 0))
+    ? Math.floor(pickupPositionValue(measure))
     : 0;
   return pickupOffset + Number(unitIndex) + 1;
 }
@@ -324,7 +354,9 @@ export function serialize(partition) {
         voices: partition.voices,
         notation: { sourceByVoice: partition.sourceByVoice },
         measures: partition.measures.map((measure) => ({
-          id: measure.id, index: measure.index, isPickup: measure.isPickup === true, signature: measure.signature,
+          id: measure.id, index: measure.index, isPickup: measure.isPickup === true,
+          ...(measure.isPickup ? { pickupPosition: measure.pickupPosition ?? `${Math.max(0, Number(measure.signature?.numerator ?? 4) - (measure.units?.length ?? 0))}/1` } : {}),
+          signature: measure.signature,
           leadingColon: measure.leadingColon ?? false,
           syntheticLeadingColon: measure.syntheticLeadingColon ?? false,
           syntheticLeadingColonByVoice: structuredClone(measure.syntheticLeadingColonByVoice ?? {}),
@@ -362,6 +394,7 @@ export function hydrate(json) {
       id,
       index: measureIndex + 1,
       isPickup: measure.isPickup === true,
+      pickupPosition: measure.pickupPosition ?? null,
       endBar: measure.endBar ?? (measure.sectionInfo?.barline === 'double' ? '||' : measure.sectionInfo?.barline === 'final' ? 'final' : '|'),
       units: measure.units.map((unit, unitIndex) => ({ ...unit, index: unitIndex, voices: Object.fromEntries(Object.entries(unit.voices).map(([voiceId, events]) => [
         voiceId,
@@ -537,6 +570,7 @@ function legacyMeasureToUnits(measure, measureIndex, voices, id) {
     id,
     index: measureIndex + 1,
     isPickup: measure.isPickup === true,
+    pickupPosition: measure.pickupPosition ?? null,
     units,
     endBar,
   };
