@@ -58,9 +58,11 @@ La création ajoute un nouvel identifiant de couplet pour les voix de la partiti
 
 ## Couplets alignés sous la notation
 
-Dans le mode **« Tous sous les notes »** (`lyrics.mode: "under_notes"`), tous les couplets sont affichés simultanément sous la notation musicale : une ligne numérotée par couplet (1, 2, 3…), avec une cellule de texte par unité musicale. Les colonnes des paroles sont les mêmes que celles des notes ; la musique n'est ni répétée ni dupliquée.
+Tous les couplets sont affichés simultanément sous la notation musicale, quel que soit le mode d'édition ou de présentation : une ligne numérotée par couplet (1, 2, 3…), avec une cellule de texte par unité musicale. Les colonnes des paroles sont les mêmes que celles des notes ; la musique n'est ni répétée ni dupliquée. Le rendu normal et le visualiseur en lecture seule suivent la même règle.
 
 En mode Édition des paroles, chaque ligne reste directement éditable. Chaque cellule porte son identifiant de couplet et conserve ainsi le texte dans le bon couplet, la bonne voix, la bonne mesure et la bonne unité. La largeur des unités tient compte des syllabes de tous les couplets affichés. Le sélecteur **Couplet actif** de l'inspecteur reste disponible pour la saisie depuis une note sélectionnée.
+
+Les barres de mesure et l'accolade du système s'arrêtent à la dernière portée musicale. En SATB, leur limite inférieure est la portée de Basse ; les lignes de paroles placées dessous ne les prolongent pas.
 
 ## Modes de paroles : commune, propre à certaines voix, propre à toutes
 
