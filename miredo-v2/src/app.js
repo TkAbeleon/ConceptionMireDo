@@ -10,7 +10,7 @@ import { REFERENCES } from './domain/pitch.js';
 import {
   addCouplet, addModulation, addVoice, eventAt, lyricAt, removeCouplet,
   removeVoice, setLyric, setMelisma, createPartition, measureDisplayNumber, unitDisplayNumber,
-  removeMeasure, setPickup, setVoiceProperties, setLyricPresentation, setNotationDisposition,
+  removeMeasure, setPickup, pickupPositionValue, setVoiceProperties, setLyricPresentation, setNotationDisposition,
   addInformation, setDaCapo, removeDaCapo, daCapoAt, serialize,
 } from './domain/model.js';
 import {
@@ -73,6 +73,12 @@ function initializeControls() {
   $('#show-modulation-bar').checked = partition.layout?.barline?.showModulation !== false;
   $('#show-phrase-bars').checked = partition.layout?.barline?.showPhraseBars !== false;
   $('#pickup-check').checked = partition.measures[0]?.isPickup === true;
+  const firstMeasure = partition.measures[0];
+  const pickupNumerator = Number(firstMeasure?.signature?.numerator ?? signature.numerator ?? 4);
+  $('#pickup-position').value = firstMeasure?.isPickup
+    ? String(pickupPositionValue(firstMeasure))
+    : String(Math.max(0.1, pickupNumerator - 0.5));
+  syncPickupControls();
   $('#notation-disposition').value = partition.layout?.notationDisposition === 'linear' ? 'linear' : 'default';
   $('#lyric-mode').value = partition.lyrics?.mode ?? 'under_notes';
   renderAll();
@@ -715,8 +721,33 @@ function updateSignature() {
   changed();
 }
 
+function syncPickupControls() {
+  $('#pickup-position-row').hidden = !$('#pickup-check').checked;
+}
+
 $('#pickup-check').addEventListener('change', (event) => {
-  setPickup(partition, event.target.checked);
+  const enabled = event.target.checked;
+  if (!setPickup(partition, enabled, $('#pickup-position').value)) {
+    event.target.checked = false;
+    syncPickupControls();
+    elements.message.textContent = 'Position d’anacrouse invalide. Elle doit être supérieure à 0 et inférieure au nombre d’unités de la mesure.';
+    return;
+  }
+  syncPickupControls();
+  if (enabled) $('#pickup-position').value = String(pickupPositionValue(partition.measures[0]));
+  rebuildPartitionFromNotation(partition);
+  renderAll();
+  changed();
+});
+
+$('#pickup-position').addEventListener('change', (event) => {
+  if (!$('#pickup-check').checked) return;
+  if (!setPickup(partition, true, event.target.value)) {
+    event.target.value = String(pickupPositionValue(partition.measures[0]));
+    elements.message.textContent = 'Position invalide. Utilisez une valeur telle que 2.5 ou une fraction telle que 5/2, strictement comprise entre 0 et le nombre d’unités de la mesure.';
+    return;
+  }
+  event.target.value = String(pickupPositionValue(partition.measures[0]));
   rebuildPartitionFromNotation(partition);
   renderAll();
   changed();
