@@ -9,10 +9,10 @@ import { renderScore, scoreFontSize, voiceAbbreviation } from '../src/ui/render.
 
 const sample = () => hydrate(JSON.parse(fs.readFileSync(new URL('../partition-446.mrd', import.meta.url), 'utf8')));
 
-function render(partition, width, dataset = {}) {
+function render(partition, width, dataset = {}, couplet = 1) {
   const props = {};
   const score = { dataset: { mode: 'render', ...dataset }, clientWidth: width, innerHTML: '', style: { setProperty: (k, v) => { props[k] = v; } } };
-  renderScore(partition, null, { score, summary: {}, modulationMeasure: {} }, 1);
+  renderScore(partition, null, { score, summary: {}, modulationMeasure: {} }, couplet);
   return { html: score.innerHTML, score, props };
 }
 
@@ -94,6 +94,22 @@ test('trois lignes de paroles sont affichées pour quatre voix musicales', () =>
   assert.equal(lyricRows.length, 3);
   const lyricCells = firstSystem.match(/data-lyric-unit=""/g) ?? [];
   assert.ok(lyricCells.length >= 12, 'chaque ligne offre des cellules éditables dans les unités visibles');
+});
+
+test('trois couplets sont affichés simultanément sous les mêmes unités musicales', () => {
+  const partition = sample();
+  partition.lyrics.couplets = [];
+  for (const id of [1, 2, 3]) {
+    for (let unit = 0; unit < 4; unit += 1) {
+      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, `c${id}-u${unit + 1}`, id);
+    }
+  }
+  const { html } = render(partition, 1400, { mode: 'edit', editMode: 'lyrics' }, null);
+  const firstSystem = html.split('<article').slice(1)[0];
+  assert.equal((firstSystem.match(/class="notation-voice-label lyric-label lyric-couplet-label/g) ?? []).length, 3);
+  assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\\d+)"/g)].map((match) => match[1]), ['1', '2', '3']);
+  assert.equal((firstSystem.match(/data-lyric-unit="" data-couplet="/g) ?? []).length, 12);
+  for (const id of [1, 2, 3]) assert.match(firstSystem, new RegExp(`data-couplet="${id}"[^>]*>c${id}-u1<`));
 });
 
 test('le texte d\u2019une ligne commune se saisit sous la voix propriétaire', () => {
