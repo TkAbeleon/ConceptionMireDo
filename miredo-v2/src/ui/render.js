@@ -128,6 +128,7 @@ function unitContentEm(partition, measure, unitIndex, context, layout) {
   const [clipStart, clipEnd] = mode === 'render'
     ? unitClipWindow(partition, measureIndex, unitIndex)
     : [0, 1];
+  if (clipEnd <= clipStart) return 0;
   const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
   const notes = Math.max(0, ...partition.voices.map((voice, voiceIndex) => {
     let extra = 0;
@@ -154,15 +155,23 @@ function unitClipWindow(partition, measureIndex, unitIndex) {
   const pickupAt = pickupPositionValue(first);
   const whole = Math.floor(pickupAt);
   const fraction = pickupAt - whole;
-  if (fraction <= 1e-9) return [0, 1];
+
   if (measureIndex === 0) {
     const signatureUnits = Number(first.signature?.numerator ?? 4);
     const sourceStartUnit = Math.max(0, signatureUnits - first.units.length);
     const firstPartialUnit = whole - sourceStartUnit;
     if (unitIndex < firstPartialUnit) return [0, 0];
-    if (unitIndex === firstPartialUnit) return [fraction, 1];
+    if (fraction > 1e-9 && unitIndex === firstPartialUnit) return [fraction, 1];
   }
-  if (measureIndex === partition.measures.length - 1 && unitIndex === whole) return [0, fraction];
+
+  if (measureIndex === partition.measures.length - 1) {
+    if (fraction > 1e-9) {
+      if (unitIndex > whole) return [0, 0];
+      if (unitIndex === whole) return [0, fraction];
+    } else if (unitIndex >= whole) {
+      return [0, 0];
+    }
+  }
   return [0, 1];
 }
 
