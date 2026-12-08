@@ -440,6 +440,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     });
   };
 
+  let lastMusicVoiceRow = 0;
   partition.voices.forEach((voice) => {
     addCell(
       `notation-voice-label${context.showNames ? '' : ' no-name'}`,
@@ -508,6 +509,8 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
       });
     });
     row += 1;
+    // Mémorise la dernière rangée musicale avant d'ajouter les paroles placées dessous.
+    lastMusicVoiceRow = row - 1;
 
     // Paroles communes à un groupe de voix : sous la dernière voix du groupe
     // (sous la basse, ou entre l'alto et le ténor) ; paroles propres : sous la voix.
@@ -545,12 +548,14 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     );
   }
 
-  // Les grandes barres sont une seule cellule verticale partagée par toutes les lignes.
+  // Les grandes barres traversent les portées musicales et s'arrêtent à
+  // la dernière voix. Les couplets affichés sous la musique ne les prolongent pas.
+  const musicRowsEnd = Math.max(2, lastMusicVoiceRow + 1);
   columns.forEach((column, index) => {
     if (column.type !== 'bar') return;
     const col = gridColumn(index + 1);
     cells.push(
-`<div class="notation-major-bar ${column.double ? 'is-double' : ''} ${column.compensatingFinal ? 'is-compensating-end' : ''}" style="grid-column:${col};grid-row:1 / ${rowCount + 1}" ${column.compensatingFinal ? 'title="Fin de mesure raccourcie par compensation de l’anacrouse"' : 'aria-hidden="true"'}><i></i>${column.double ? '<i></i>' : ''}</div>`
+`<div class="notation-major-bar ${column.double ? 'is-double' : ''} ${column.compensatingFinal ? 'is-compensating-end' : ''}" style="grid-column:${col};grid-row:1 / ${musicRowsEnd}" ${column.compensatingFinal ? 'title="Fin de mesure raccourcie par compensation de l’anacrouse"' : 'aria-hidden="true"'}><i></i>${column.double ? '<i></i>' : ''}</div>`
     );
   });
 
@@ -639,10 +644,7 @@ function displayedCoupletIds(partition, selectedCouplet) {
   const ids = [...new Set((partition.lyrics?.couplets ?? [])
     .map((couplet) => Number(couplet.id))
     .filter(Number.isFinite))].sort((a, b) => a - b);
-  if (!ids.length) return [1];
-  // Le mode demandé par l'utilisateur : tous les couplets sous les notes.
-  // Les autres présentations historiques gardent leur sélection active.
-  return partition.lyrics?.mode === 'under_notes' ? ids : [ids[0]];
+  return ids.length ? ids : [1];
 }
 
 // Dans un groupe de voix, une seule voix porte la ligne de chaque couplet.
