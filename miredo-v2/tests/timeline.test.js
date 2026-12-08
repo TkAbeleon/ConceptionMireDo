@@ -19,16 +19,16 @@ test('anacrouse fractionnaire et compensation de la dernière mesure : 3/4 à 2,
   // Les trois autres voix conservent les mêmes mesures, entièrement en silence.
   for (const voice of partition.voices) {
     partition.sourceByVoice[voice.id] = voice.id === 'soprano'
-      ? '|:.d|d:d:d|d:d:d.|'
-      : '|:.|:::|:::|';
+      ? '|:.d:d|d:d:d|d:d:d.|'
+      : '|:.:.|:::|:::|';
   }
-  // La mesure 0 ne contient que l'unité 3 : le point initial représente
-  // le premier demi-temps silencieux, puis la note commence à 2,5.
+  // La mesure 0 conserve le suffixe d'unités de la mesure théorique.
+  // À 2,5, la coupure tombe au milieu de sa dernière unité.
   assert.equal(setPickup(partition, true, '2.5'), true);
   rebuildPartitionFromNotation(partition);
 
   assert.equal(partition.measures.length, 3);
-  assert.equal(partition.measures[0].units.length, 1);
+  assert.equal(partition.measures[0].units.length, 2);
   assert.equal(partition.measures[2].units.length, 3);
   assert.equal(pickupPositionValue(partition.measures[0]), 2.5);
   assert.deepEqual(
@@ -45,6 +45,7 @@ test('anacrouse fractionnaire et compensation de la dernière mesure : 3/4 à 2,
   assert.equal(timeline.totalBeats, 6);
 
   const pickupNote = timeline.notes.find((note) => note.measureIndex === 0);
+  assert.equal(pickupNote.unitIndex, 1);
   assert.equal(pickupNote.startBeats, 0);
   assert.equal(pickupNote.durationBeats, 0.5);
 
@@ -57,7 +58,7 @@ test('anacrouse fractionnaire et compensation de la dernière mesure : 3/4 à 2,
   // Le premier D.C. audible est à 2,5 unités : une position située avant
   // l'anacrouse est refusée et le D.C. au départ réel vaut le temps zéro.
   assert.equal(setDaCapo(partition, partition.measures[0].id, 0, '0/1'), false);
-  assert.equal(setDaCapo(partition, partition.measures[0].id, 0, '1/2'), true);
+  assert.equal(setDaCapo(partition, partition.measures[0].id, 1, '1/2'), true);
   assert.equal(buildTimeline(partition).daCapoBeat, 0);
 
   const reopened = hydrate(serialize(partition));
