@@ -240,7 +240,7 @@ test('les barres et l’accolade s’arrêtent à la dernière voix, même avec 
   partition.lyrics.couplets = [];
   for (const id of [1, 2, 3]) {
     for (let unit = 0; unit < 4; unit += 1) {
-      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, \`c\${id}-u\${unit + 1}\`, id);
+      setLyric(partition, { measureIndex: 0, unitIndex: unit, voiceId: 'soprano' }, `c${id}-u${unit + 1}`, id);
     }
   }
   const html = render(partition, 1400, { voiceNames: 'show' }, null).html;
