@@ -52,8 +52,8 @@ test('le rendu coupe le silence avant l’anacrouse et le contenu après la fin 
   partition.measures[0].signature = { numerator: 3, denominator: 4, display: '3/4' };
   for (const voice of partition.voices) {
     partition.sourceByVoice[voice.id] = voice.id === 'soprano'
-      ? '|:.d|d:d:d|d:d:d.|'
-      : '|:.|:::|:::|';
+      ? '|:.d:d|d:d:d|d:d:d.|'
+      : '|:.:.|:::|:::|';
   }
   assert.equal(setPickup(partition, true, '2.5'), true);
   rebuildPartitionFromNotation(partition);
