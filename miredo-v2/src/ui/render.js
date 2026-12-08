@@ -140,8 +140,10 @@ function unitContentEm(partition, measure, unitIndex, context, layout) {
     return base ? base + extra : extra;
   }));
   // Les deux passages (D.C.) comptent : la mise en page ne bouge pas quand on bascule.
-  const lyrics = Math.max(0, ...layout.groups.flatMap((group) => [1, 2].map((pass) =>
-    lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, pass)))));
+  const lyrics = clipEnd > clipStart
+    ? Math.max(0, ...layout.groups.flatMap((group) => [1, 2].map((pass) =>
+      lyricEm(lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, pass)))))
+    : 0;
   const minimum = minUnitEm(mode) * (mode === 'render' ? clipEnd - clipStart : 1);
   return Math.max(minimum, notes, lyrics);
 }
@@ -371,7 +373,12 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       measure.units.forEach((unit, unitIndex) => {
-        const text = lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, context.selectedLyricPass);
+        const [clipStart, clipEnd] = mode === 'render'
+          ? unitClipWindow(partition, start + localMeasure, unitIndex)
+          : [0, 1];
+        const text = clipEnd > clipStart
+          ? lyricTextAt(partition, group.owner, selectedCouplet, measure.index, unitIndex + 1, context.selectedLyricPass)
+          : '';
         const editingClass = lyricsEditing ? ' is-editing' : '';
         const content = lyricsEditing
           ? `<span class="notation-edit-lyric" contenteditable="true" spellcheck="false" role="textbox"
@@ -466,10 +473,15 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       measure.units.forEach((unit, unitIndex) => {
-        const text = informationItems
-          .filter((item) => item.measureId === measure.id && Number(item.unitIndex ?? 0) === unitIndex)
-          .map((item) => `${item.family === 'dynamic' ? item.value.text : item.value.text}`)
-          .join(' · ');
+        const [clipStart, clipEnd] = mode === 'render'
+          ? unitClipWindow(partition, start + localMeasure, unitIndex)
+          : [0, 1];
+        const text = clipEnd > clipStart
+          ? informationItems
+            .filter((item) => item.measureId === measure.id && Number(item.unitIndex ?? 0) === unitIndex)
+            .map((item) => `${item.family === 'dynamic' ? item.value.text : item.value.text}`)
+            .join(' · ')
+          : '';
         addCell('notation-lyric-cell information-mark', gridColumn(map.units[unitIndex]), html(text));
       });
     });
