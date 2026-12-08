@@ -87,6 +87,17 @@
       </section>
 
       <aside class="inspector-column" aria-label="Propriétés de la position sélectionnée">
+        <section class="inspector-card card couplet-card">
+          <div class="inspector-heading"><div><p class="eyebrow">PAROLES</p><h2>Gestion des couplets</h2></div><span class="key-icon">♪</span></div>
+          <p class="field-help">Choisissez le couplet actif, ajoutez-en un nouveau ou supprimez celui qui est sélectionné. Chaque couplet possède ses propres paroles ; la musique n'est pas dupliquée.</p>
+          <label class="field-label" for="couplet-select">Couplet actif</label>
+          <select id="couplet-select" class="full-select" aria-label="Couplet de paroles"></select>
+          <div class="couplet-actions">
+            <button id="add-couplet" class="button button-small" type="button">＋ Ajouter un nouveau couplet</button>
+            <button id="remove-couplet" class="text-button" type="button" aria-label="Supprimer le couplet sélectionné">Supprimer</button>
+          </div>
+        </section>
+
         <section class="inspector-card card">
           <div class="inspector-heading"><div><p class="eyebrow">INSPECTEUR</p><h2>Position sélectionnée</h2></div><span class="inspect-icon">⌖</span></div>
           <div id="selection-empty" class="selection-empty"><span>⌑</span><b>Aucune position sélectionnée</b><p>En mode Rendu, sélectionnez une note pour saisir la parole de son unité ou son mélisme. En mode Édition, écrivez les paroles directement dans les cellules.</p></div>
@@ -96,7 +107,6 @@
             <label class="check-row"><input id="melisma-check" type="checkbox"><span>Cette note continue la même syllabe</span></label>
             <div class="field-divider"></div>
             <label class="field-label" for="lyric-input">Parole de cette unité</label>
-            <div class="couplet-controls"><select id="couplet-select" aria-label="Couplet de paroles"></select><button id="add-couplet" class="text-button" type="button">＋ Couplet</button><button id="remove-couplet" class="text-button" type="button" aria-label="Supprimer le couplet sélectionné">×</button></div>
             <div id="lyric-pass-row" class="lyric-pass-row" hidden>
               <label class="field-label" for="lyric-pass">Passage du même couplet</label>
               <select id="lyric-pass" class="full-select">
