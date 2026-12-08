@@ -73,7 +73,7 @@ function fractionValue(key) {
 function pickupPosition(measure) {
   if (!measure?.isPickup) return 0;
   const raw = String(measure.pickupPosition ?? '').trim();
-  if (/^\\d+\\s*\\/\\s*\\d+$/.test(raw)) {
+  if (/^\d+\s*\/\s*\d+$/.test(raw)) {
     const [n, d] = raw.split('/').map(Number);
     if (d > 0 && n > 0) return n / d;
   }
