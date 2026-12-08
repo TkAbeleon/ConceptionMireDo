@@ -416,15 +416,27 @@ export function rebuildPartitionFromNotation(partition) {
   }
   const measureCount = Math.max(1, ...[...parsedVoices.values()].map((items) => items.length));
   const displayMeasureNumber = (measureIndex) => previousMeasures[0]?.isPickup === true ? measureIndex : measureIndex + 1;
+  const priorPickup = previousMeasures[0]?.isPickup === true ? previousMeasures[0] : null;
+  const pickupNumerator = Number(priorPickup?.signature?.numerator ?? partition.metadata?.timeSignature?.numerator ?? 4);
+  const pickupRaw = String(priorPickup?.pickupPosition ?? (pickupNumerator - (priorPickup?.units?.length ?? 1)));
+  const pickupPosition = priorPickup
+    ? (/^\d+\s*\/\s*\d+$/.test(pickupRaw)
+      ? Number(pickupRaw.split('/')[0]) / Number(pickupRaw.split('/')[1])
+      : Number(pickupRaw))
+    : 0;
+  const pickupUnitOffset = priorPickup ? Math.floor(pickupPosition) : 0;
   for (let measureIndex = 0; measureIndex < measureCount; measureIndex += 1) {
     const prior = previousMeasures[measureIndex];
     const signature = prior?.signature ?? partition.metadata.timeSignature ?? { numerator: 4, denominator: 4 };
     const expectedUnits = Number(signature.numerator) || 4;
+    const pickupExpectedUnits = measureIndex === 0 && prior?.isPickup
+      ? Math.max(1, expectedUnits - pickupUnitOffset)
+      : expectedUnits;
     const counts = partition.voices.map((voice) => ({
       voice,
       units: parsedVoices.get(voice.id)?.[measureIndex]?.units.length ?? 0,
     }));
-    const allowedUnits = prior?.isPickup ? counts[0]?.units : expectedUnits;
+    const allowedUnits = pickupExpectedUnits;
     const mismatches = counts.filter((item) => item.units !== allowedUnits);
     const sameCount = new Set(mismatches.map((item) => item.units)).size <= 1;
     const entries = sameCount && mismatches.length === counts.length
@@ -507,6 +519,9 @@ export function rebuildPartitionFromNotation(partition) {
       id: prior?.id ?? `${partition.id}:measure:${measureIndex}`,
       index: measureIndex + 1,
       isPickup: Boolean(prior?.isPickup),
+      pickupPosition: measureIndex === 0 && prior?.isPickup
+        ? (prior.pickupPosition ?? `${Math.max(0, Number(signature.numerator) - (prior.units?.length ?? parsedUnitCount))}/1`)
+        : null,
       signature: structuredClone(signature.display ? signature : { ...signature, display: `${signature.numerator}/${signature.denominator}` }),
       units,
       leadingColon: firstParsed?.leadingColon ?? false,
