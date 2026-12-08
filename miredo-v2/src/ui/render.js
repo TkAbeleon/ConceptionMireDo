@@ -86,7 +86,7 @@ export function voiceAbbreviation(name) {
   return text.length <= 2 ? text : text[0].toUpperCase();
 }
 
-export function renderScore(partition, selection, elements, selectedCouplet = 1, selectedLyricPass = 1) {
+export function renderScore(partition, selection, elements, selectedCouplet = null, selectedLyricPass = 1) {
   const { score, summary, modulationMeasure } = elements;
   summary.textContent = `${partition.voices.length} voix · ${partition.measures.length} mesure${partition.measures.length === 1 ? '' : 's'}`;
   modulationMeasure.innerHTML = partition.measures
