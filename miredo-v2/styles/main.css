@@ -130,6 +130,9 @@ button { font: inherit; }
 .remove-voice { border: 0; background: transparent; color: var(--danger); cursor: pointer; font-size: 13px; padding: 0 3px; }
 .lyric-label { min-height: 1.2em; }
 .lyric-label-text { font-weight: 500; color: var(--lyric); font-size: 0.9em; }
+.lyric-couplet-label { justify-content: flex-end; padding-right: 0.45em; }
+.lyric-couplet-number { display: inline-block; min-width: 1.2em; text-align: right; font: 600 0.9em/1 Georgia, "Times New Roman", serif; color: var(--lyric); }
+.score[data-mode="render"] .lyric-couplet-label { background: transparent; }
 
 /* Mode Rendu : libellés abrégés (S, A, T, B), comme sur les partitions. */
 .score[data-mode="render"] .voice-name-full,
