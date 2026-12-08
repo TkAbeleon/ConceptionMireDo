@@ -199,16 +199,24 @@ export function buildTimeline(partition) {
   const daCapoMeasure = measureMeta[daCapoMeasureIndex];
   const daCapoUnitIndex = Number(daCapo?.unitIndex);
   const daCapoPosition = fractionValue(daCapo?.position ?? '0/1');
+  const daCapoSourcePosition = daCapoMeasure
+    ? daCapoMeasure.sourceStartUnit + daCapoUnitIndex + daCapoPosition
+    : NaN;
+  const daCapoBeat = daCapoMeasure
+    ? daCapoMeasure.startBeats
+      + (daCapoSourcePosition - daCapoMeasure.sourceStartOffset) * daCapoMeasure.unitBeats
+    : null;
   const hasDaCapo = Boolean(daCapoMeasure
     && Number.isInteger(daCapoUnitIndex)
     && daCapoUnitIndex >= 0
     && daCapoUnitIndex < daCapoMeasure.unitCount
     && Number.isFinite(daCapoPosition)
     && daCapoPosition >= 0
-    && daCapoPosition < 1);
-  const daCapoBeat = hasDaCapo
-    ? daCapoMeasure.startBeats + (daCapoUnitIndex + daCapoPosition) * daCapoMeasure.unitBeats
-    : null;
+    && daCapoPosition < 1
+    && daCapoSourcePosition >= daCapoMeasure.sourceStartOffset - 1e-9
+    && daCapoSourcePosition <= daCapoMeasure.sourceEndOffset + 1e-9
+    && daCapoBeat >= daCapoMeasure.startBeats - 1e-9
+    && daCapoBeat <= daCapoMeasure.startBeats + daCapoMeasure.beats + 1e-9);
   const playbackTotalBeats = hasDaCapo ? cursor + daCapoBeat : cursor;
   const playbackNotes = hasDaCapo
     ? [
@@ -255,9 +263,14 @@ export function buildTimeline(partition) {
         : storedBpm * quarterLength(item.value?.note);
       const measure = measureMeta[measureIndex];
       const position = fractionValue(item.position ?? '0/1');
-      const startBeats = measure
-        ? measure.startBeats + (Number(item.unitIndex ?? 0) + position) * measure.unitBeats
+      const sourcePosition = measure
+        ? measure.sourceStartUnit + Number(item.unitIndex ?? 0) + position
         : 0;
+      const startBeats = measure
+        ? measure.startBeats + (sourcePosition - measure.sourceStartOffset) * measure.unitBeats
+        : 0;
+      if (measure && (sourcePosition < measure.sourceStartOffset - 1e-9
+        || sourcePosition > measure.sourceEndOffset + 1e-9)) return null;
       return { startBeats, bpm };
     })
     .filter(Boolean)
