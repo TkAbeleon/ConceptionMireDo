@@ -56,6 +56,12 @@ Le panneau **Gestion des couplets** reste visible dans l'inspecteur, même lorsq
 
 La création ajoute un nouvel identifiant de couplet pour les voix de la partition, avec des cellules de paroles vides. Elle ne copie ni les notes ni les paroles des couplets existants. Le couplet nouvellement créé devient immédiatement le couplet actif ; ses paroles se saisissent ensuite dans les cellules de la partition ou dans l'inspecteur lorsqu'une position est sélectionnée.
 
+## Couplets alignés sous la notation
+
+Dans le mode **« Tous sous les notes »** (`lyrics.mode: "under_notes"`), tous les couplets sont affichés simultanément sous la notation musicale : une ligne numérotée par couplet (1, 2, 3…), avec une cellule de texte par unité musicale. Les colonnes des paroles sont les mêmes que celles des notes ; la musique n'est ni répétée ni dupliquée.
+
+En mode Édition des paroles, chaque ligne reste directement éditable. Chaque cellule porte son identifiant de couplet et conserve ainsi le texte dans le bon couplet, la bonne voix, la bonne mesure et la bonne unité. La largeur des unités tient compte des syllabes de tous les couplets affichés. Le sélecteur **Couplet actif** de l'inspecteur reste disponible pour la saisie depuis une note sélectionnée.
+
 ## Modes de paroles : commune, propre à certaines voix, propre à toutes
 
 Règle du dépôt (`02 - Notation Tonic Sol-fa/06 - Voix et portées` §7.1, exigences du format §8) confirmée par les partitions réelles : les paroles peuvent être **communes** ou **propres aux voix**, et une même partition peut combiner les deux selon le passage. Trois modes sont pris en charge :
