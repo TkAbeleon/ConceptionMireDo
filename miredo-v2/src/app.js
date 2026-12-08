@@ -461,11 +461,22 @@ function adjacentLyricCell(cell, direction) {
   return cells[index + direction] ?? null;
 }
 
+function lyricGridRow(cell) {
+  // La cellule éditable est un <span> placé dans la vraie rangée de paroles.
+  // On utilise donc la rangée visuelle de la grille, pas l'index de la voix :
+  // une ligne commune peut représenter plusieurs voix.
+  return Number(cell.closest('.notation-lyric-cell')?.style.gridRow ?? 0);
+}
+
 function adjacentLyricVoiceCell(cell, direction) {
-  const cells = lyricCells().filter((item) =>
-    item.dataset.measure === cell.dataset.measure && item.dataset.unit === cell.dataset.unit
-  );
+  const row = lyricGridRow(cell);
+  const cells = lyricCells()
+    .filter((item) => item.dataset.measure === cell.dataset.measure
+      && item.dataset.unit === cell.dataset.unit
+      && lyricGridRow(item) > 0)
+    .sort((a, b) => lyricGridRow(a) - lyricGridRow(b));
   const index = cells.indexOf(cell);
+  if (index < 0 || lyricGridRow(cells[index]) !== row) return null;
   return cells[index + direction] ?? null;
 }
 
@@ -541,10 +552,9 @@ elements.score.addEventListener('keydown', (event) => {
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
       commitLyricCell(lyricCell);
-      focusCell(verticalVoiceCell(
+      focusCell(adjacentLyricVoiceCell(
         lyricCell,
-        event.key === 'ArrowUp' ? -1 : 1,
-        lyricCells
+        event.key === 'ArrowUp' ? -1 : 1
       ));
     }
     return;
