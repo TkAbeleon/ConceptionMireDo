@@ -1020,7 +1020,7 @@ function openPreview() {
   document.body.classList.add('mrd-preview-active');
   previewViewer = mountMireDoViewer(previewHost, {
     source: serialize(partition),
-    options: { couplet: selectedCouplet, showVoiceNames: false, showBrace: true },
+    options: { couplet: null, showVoiceNames: false, showBrace: true },
   });
   $('#close-preview').focus();
 }
