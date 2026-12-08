@@ -199,8 +199,19 @@ function lyricEm(text) {
 
 function measureWidthEm(partition, measure, context) {
   const layout = resolveLyricLayout(partition, measure.index);
-  const units = measure.units.reduce((sum, unit, index) =>
-    sum + unitContentEm(partition, measure, index, context, layout) + (index < measure.units.length - 1 ? SEP_EM : 0), 0);
+  const measureIndex = partition.measures.indexOf(measure);
+  const units = measure.units.reduce((sum, unit, index) => {
+    const [clipStart, clipEnd] = context.mode === 'render'
+      ? unitClipWindow(partition, measureIndex, index)
+      : [0, 1];
+    if (clipEnd <= clipStart) return sum;
+    const nextVisible = index < measure.units.length - 1
+      && (context.mode !== 'render'
+        || unitClipWindow(partition, measureIndex, index + 1)[1]
+          > unitClipWindow(partition, measureIndex, index + 1)[0]);
+    return sum + unitContentEm(partition, measure, index, context, layout)
+      + (nextVisible ? SEP_EM : 0);
+  }, 0);
   return BAR_EM + units + (hasLeadingSeparator(measure) ? SEP_EM : 0);
 }
 
