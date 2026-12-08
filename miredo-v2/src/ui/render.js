@@ -639,7 +639,10 @@ function displayedCoupletIds(partition, selectedCouplet) {
   const ids = [...new Set((partition.lyrics?.couplets ?? [])
     .map((couplet) => Number(couplet.id))
     .filter(Number.isFinite))].sort((a, b) => a - b);
-  return ids.length ? ids : [1];
+  if (!ids.length) return [1];
+  // Le mode demandé par l'utilisateur : tous les couplets sous les notes.
+  // Les autres présentations historiques gardent leur sélection active.
+  return partition.lyrics?.mode === 'under_notes' ? ids : [ids[0]];
 }
 
 // Dans un groupe de voix, une seule voix porte la ligne de chaque couplet.
