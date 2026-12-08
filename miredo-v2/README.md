@@ -50,6 +50,12 @@ Le rendu s'adapte à la largeur disponible (téléphone, tablette, bureau) et ga
 - **recalcul au redimensionnement** : seulement quand la largeur change (rotation, fenêtre). L'ouverture du clavier d'un téléphone ne casse pas la saisie ; pendant l'édition d'une cellule, le recalcul attend la fin de la saisie ;
 - en mode Édition sur écran étroit, un système trop large défile horizontalement dans son cadre, la page ne défile jamais latéralement.
 
+## Gestion des couplets
+
+Le panneau **Gestion des couplets** reste visible dans l'inspecteur, même lorsqu'aucune note n'est sélectionnée. Il permet de choisir le couplet actif, d'en ajouter un nouveau ou de supprimer le couplet sélectionné. La suppression est désactivée lorsqu'il ne reste qu'un seul couplet.
+
+La création ajoute un nouvel identifiant de couplet pour les voix de la partition, avec des cellules de paroles vides. Elle ne copie ni les notes ni les paroles des couplets existants. Le couplet nouvellement créé devient immédiatement le couplet actif ; ses paroles se saisissent ensuite dans les cellules de la partition ou dans l'inspecteur lorsqu'une position est sélectionnée.
+
 ## Modes de paroles : commune, propre à certaines voix, propre à toutes
 
 Règle du dépôt (`02 - Notation Tonic Sol-fa/06 - Voix et portées` §7.1, exigences du format §8) confirmée par les partitions réelles : les paroles peuvent être **communes** ou **propres aux voix**, et une même partition peut combiner les deux selon le passage. Trois modes sont pris en charge :
