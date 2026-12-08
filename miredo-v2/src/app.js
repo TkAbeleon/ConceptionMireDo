@@ -24,6 +24,7 @@ import {
 import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
 import { createMireDoPlayer } from './services/player.js';
 import { mount as mountMireDoViewer } from './viewer/index.js';
+import { adjacentLyricUnitCell, adjacentLyricVoiceCell } from './ui/lyric-navigation.js';
 
 const $ = (selector) => document.querySelector(selector);
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -451,33 +452,11 @@ function lyricDisplayText(cell) {
   return lyricAt(partition, lyricSelection(cell), selectedCouplet, selectedLyricPass);
 }
 
-function lyricCells() {
-  return [...elements.score.querySelectorAll('[data-lyric-unit]')];
-}
-
+// La navigation suit les rangées réellement affichées dans la partition.
+// Une rangée commune peut être portée par une seule voix propriétaire, et
+// plusieurs rangées peuvent exister pour quatre portées (ou inversement).
 function adjacentLyricCell(cell, direction) {
-  const cells = lyricCells().filter((item) => item.dataset.voice === cell.dataset.voice);
-  const index = cells.indexOf(cell);
-  return cells[index + direction] ?? null;
-}
-
-function lyricGridRow(cell) {
-  // La cellule éditable est un <span> placé dans la vraie rangée de paroles.
-  // On utilise donc la rangée visuelle de la grille, pas l'index de la voix :
-  // une ligne commune peut représenter plusieurs voix.
-  return Number(cell.closest('.notation-lyric-cell')?.style.gridRow ?? 0);
-}
-
-function adjacentLyricVoiceCell(cell, direction) {
-  const row = lyricGridRow(cell);
-  const cells = lyricCells()
-    .filter((item) => item.dataset.measure === cell.dataset.measure
-      && item.dataset.unit === cell.dataset.unit
-      && lyricGridRow(item) > 0)
-    .sort((a, b) => lyricGridRow(a) - lyricGridRow(b));
-  const index = cells.indexOf(cell);
-  if (index < 0 || lyricGridRow(cells[index]) !== row) return null;
-  return cells[index + direction] ?? null;
+  return adjacentLyricUnitCell(cell, direction, elements.score);
 }
 
 function editorCells() {
@@ -552,10 +531,7 @@ elements.score.addEventListener('keydown', (event) => {
     } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
       commitLyricCell(lyricCell);
-      focusCell(adjacentLyricVoiceCell(
-        lyricCell,
-        event.key === 'ArrowUp' ? -1 : 1
-      ));
+      focusCell(adjacentLyricVoiceCell(lyricCell, event.key === 'ArrowUp' ? -1 : 1));
     }
     return;
   }
