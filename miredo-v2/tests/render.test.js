@@ -35,6 +35,16 @@ const withLyricsEverywhere = (mode, extra) => {
   return partition;
 };
 
+test('le rendu signale la mesure 0 et la dernière mesure compensée', () => {
+  const partition = sample();
+  partition.measures[0].isPickup = true;
+  partition.measures[0].pickupPosition = '5/2';
+  const html = render(partition, 1400, { mode: 'edit' }).html;
+  assert.match(html, /anacrouse à 2,5/);
+  assert.match(html, /fin à 2,5/);
+  assert.match(html, /notation-major-bar[^"]*is-compensating-end/);
+});
+
 test('paroles communes sous la basse : une seule ligne de paroles, après la dernière voix', () => {
   const partition = sample();
   assert.deepEqual(rowOrder(render(partition, 1400).html), ['voix', 'voix', 'voix', 'voix', 'paroles']);
