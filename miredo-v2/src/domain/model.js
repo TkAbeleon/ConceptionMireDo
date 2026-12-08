@@ -313,6 +313,18 @@ export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
   const denominator = Number(match[2]);
   if (denominator <= 0 || numerator < 0 || numerator >= denominator) return false;
 
+  // Le D.C. ne peut être placé dans la partie théorique masquée par la levée
+  // ni après la fin raccourcie de la dernière mesure.
+  const pickupMeasure = partition.measures[0];
+  if (pickupMeasure?.isPickup && partition.measures.length > 1) {
+    const pickupAt = pickupPositionValue(pickupMeasure);
+    const sourcePosition = (measure === pickupMeasure ? Math.floor(pickupAt) : 0)
+      + index + numerator / denominator;
+    if (measure === pickupMeasure && sourcePosition < pickupAt - 1e-9) return false;
+    if (measure === partition.measures[partition.measures.length - 1]
+      && sourcePosition > pickupAt + 1e-9) return false;
+  }
+
   partition.annotations = (partition.annotations ?? []).filter((item) => item.type !== 'daCapo');
   partition.annotations.push({
     type: 'daCapo', measureId, unitIndex: index,
