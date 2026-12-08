@@ -590,7 +590,7 @@ elements.score.addEventListener('blur', (event) => {
   const cell = event.target.closest('[data-edit-unit]');
   if (cell) {
     commitUnitCell(cell);
-    renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+    renderScore(partition, selection, elements, null, scorePassForRender());
     return;
   }
   const lyricCell = event.target.closest('[data-lyric-unit]');
@@ -607,7 +607,7 @@ elements.score.addEventListener('click', (event) => {
       measureIndex: Number(note.dataset.measure), unitIndex: Number(note.dataset.unit),
       voiceId: note.dataset.voice, position: note.dataset.position,
     };
-    renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+    renderScore(partition, selection, elements, null, scorePassForRender());
     renderSelection();
     return;
   }
@@ -643,26 +643,26 @@ function hasVoiceContent(voiceId) {
 
 elements.melisma.addEventListener('change', () => {
   setMelisma(partition, selection, elements.melisma.checked);
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   changed();
 });
 
 // La parole saisie ici est écrite dans la cellule de l'unité sélectionnée.
 elements.lyric.addEventListener('input', () => {
   setLyric(partition, lyricSelectionOwner(selection), elements.lyric.value, selectedCouplet, selectedLyricPass);
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   changed();
 });
 
 $('#couplet-select').addEventListener('change', (event) => {
   selectedCouplet = Number(event.target.value);
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   renderSelection();
 });
 
 elements.lyricPass.addEventListener('change', (event) => {
   selectedLyricPass = Number(event.target.value) === 2 ? 2 : 1;
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   renderSelection();
 });
 
@@ -698,7 +698,7 @@ $('#new-file').addEventListener('click', () => {
 });
 $('#reference-tone').addEventListener('change', (event) => {
   partition.metadata.referenceTone = event.target.value;
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   changed();
 });
 $('#time-numerator').addEventListener('change', updateSignature);
@@ -855,7 +855,7 @@ elements.daCapoRemove.addEventListener('click', () => {
 
 $('#set-modulation').addEventListener('click', () => {
   addModulation(partition, elements.modulationMeasure.value, Number(elements.modulationUnit.value), $('#modulation-tone').value);
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   renderModulations();
   changed();
 });
@@ -866,7 +866,7 @@ elements.modulationList.addEventListener('click', (event) => {
   partition.annotations = partition.annotations
     .filter((item) => !(item.type === 'modulation' && item.measureId === button.dataset.clearModulation
       && Number(item.unitIndex ?? 0) === Number(button.dataset.clearUnit)));
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   renderModulations();
   changed();
 });
@@ -909,7 +909,7 @@ function setMode(mode) {
     : editingLyrics
       ? 'Mode paroles : Tab et droite passent à l’unité suivante ; gauche à la précédente ; haut/bas passent à la ligne de paroles précédente/suivante.'
       : 'Rendu Sol-fa : notes, silences, prolongations, graphies originales et paroles alignées sous chaque unité.';
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
 }
 $('#mode-render').addEventListener('click', () => setMode('render'));
 $('#mode-edit-notes').addEventListener('click', () => setMode('notes'));
@@ -919,7 +919,7 @@ elements.bracket.addEventListener('change', () => {
   partition.layout ??= {};
   partition.layout.barline ??= {};
   partition.layout.barline.showBracket = elements.bracket.checked;
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   changed();
 });
 
@@ -927,7 +927,7 @@ $('#show-modulation-bar').addEventListener('change', (event) => {
   partition.layout ??= {};
   partition.layout.barline ??= {};
   partition.layout.barline.showModulation = event.target.checked;
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   changed();
 });
 
@@ -935,7 +935,7 @@ $('#show-phrase-bars').addEventListener('change', (event) => {
   partition.layout ??= {};
   partition.layout.barline ??= {};
   partition.layout.barline.showPhraseBars = event.target.checked;
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
   changed();
 });
 
@@ -1063,7 +1063,7 @@ function applyResponsiveLayout() {
   if (scoreIsBeingEdited()) { resizePending = true; return; }
   lastScoreWidth = width;
   resizePending = false;
-  renderScore(partition, selection, elements, selectedCouplet, scorePassForRender());
+  renderScore(partition, selection, elements, null, scorePassForRender());
 }
 
 function scheduleResponsiveLayout() {
