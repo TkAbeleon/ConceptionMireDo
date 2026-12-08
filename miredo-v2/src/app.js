@@ -131,6 +131,7 @@ function renderCoupletSelect() {
   if (!ids.includes(selectedCouplet)) selectedCouplet = ids[0] ?? 1;
   $('#couplet-select').innerHTML = ids.map((id) =>
     `<option value="${id}" ${id === selectedCouplet ? 'selected' : ''}>Couplet ${id}</option>`).join('');
+  $('#remove-couplet').disabled = ids.length <= 1;
 }
 
 /**
