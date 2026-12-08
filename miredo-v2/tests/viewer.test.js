@@ -75,7 +75,7 @@ test('le visualiseur lecture seule affiche tous les couplets sous les notes dans
     }
     const html=render(p,true,1,false,null);
     const firstSystem=html.split('<article').slice(1)[0];
-    assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\\d+)"/g)].map(match=>match[1]),['1','2','3'],presentation);
+    assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\d+)"/g)].map(match=>match[1]),['1','2','3'],presentation);
     for(const id of [1,2,3]) assert.ok(firstSystem.includes(`viewer-${presentation}-c${id}-u1`));
     assert.doesNotMatch(html,/contenteditable="true"/);
   }
