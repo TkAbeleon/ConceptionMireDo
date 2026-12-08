@@ -309,3 +309,10 @@ body.mrd-preview-active { overflow: hidden; }
   font: inherit; font-variant-numeric: tabular-nums;
 }
 .pickup-position-help { color: var(--ink-soft); font-size: 10px; }
+
+
+/* Gestion des couplets : disponible même sans position musicale sélectionnée. */
+.couplet-card .field-help { margin: 0 0 8px; }
+.couplet-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.couplet-actions .button { white-space: nowrap; }
+.couplet-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
