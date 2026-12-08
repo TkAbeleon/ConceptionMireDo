@@ -320,11 +320,28 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     }
 
     measure.units.forEach((unit, unitIndex) => {
+      const [clipStart, clipEnd] = mode === 'render'
+        ? unitClipWindow(partition, start + localMeasure, unitIndex)
+        : [0, 1];
+      const visible = clipEnd > clipStart;
+      if (!visible) {
+        map.units.push(null);
+        if (unitIndex < measure.units.length - 1) map.separators.push(null);
+        return;
+      }
+
       const em = unitContentEm(partition, measure, unitIndex, context, lyricLayout);
       columns.push({ type: 'unit', measureIndex: start + localMeasure, unitIndex, em });
       map.units.push(columns.length);
 
       if (unitIndex < measure.units.length - 1) {
+        const [nextClipStart, nextClipEnd] = mode === 'render'
+          ? unitClipWindow(partition, start + localMeasure, unitIndex + 1)
+          : [0, 1];
+        if (nextClipEnd <= nextClipStart) {
+          map.separators.push(null);
+          return;
+        }
         const modulationBar = hasModulationBar(partition, measure.id, unitIndex + 1);
         const phraseBar = measure.units[unitIndex + 1]?.phraseBarBefore === true;
         const showPhraseBar = phraseBar && partition.layout?.barline?.showPhraseBars !== false;
@@ -382,6 +399,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       measure.units.forEach((unit, unitIndex) => {
+        if (map.units[unitIndex] == null) return;
         const [clipStart, clipEnd] = mode === 'render'
           ? unitClipWindow(partition, start + localMeasure, unitIndex)
           : [0, 1];
@@ -430,6 +448,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
       }
 
       measure.units.forEach((unit, unitIndex) => {
+        if (map.units[unitIndex] == null) return;
         const globalMeasure = start + localMeasure;
         const voiceData = unit.voices?.[voice.id];
         const [clipStart, clipEnd] = mode === 'render'
@@ -450,7 +469,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
           `data-grid-unit="${measure.index}:${unitIndex}"`
         );
 
-        if (unitIndex < measure.units.length - 1) {
+        if (unitIndex < measure.units.length - 1 && map.separators[unitIndex] != null) {
           const separatorColumn = columns[map.separators[unitIndex] - 1];
           if (separatorColumn.type !== 'bar') {
             const marker = separatorForBoundary(partition, measure, unitIndex + 1);
@@ -482,6 +501,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     measureColumns.forEach((map, localMeasure) => {
       const measure = measures[localMeasure];
       measure.units.forEach((unit, unitIndex) => {
+        if (map.units[unitIndex] == null) return;
         const [clipStart, clipEnd] = mode === 'render'
           ? unitClipWindow(partition, start + localMeasure, unitIndex)
           : [0, 1];
