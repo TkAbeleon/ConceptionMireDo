@@ -107,7 +107,7 @@ test('trois couplets sont affichés simultanément sous les mêmes unités music
   const { html } = render(partition, 1400, { mode: 'edit', editMode: 'lyrics' }, null);
   const firstSystem = html.split('<article').slice(1)[0];
   assert.equal((firstSystem.match(/class="notation-voice-label lyric-label lyric-couplet-label/g) ?? []).length, 3);
-  assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\\d+)"/g)].map((match) => match[1]), ['1', '2', '3']);
+  assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\d+)"/g)].map((match) => match[1]), ['1', '2', '3']);
   assert.equal((firstSystem.match(/data-lyric-unit="" data-couplet="/g) ?? []).length, 12);
   for (const id of [1, 2, 3]) assert.match(firstSystem, new RegExp(`data-couplet="${id}"[^>]*>c${id}-u1<`));
 });
