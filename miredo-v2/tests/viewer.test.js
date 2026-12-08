@@ -9,10 +9,10 @@ import { createMireDoPlayer } from '../src/services/player.js';
 
 const sample = () => JSON.parse(fs.readFileSync(new URL('../partition-446.mrd', import.meta.url), 'utf8'));
 
-function render(partition, readOnly = true, pass = 1, names = false) {
+function render(partition, readOnly = true, pass = 1, names = false, couplet = null) {
   const score = { dataset: { mode:'render', readonly:String(readOnly), voiceNames:names?'show':'hide' },
     clientWidth:960, innerHTML:'', style:{setProperty(){}} };
-  renderScore(partition,null,{score,summary:{textContent:''},modulationMeasure:{innerHTML:''}},1,pass);
+  renderScore(partition,null,{score,summary:{textContent:''},modulationMeasure:{innerHTML:''}},couplet,pass);
   return score.innerHTML;
 }
 
@@ -61,6 +61,24 @@ test('les variantes de paroles du même couplet sont rendues par passage', () =>
   setLyric(p,{measureIndex:0,unitIndex:0,voiceId:'soprano'},'Parole du retour',1,2);
   assert.match(render(p,true,1),/Parole initiale/);
   assert.match(render(p,true,2),/Parole du retour/);
+});
+
+test('le visualiseur lecture seule affiche tous les couplets sous les notes dans chaque mode', () => {
+  for (const presentation of ['under_notes', 'under_notes_and_below', 'all_under_and_below']) {
+    const p=parsePartition(sample());
+    p.lyrics.mode=presentation;
+    p.lyrics.couplets=[];
+    for (const id of [1,2,3]) {
+      for (let unit=0;unit<4;unit+=1) {
+        setLyric(p,{measureIndex:0,unitIndex:unit,voiceId:'soprano'},`viewer-${presentation}-c${id}-u${unit+1}`,id);
+      }
+    }
+    const html=render(p,true,1,false,null);
+    const firstSystem=html.split('<article').slice(1)[0];
+    assert.deepEqual([...firstSystem.matchAll(/data-couplet-row="(\\d+)"/g)].map(match=>match[1]),['1','2','3'],presentation);
+    for(const id of [1,2,3]) assert.ok(firstSystem.includes(`viewer-${presentation}-c${id}-u1`));
+    assert.doesNotMatch(html,/contenteditable="true"/);
+  }
 });
 
 function node(){return {gain:{value:0,setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){}},frequency:{value:0},connect(){},start(){},stop(){}};}
