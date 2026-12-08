@@ -16,10 +16,14 @@ test('anacrouse fractionnaire et compensation de la dernière mesure : 3/4 à 2,
   const partition = createPartition();
   partition.metadata.timeSignature = { numerator: 3, denominator: 4 };
   partition.measures[0].signature = { numerator: 3, denominator: 4, display: '3/4' };
-  for (const voice of partition.voices) partition.sourceByVoice[voice.id] = '';
+  // Les trois autres voix conservent les mêmes mesures, entièrement en silence.
+  for (const voice of partition.voices) {
+    partition.sourceByVoice[voice.id] = voice.id === 'soprano'
+      ? '|:.d|d:d:d|d:d:d.|'
+      : '|:.|:::|:::|';
+  }
   // La mesure 0 ne contient que l'unité 3 : le point initial représente
   // le premier demi-temps silencieux, puis la note commence à 2,5.
-  partition.sourceByVoice.soprano = '|:.d|d:d:d|d:d:d.|';
   assert.equal(setPickup(partition, true, '2.5'), true);
   rebuildPartitionFromNotation(partition);
 
