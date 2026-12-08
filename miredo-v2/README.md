@@ -30,9 +30,9 @@ L'option **Anacrouse** active une position de départ dans la mesure théorique 
 
 Pour une signature 3/4 et une position de départ à 2,5 unités :
 
-- la mesure 0 ne contient que la partie située après 2,5 ; sa durée réelle est donc de 0,5 unité ;
-- la première unité enregistrée dans la mesure 0 correspond à la troisième unité théorique. Sa subdivision peut indiquer le silence précédant l'entrée (par exemple `.d` : silence sur la première moitié, note sur la seconde) ;
-- la dernière mesure est automatiquement limitée à 2,5 unités. La lecture coupe les événements et prolongations qui dépasseraient cette limite ;
+- la mesure 0 conserve un suffixe des unités de la mesure théorique, aligné à droite. Avec deux unités enregistrées en 3/4, elles correspondent aux unités 2 et 3 ;
+- la position 2,5 coupe le contenu avant le milieu de l'unité 3 : le premier demi-temps de l'unité 3 est écarté et seule sa seconde moitié appartient à l'anacrouse ;
+- la dernière mesure conserve un préfixe d'unités et est automatiquement limitée à 2,5 unités. Les événements, silences et prolongations au-delà de cette limite ne sont pas rendus ni lus ;
 - les mesures intermédiaires restent complètes. La durée de la mesure 0 et celle de la dernière mesure forment ensemble une mesure complète ;
 - la même position s'applique à toutes les voix. Le lecteur, les repères de position et les indications D.C./tempo tiennent compte de ce décalage.
 
