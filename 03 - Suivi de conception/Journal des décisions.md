@@ -212,3 +212,10 @@ Ce journal conserve les décisions de conception confirmées. Les propositions n
 - **À clarifier :** présentation des couplets suivants sous la partition (modes 2 et 3 de §7.3, comme les couplets 2 et 3 de la partition 445), qui n'est pas encore rendue ; paroles différentes selon l'occurrence d'une reprise (§7.6).
 - **Statut :** implémentation de travail ; non validé comme spécification.
 
+## 2026-12-09 — MireDo v2 : interface en ruban d'outils
+
+- **Mise en œuvre (MireDo v2, hors format natif) :** les outils, auparavant répartis entre la barre supérieure, la barre de réglages, le lecteur, la colonne d'inspecteur et la barre sous la partition, sont regroupés dans un ruban à neuf onglets (Fichier, Accueil, Partition, Notes, Paroles, Voix, Structure et tonalité, Lecture, Affichage). La partition occupe la zone principale.
+- **Conservé :** tous les identifiants DOM, tous les gestionnaires et toutes les règles musicales ; aucun changement du JSON de travail.
+- **Choix :** chaque commande n'existe qu'une fois (les mesures sont dans Accueil, les réglages d'accolade, de noms de voix et de barres de phrase dans Affichage). Les commandes contextuelles (parole de la cellule, passage D.C.) sont désactivées tant qu'aucune note n'est sélectionnée.
+- **Statut :** implémentation de travail ; non validé comme spécification.
+

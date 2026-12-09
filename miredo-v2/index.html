@@ -3,217 +3,303 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f4f6f2">
+    <meta name="theme-color" content="#1f2a22">
     <title>MireDo v2 — éditeur Sol-fa</title>
     <link rel="stylesheet" href="./styles/main.css">
     <link rel="stylesheet" href="./src/viewer/viewer.css">
   </head>
   <body>
-    <header class="topbar">
-      <a class="brand" href="#" aria-label="MireDo accueil"><span class="brand-mark">m</span><span>MireDo <small>v2 · atelier Sol-fa</small></span></a>
-      <div class="file-actions">
-        <span id="save-status" class="save-status">Nouveau document</span>
-        <button id="new-file" class="button button-quiet" type="button">Nouvelle partition</button>
-        <button id="open-file" class="button button-quiet" type="button">Ouvrir JSON</button>
-        <button id="open-preview" class="button button-quiet" type="button">Aperçu / Lecture seule</button>
-        <button id="save-file" class="button button-primary" type="button">Enregistrer</button>
-        <input id="file-input" type="file" accept="application/json,.json" hidden>
-      </div>
-    </header>
-
-    <main class="workspace">
-      <section class="editor-column" aria-label="Éditeur de partition">
-        <div class="page-heading">
-          <div>
-            <p class="eyebrow">ÉDITEUR DE PARTITION</p>
-            <input id="title-input" class="title-input" aria-label="Titre de la partition" value="Nouvelle partition" maxlength="120">
-            <p class="subheading">Saisie Sol-fa, lecteur intégré et paroles alignées dans la cellule de chaque unité.</p>
-          </div>
+    <header class="app-header">
+      <div class="topbar">
+        <a class="brand" href="#" aria-label="MireDo accueil"><span class="brand-mark">m</span><span>MireDo <small>v2 · atelier Sol-fa</small></span></a>
+        <div class="file-actions">
+          <span id="save-status" class="save-status">Nouveau document</span>
           <div class="document-badge"><span class="status-dot"></span> Document MireDo <b>0.2</b></div>
         </div>
-
-        <section class="toolbar card mode-toolbar" aria-label="Mode d’affichage">
-          <div class="mode-switch" role="group" aria-label="Choisir le mode">
-            <button id="mode-render" class="mode-button active" type="button" aria-pressed="true">Rendu</button>
-            <button id="mode-edit-notes" class="mode-button" type="button" aria-pressed="false">Édition notes</button>
-            <button id="mode-edit-lyrics" class="mode-button" type="button" aria-pressed="false">Édition paroles</button>
+      </div>
+      <nav class="ribbon-tabs" role="tablist" aria-label="Onglets du ruban"><button id="tab-file" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="file" aria-controls="ribbon-file" aria-selected="false" tabindex="-1">Fichier</button><button id="tab-home" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="home" aria-controls="ribbon-home" aria-selected="false" tabindex="-1">Accueil</button><button id="tab-score" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="score" aria-controls="ribbon-score" aria-selected="false" tabindex="-1">Partition</button><button id="tab-notes" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="notes" aria-controls="ribbon-notes" aria-selected="false" tabindex="-1">Notes</button><button id="tab-lyrics" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="lyrics" aria-controls="ribbon-lyrics" aria-selected="false" tabindex="-1">Paroles</button><button id="tab-voices" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="voices" aria-controls="ribbon-voices" aria-selected="false" tabindex="-1">Voix</button><button id="tab-structure" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="structure" aria-controls="ribbon-structure" aria-selected="false" tabindex="-1">Structure et tonalité</button><button id="tab-playback" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="playback" aria-controls="ribbon-playback" aria-selected="false" tabindex="-1">Lecture</button><button id="tab-view" class="ribbon-tab" type="button" role="tab" data-ribbon-tab="view" aria-controls="ribbon-view" aria-selected="false" tabindex="-1">Affichage</button></nav>
+      <div class="ribbon" id="ribbon" aria-label="Ruban d’outils">
+      <div id="ribbon-file" class="ribbon-panel" role="tabpanel" data-ribbon-panel="file" aria-labelledby="tab-file" hidden>
+        <div class="ribbon-group" role="group" aria-label="Document">
+          <div class="ribbon-group-body">
+            <button id="new-file" class="button button-quiet ribbon-button" type="button">Nouvelle partition</button>
+            <button id="open-file" class="button button-quiet ribbon-button" type="button">Ouvrir JSON</button>
+            <button id="save-file" class="button button-primary ribbon-button" type="button">Enregistrer</button>
+            <input id="file-input" type="file" accept="application/json,.json" hidden>
           </div>
-          <div class="tool-hint" id="tool-hint">En mode édition, saisissez les notes et les paroles directement dans les cellules.</div>
-        </section>
-
-        <div class="score-toolbar">
-          <div class="score-label"><span class="music-icon">♫</span><div><b>Partition</b><small id="score-summary">4 voix · 1 mesure</small></div></div>
-          <div class="score-actions">
-            <label class="signature-control">Signature suivante <select id="time-numerator" aria-label="Numérateur de la prochaine mesure"></select><span>/</span><select id="time-denominator" aria-label="Dénominateur de la prochaine mesure"></select></label>
-            <label class="reference-control">Référence <select id="reference-tone" aria-label="Tonalité de référence"></select></label>
-            <label class="bracket-control" for="pickup-check"><input id="pickup-check" type="checkbox"> Anacrouse</label>
-            <label id="pickup-position-row" class="bracket-control pickup-position-control" for="pickup-position" hidden>Début (unité) <input id="pickup-position" type="text" inputmode="decimal" value="3.5" aria-describedby="pickup-position-help"><span id="pickup-position-help" class="pickup-position-help">ex. 2.5 ou 5/2</span></label>
-            <label class="bracket-control" for="notation-disposition">Disposition <select id="notation-disposition"><option value="default">Habituelle</option><option value="linear">Units séparées par :</option></select></label>
-            <label class="bracket-control" for="show-bracket"><input id="show-bracket" type="checkbox" checked> Accolade</label>
-            <label class="bracket-control" for="show-voice-names"><input id="show-voice-names" type="checkbox"> Noms des voix</label>
-            <label class="bracket-control" for="show-phrase-bars"><input id="show-phrase-bars" type="checkbox" checked> Doubles barres de phrase</label>
-          </div>
+          <div class="ribbon-group-title">Document</div>
         </div>
-
-        <section class="player-bar card" aria-label="Lecteur audio de la partition">
-          <div class="player-transport">
-            <button id="player-play" class="player-button player-play-button" type="button" aria-label="Lire la partition">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M8 5v14l11-7z"/><g class="icon-pause"><path d="M7 5h4v14H7z"/><path d="M13 5h4v14h-4z"/></g>
-            </button>
-            <button id="player-stop" class="player-button" type="button" aria-label="Arrêter la lecture">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
-            </button>
+        <div class="ribbon-group" role="group" aria-label="Consultation">
+          <div class="ribbon-group-body">
+            <button id="open-preview" class="button button-quiet ribbon-button" type="button">Aperçu / Lecture seule</button>
           </div>
-          <label class="player-tempo" for="player-bpm">Tempo
-            <span class="player-tempo-value"><input id="player-bpm" type="number" min="30" max="208" step="1" value="80"> <span>♩ / min</span></span>
-          </label>
-          <label class="player-volume" for="player-volume">Volume
-            <input id="player-volume" type="range" min="0" max="100" step="1" value="70">
-          </label>
-          <div class="player-voices" id="player-voices" aria-label="Voix entendues pendant la lecture"></div>
-          <div class="player-progress">
-            <span id="player-position">Prêt · mesure 1</span>
-            <div class="player-track" aria-hidden="true"><div class="player-track-fill" id="player-progress-fill"></div></div>
-          </div>
-        </section>
-
-        <section id="score" class="score" data-mode="render" aria-live="polite"></section>
-        <div class="below-score">
-          <button id="add-measure" class="text-button" type="button">＋ Ajouter une mesure</button>
-          <button id="remove-measure" class="text-button" type="button">− Supprimer la mesure courante</button>
-          <button id="add-voice" class="text-button" type="button">＋ Ajouter une voix</button>
+          <div class="ribbon-group-title">Consultation</div>
         </div>
-        <div id="validation-message" class="validation-message" role="status"></div>
-      </section>
-
-      <aside class="inspector-column" aria-label="Propriétés de la position sélectionnée">
-        <section class="inspector-card card couplet-card">
-          <div class="inspector-heading"><div><p class="eyebrow">PAROLES</p><h2>Gestion des couplets</h2></div><span class="key-icon">♪</span></div>
-          <p class="field-help">Choisissez le couplet actif, ajoutez-en un nouveau ou supprimez celui qui est sélectionné. Chaque couplet possède ses propres paroles ; la musique n'est pas dupliquée.</p>
-          <label class="field-label" for="couplet-select">Couplet actif</label>
-          <select id="couplet-select" class="full-select" aria-label="Couplet de paroles"></select>
-          <div class="couplet-actions">
-            <button id="add-couplet" class="button button-small" type="button">＋ Ajouter un nouveau couplet</button>
+      </div>
+      <div id="ribbon-home" class="ribbon-panel" role="tabpanel" data-ribbon-panel="home" aria-labelledby="tab-home" hidden>
+        <div class="ribbon-group group-wide" role="group" aria-label="Mode de travail">
+          <div class="ribbon-group-body">
+            <div class="mode-switch" role="group" aria-label="Choisir le mode">
+              <button id="mode-render" class="mode-button active" type="button" aria-pressed="true">Rendu</button>
+              <button id="mode-edit-notes" class="mode-button" type="button" aria-pressed="false">Édition notes</button>
+              <button id="mode-edit-lyrics" class="mode-button" type="button" aria-pressed="false">Édition paroles</button>
+            </div>
+            <div class="tool-hint" id="tool-hint">En mode édition, saisissez les notes et les paroles directement dans les cellules.</div>
+          </div>
+          <div class="ribbon-group-title">Mode de travail</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Titre">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="title-input">Titre de la partition
+              <input id="title-input" class="text-input title-input" aria-label="Titre de la partition" value="Nouvelle partition" maxlength="120">
+            </label>
+          </div>
+          <div class="ribbon-group-title">Titre</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Mesures">
+          <div class="ribbon-group-body">
+            <button id="add-measure" class="text-button ribbon-button" type="button">＋ Ajouter une mesure</button>
+            <button id="remove-measure" class="text-button ribbon-button" type="button">− Supprimer la mesure courante</button>
+          </div>
+          <div class="ribbon-group-title">Mesures</div>
+        </div>
+      </div>
+      <div id="ribbon-score" class="ribbon-panel" role="tabpanel" data-ribbon-panel="score" aria-labelledby="tab-score" hidden>
+        <div class="ribbon-group" role="group" aria-label="Mesure suivante">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field signature-control">Signature suivante
+              <span class="ribbon-inline"><select id="time-numerator" aria-label="Numérateur de la prochaine mesure"></select><span>/</span><select id="time-denominator" aria-label="Dénominateur de la prochaine mesure"></select></span>
+            </label>
+          </div>
+          <div class="ribbon-group-title">Mesure suivante</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Tonalité">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field reference-control">Référence <select id="reference-tone" aria-label="Tonalité de référence"></select></label>
+          </div>
+          <div class="ribbon-group-title">Tonalité</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Anacrouse">
+          <div class="ribbon-group-body">
+            <label class="check-row" for="pickup-check"><input id="pickup-check" type="checkbox"><span>Anacrouse</span></label>
+            <label id="pickup-position-row" class="ribbon-field pickup-position-control" for="pickup-position" hidden>Début (unité) <input id="pickup-position" type="text" inputmode="decimal" value="3.5" aria-describedby="pickup-position-help"><span id="pickup-position-help" class="pickup-position-help">ex. 2.5 ou 5/2</span></label>
+          </div>
+          <div class="ribbon-group-title">Anacrouse</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Notation">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="notation-disposition">Disposition <select id="notation-disposition"><option value="default">Habituelle</option><option value="linear">Units séparées par :</option></select></label>
+          </div>
+          <div class="ribbon-group-title">Notation</div>
+        </div>
+      </div>
+      <div id="ribbon-notes" class="ribbon-panel" role="tabpanel" data-ribbon-panel="notes" aria-labelledby="tab-notes" hidden>
+        <div class="ribbon-group group-wide" role="group" aria-label="Position sélectionnée">
+          <div class="ribbon-group-body">
+            <div id="selection-empty" class="selection-empty"><b>Aucune position sélectionnée</b><p>En mode Rendu, sélectionnez une note pour saisir la parole de son unité ou son mélisme. En mode Édition, écrivez directement dans les cellules.</p></div>
+            <div id="selection-details" hidden>
+              <div class="selection-path" id="selection-path"></div>
+              <label class="check-row" for="melisma-check"><input id="melisma-check" type="checkbox"><span>Mélisme : cette note continue la même syllabe</span></label>
+            </div>
+          </div>
+          <div class="ribbon-group-title">Position sélectionnée</div>
+        </div>
+        <div class="ribbon-group group-wide" role="group" aria-label="Repères de notation">
+          <div class="ribbon-group-body">
+            <div class="division-guides">
+              <div class="division-guide"><span>·</span><p><b>Point `.`</b><small>Parts égales de l’unité</small></p></div>
+              <div class="division-guide"><span>,</span><p><b>Virgule `,`</b><small>Divise chaque part</small></p></div>
+              <div class="division-guide"><span>!</span><p><b>Groupe de mesure</b><small>Petite barre verticale partagée entre les voix</small></p></div>
+              <div class="division-guide"><span>:</span><p><b>Unité native</b><small>Délimite les temps principaux de la mesure</small></p></div>
+            </div>
+          </div>
+          <div class="ribbon-group-title">Repères de notation</div>
+        </div>
+      </div>
+      <div id="ribbon-lyrics" class="ribbon-panel" role="tabpanel" data-ribbon-panel="lyrics" aria-labelledby="tab-lyrics" hidden>
+        <div class="ribbon-group" role="group" aria-label="Couplets">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="couplet-select">Couplet actif <select id="couplet-select" class="full-select" aria-label="Couplet de paroles"></select></label>
+            <button id="add-couplet" class="button button-small" type="button">＋ Ajouter un couplet</button>
             <button id="remove-couplet" class="text-button" type="button" aria-label="Supprimer le couplet sélectionné">Supprimer</button>
           </div>
-        </section>
-
-        <section class="inspector-card card">
-          <div class="inspector-heading"><div><p class="eyebrow">INSPECTEUR</p><h2>Position sélectionnée</h2></div><span class="inspect-icon">⌖</span></div>
-          <div id="selection-empty" class="selection-empty"><span>⌑</span><b>Aucune position sélectionnée</b><p>En mode Rendu, sélectionnez une note pour saisir la parole de son unité ou son mélisme. En mode Édition, écrivez les paroles directement dans les cellules.</p></div>
-          <div id="selection-details" hidden>
-            <div class="selection-path" id="selection-path"></div>
-            <label class="field-label" for="melisma-check">Mélisme</label>
-            <label class="check-row"><input id="melisma-check" type="checkbox"><span>Cette note continue la même syllabe</span></label>
-            <div class="field-divider"></div>
-            <label class="field-label" for="lyric-input">Parole de cette unité</label>
-            <div id="lyric-pass-row" class="lyric-pass-row" hidden>
-              <label class="field-label" for="lyric-pass">Passage du même couplet</label>
+          <div class="ribbon-group-title">Couplets</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Parole de l’unité">
+          <div class="ribbon-group-body">
+            <div id="lyric-pass-row" class="ribbon-field lyric-pass-row" hidden>
+              <label for="lyric-pass">Passage du même couplet</label>
               <select id="lyric-pass" class="full-select">
                 <option value="1">1er passage · paroles initiales</option>
                 <option value="2">2e passage · paroles après D.C.</option>
               </select>
             </div>
-            <label class="field-label" for="lyric-mode">Présentation des couplets</label>
-            <select id="lyric-mode" class="full-select">
-              <option value="under_notes">Tous sous les notes</option>
-              <option value="under_notes_and_below">Premier sous les notes, tous sous la partition</option>
-              <option value="all_under_and_below">Tous aux deux emplacements</option>
-            </select>
-            <input id="lyric-input" class="text-input" type="text" placeholder="Saisir le texte de la cellule…" maxlength="100">
-            <p class="field-help">Le texte est aligné dans la cellule de l’unité : une entrée par mesure et unité. En mode Édition, saisissez-le aussi directement sous chaque unité.</p>
+            <label class="ribbon-field" for="lyric-input">Parole de la cellule sélectionnée
+              <input id="lyric-input" class="text-input" type="text" placeholder="Saisir le texte de la cellule…" maxlength="100">
+            </label>
           </div>
-        </section>
-
-        <section class="inspector-card card lyric-layout-card">
-          <div class="inspector-heading"><div><p class="eyebrow">PAROLES</p><h2>Disposition des paroles</h2></div><span class="key-icon">♪</span></div>
-          <p class="field-help">Le mode s’applique à partir de la mesure choisie, jusqu’à la prochaine disposition. La musique n’est jamais dupliquée.</p>
-          <label class="field-label" for="lyric-layout-from">À partir de la mesure</label>
-          <select id="lyric-layout-from" class="full-select"></select>
-          <label class="field-label" for="lyric-layout-mode">Mode</label>
-          <select id="lyric-layout-mode" class="full-select">
-            <option value="common">Communes à toutes les voix</option>
-            <option value="groups">Communes par groupes (voix hautes / voix basses)</option>
-            <option value="partial">Indépendantes pour certaines voix</option>
-            <option value="independent">Indépendantes pour toutes les voix</option>
-          </select>
-          <div id="lyric-layout-position-row" hidden>
-            <label class="field-label" for="lyric-layout-position">Emplacement de la ligne commune</label>
-            <select id="lyric-layout-position" class="full-select">
-              <option value="below">Sous la dernière voix (basse)</option>
-              <option value="between">Entre les voix hautes et basses (alto / ténor)</option>
-            </select>
+          <div class="ribbon-group-title">Parole de l’unité</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Présentation">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="lyric-mode">Présentation des couplets
+              <select id="lyric-mode" class="full-select">
+                <option value="under_notes">Tous sous les notes</option>
+                <option value="under_notes_and_below">Premier sous les notes, tous sous la partition</option>
+                <option value="all_under_and_below">Tous aux deux emplacements</option>
+              </select>
+            </label>
           </div>
-          <fieldset id="lyric-layout-voices-row" class="lyric-voice-fieldset" hidden>
-            <legend class="field-label">Voix avec paroles propres</legend>
-            <div id="lyric-layout-voices" class="lyric-voice-list"></div>
-          </fieldset>
-          <button id="apply-lyric-layout" class="button button-small" type="button">Appliquer</button>
-          <div id="lyric-layout-list" class="modulation-list"></div>
-        </section>
+          <div class="ribbon-group-title">Présentation</div>
+        </div>
+        <div class="ribbon-group group-wide" role="group" aria-label="Disposition des paroles">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="lyric-layout-from">À partir de la mesure <select id="lyric-layout-from" class="full-select"></select></label>
+            <label class="ribbon-field" for="lyric-layout-mode">Mode
+              <select id="lyric-layout-mode" class="full-select">
+                <option value="common">Communes à toutes les voix</option>
+                <option value="groups">Communes par groupes (voix hautes / voix basses)</option>
+                <option value="partial">Indépendantes pour certaines voix</option>
+                <option value="independent">Indépendantes pour toutes les voix</option>
+              </select>
+            </label>
+            <div id="lyric-layout-position-row" class="ribbon-field" hidden>
+              <label for="lyric-layout-position">Emplacement de la ligne commune</label>
+              <select id="lyric-layout-position" class="full-select">
+                <option value="below">Sous la dernière voix (basse)</option>
+                <option value="between">Entre les voix hautes et basses (alto / ténor)</option>
+              </select>
+            </div>
+            <fieldset id="lyric-layout-voices-row" class="lyric-voice-fieldset" hidden>
+              <legend class="field-label">Voix avec paroles propres</legend>
+              <div id="lyric-layout-voices" class="lyric-voice-list"></div>
+            </fieldset>
+            <button id="apply-lyric-layout" class="button button-small" type="button">Appliquer</button>
+            <div id="lyric-layout-list" class="modulation-list"></div>
+          </div>
+          <div class="ribbon-group-title">Disposition des paroles</div>
+        </div>
+      </div>
+      <div id="ribbon-voices" class="ribbon-panel" role="tabpanel" data-ribbon-panel="voices" aria-labelledby="tab-voices" hidden>
+        <div class="ribbon-group" role="group" aria-label="Voix">
+          <div class="ribbon-group-body">
+            <button id="add-voice" class="button button-small" type="button">＋ Ajouter une voix</button>
+            <label class="ribbon-field" for="voice-select">Voix <select id="voice-select" class="full-select"></select></label>
+          </div>
+          <div class="ribbon-group-title">Voix</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Propriétés de la voix">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="voice-name">Nom libre <input id="voice-name" class="text-input" type="text" maxlength="40"></label>
+            <label class="ribbon-field" for="voice-reference">Référence de portée <select id="voice-reference" class="full-select"></select></label>
+          </div>
+          <div class="ribbon-group-title">Propriétés de la voix</div>
+        </div>
+      </div>
+      <div id="ribbon-structure" class="ribbon-panel" role="tabpanel" data-ribbon-panel="structure" aria-labelledby="tab-structure" hidden>
+        <div class="ribbon-group group-wide" role="group" aria-label="Changement de référence (modulation)">
+          <div class="ribbon-group-body">
+            <p class="field-help">Le changement s’applique dès le début de l’unité choisie.</p>
+            <label class="ribbon-field" for="modulation-measure">Mesure <select id="modulation-measure" class="full-select"></select></label>
+            <label class="ribbon-field" for="modulation-unit">Unité <select id="modulation-unit" class="full-select"></select></label>
+            <label class="ribbon-field" for="modulation-tone">Nouvelle référence <select id="modulation-tone" class="full-select"></select></label>
+            <label class="check-row modulation-bar-option"><input id="show-modulation-bar" type="checkbox" checked><span>Grande barre avant le changement</span></label>
+            <button id="set-modulation" class="button button-small" type="button">Définir</button>
+            <div id="modulation-list" class="modulation-list"></div>
+          </div>
+          <div class="ribbon-group-title">Changement de référence (modulation)</div>
+        </div>
+        <div class="ribbon-group group-wide" role="group" aria-label="Da Capo (D.C.)">
+          <div class="ribbon-group-body">
+            <p class="field-help">Au premier passage, la lecture s’arrête à cette position, puis revient au début et rejoue la partition complète.</p>
+            <label class="ribbon-field" for="da-capo-measure">Mesure <select id="da-capo-measure" class="full-select"></select></label>
+            <label class="ribbon-field" for="da-capo-unit">Unité <select id="da-capo-unit" class="full-select"></select></label>
+            <label class="ribbon-field" for="da-capo-position">Position dans l’unité (fraction)
+              <input id="da-capo-position" class="text-input" type="text" value="0/1" placeholder="0/1, 1/2, 2/3…" maxlength="24">
+            </label>
+            <button id="set-da-capo" class="button button-small" type="button">Définir le D.C.</button>
+            <div id="da-capo-current" class="field-help" role="status">Aucun D.C. défini.</div>
+            <button id="remove-da-capo" class="text-button remove-da-capo" type="button" hidden>Supprimer le D.C.</button>
+          </div>
+          <div class="ribbon-group-title">Da Capo (D.C.)</div>
+        </div>
+        <div class="ribbon-group group-wide" role="group" aria-label="Informations musicales">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field" for="information-type">Type
+              <select id="information-type" class="full-select">
+                <option value="dynamic">Nuance</option>
+                <option value="tempo">Tempo</option>
+                <option value="articulation">Articulation</option>
+                <option value="chordSymbol">Symbole d’accord</option>
+                <option value="romanDegree">Degré romain</option>
+                <option value="rehearsalMark">Repère de répétition</option>
+              </select>
+            </label>
+            <label class="ribbon-field" for="information-value">Valeur / symbole <input id="information-value" class="text-input" type="text" maxlength="60" placeholder="p, ff, Allegro, I, Gm7…"></label>
+            <button id="set-information" class="button button-small" type="button">Ajouter</button>
+            <div id="information-list" class="modulation-list"></div>
+          </div>
+          <div class="ribbon-group-title">Informations musicales</div>
+        </div>
+      </div>
+      <div id="ribbon-playback" class="ribbon-panel" role="tabpanel" data-ribbon-panel="playback" aria-labelledby="tab-playback" hidden>
+        <div class="ribbon-group" role="group" aria-label="Transport">
+          <div class="ribbon-group-body">
+            <button id="player-play" class="player-button player-play-button" type="button" aria-label="Lire la partition">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path class="icon-play" d="M8 5v14l11-7z"/><g class="icon-pause"><path d="M7 5h4v14H7z"/><path d="M13 5h4v14h-4z"/></g></svg>
+            </button>
+            <button id="player-stop" class="player-button" type="button" aria-label="Arrêter la lecture">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg>
+            </button>
+          </div>
+          <div class="ribbon-group-title">Transport</div>
+        </div>
+        <div class="ribbon-group" role="group" aria-label="Tempo et volume">
+          <div class="ribbon-group-body">
+            <label class="ribbon-field player-tempo" for="player-bpm">Tempo
+              <span class="player-tempo-value"><input id="player-bpm" type="number" min="30" max="208" step="1" value="80"> <span>♩ / min</span></span>
+            </label>
+            <label class="ribbon-field player-volume" for="player-volume">Volume
+              <input id="player-volume" type="range" min="0" max="100" step="1" value="70">
+            </label>
+          </div>
+          <div class="ribbon-group-title">Tempo et volume</div>
+        </div>
+        <div class="ribbon-group group-wide" role="group" aria-label="Voix entendues">
+          <div class="ribbon-group-body">
+            <div class="player-voices" id="player-voices" aria-label="Voix entendues pendant la lecture"></div>
+          </div>
+          <div class="ribbon-group-title">Voix entendues</div>
+        </div>
+        <div class="ribbon-group group-wide" role="group" aria-label="Progression">
+          <div class="ribbon-group-body">
+            <div class="player-progress">
+              <span id="player-position">Prêt · mesure 1</span>
+              <div class="player-track" aria-hidden="true"><div class="player-track-fill" id="player-progress-fill"></div></div>
+            </div>
+          </div>
+          <div class="ribbon-group-title">Progression</div>
+        </div>
+      </div>
+      <div id="ribbon-view" class="ribbon-panel" role="tabpanel" data-ribbon-panel="view" aria-labelledby="tab-view" hidden>
+        <div class="ribbon-group" role="group" aria-label="Affichage de la partition">
+          <div class="ribbon-group-body">
+            <label class="check-row" for="show-bracket"><input id="show-bracket" type="checkbox" checked><span>Accolade</span></label>
+            <label class="check-row" for="show-voice-names"><input id="show-voice-names" type="checkbox"><span>Noms des voix</span></label>
+            <label class="check-row" for="show-phrase-bars"><input id="show-phrase-bars" type="checkbox" checked><span>Doubles barres de phrase</span></label>
+          </div>
+          <div class="ribbon-group-title">Affichage de la partition</div>
+        </div>
+      </div>
+      </div>
+    </header>
 
-        <section class="inspector-card card modulation-card">
-          <div class="inspector-heading"><div><p class="eyebrow">TONALITÉ</p><h2>Changement de référence</h2></div><span class="key-icon">♯</span></div>
-          <p class="field-help">Le changement s’applique dès le début de l’unité choisie.</p>
-          <label class="field-label" for="modulation-measure">Mesure</label>
-          <select id="modulation-measure" class="full-select"></select>
-          <label class="field-label" for="modulation-unit">Unité</label>
-          <select id="modulation-unit" class="full-select"></select>
-          <label class="check-row modulation-bar-option"><input id="show-modulation-bar" type="checkbox" checked><span>Afficher une grande barre avant le changement</span></label>
-          <label class="field-label" for="modulation-tone">Nouvelle référence</label>
-          <div class="modulation-row"><select id="modulation-tone" class="full-select"></select><button id="set-modulation" class="button button-small" type="button">Définir</button></div>
-          <div id="modulation-list" class="modulation-list"></div>
-        </section>
-
-        <section class="inspector-card card da-capo-card">
-          <div class="inspector-heading"><div><p class="eyebrow">REPRISE</p><h2>Da Capo (D.C.)</h2></div><span class="key-icon">↶</span></div>
-          <p class="field-help">Le D.C. est placé dans une unité précise. Au premier passage, la lecture s’arrête à cette position, puis revient au début et rejoue la partition complète.</p>
-          <label class="field-label" for="da-capo-measure">Mesure</label>
-          <select id="da-capo-measure" class="full-select"></select>
-          <label class="field-label" for="da-capo-unit">Unité</label>
-          <select id="da-capo-unit" class="full-select"></select>
-          <label class="field-label" for="da-capo-position">Position dans l’unité (fraction)</label>
-          <input id="da-capo-position" class="text-input" type="text" value="0/1" placeholder="0/1, 1/2, 2/3…" maxlength="24">
-          <button id="set-da-capo" class="button button-small" type="button">Définir le D.C.</button>
-          <div id="da-capo-current" class="field-help" role="status">Aucun D.C. défini.</div>
-          <button id="remove-da-capo" class="text-button remove-da-capo" type="button" hidden>Supprimer le D.C.</button>
-        </section>
-
-        <section class="inspector-card card">
-          <div class="inspector-heading"><div><p class="eyebrow">PORTÉES</p><h2>Voix et référence</h2></div><span class="key-icon">♮</span></div>
-          <label class="field-label" for="voice-select">Voix</label>
-          <select id="voice-select" class="full-select"></select>
-          <label class="field-label" for="voice-name">Nom libre</label>
-          <input id="voice-name" class="text-input" type="text" maxlength="40">
-          <label class="field-label" for="voice-reference">Référence de portée</label>
-          <select id="voice-reference" class="full-select"></select>
-        </section>
-
-        <section class="inspector-card card">
-          <div class="inspector-heading"><div><p class="eyebrow">INFORMATIONS SUPPLÉMENTAIRES</p><h2>Annotations musicales</h2></div></div>
-          <label class="field-label" for="information-type">Type</label>
-          <select id="information-type" class="full-select">
-            <option value="dynamic">Nuance</option>
-            <option value="tempo">Tempo</option>
-            <option value="articulation">Articulation</option>
-            <option value="chordSymbol">Symbole d’accord</option>
-            <option value="romanDegree">Degré romain</option>
-            <option value="rehearsalMark">Repère de répétition</option>
-          </select>
-          <label class="field-label" for="information-value">Valeur / symbole</label>
-          <input id="information-value" class="text-input" type="text" maxlength="60" placeholder="p, ff, Allegro, I, Gm7…">
-          <button id="set-information" class="button button-small" type="button">Ajouter</button>
-          <div id="information-list" class="modulation-list"></div>
-        </section>
-
-        <section class="inspector-card card guide-card">
-          <div class="inspector-heading"><div><p class="eyebrow">REPÈRE RAPIDE</p><h2>Division de l’unité</h2></div></div>
-          <div class="division-guide"><span>·</span><p><b>Point `.`</b><small>Parts égales de l’unité</small></p></div>
-          <div class="division-guide"><span>,</span><p><b>Virgule `,`</b><small>Divise chaque part</small></p></div>
-          <div class="division-guide"><span>!</span><p><b>Groupe de mesure</b><small>Petite barre verticale partagée entre les voix</small></p></div>
-          <div class="division-guide"><span>:</span><p><b>Unité native</b><small>Délimite les temps principaux de la mesure</small></p></div>
-        </section>
-      </aside>
+    <main class="workspace">
+      <section class="editor-column" aria-label="Éditeur de partition">
+        <div class="score-statusbar"><span class="music-icon">♫</span><b>Partition</b><small id="score-summary">4 voix · 1 mesure</small></div>
+        <section id="score" class="score" data-mode="render" aria-live="polite"></section>
+        <div id="validation-message" class="validation-message" role="status"></div>
+      </section>
     </main>
     <footer class="footer-note">MireDo v2 · prototype local · lecteur Web Audio · paroles alignées par cellule · enregistrement au format JSON</footer>
     <div id="preview-overlay" class="preview-overlay" role="dialog" aria-modal="true" aria-label="Aperçu en lecture seule" hidden>

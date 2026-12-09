@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Éditeur de partition MireDo v2 : rendu Sol-fa, lecteur audio Web Audio et paroles alignées par cellule (unité).",
   "scripts": {
-    "test": "node --check src/app.js && node --check src/ui/render.js && node --check src/domain/model.js && node --check src/domain/notation.js && node --check src/domain/pitch.js && node --check src/domain/timeline.js && node --check src/domain/lyrics-layout.js && node --check src/services/json-files.js && node --check src/services/player.js && node --check src/viewer/viewer.js && node --check src/viewer/viewer-ui.js && node --check src/viewer/index.js && node --test",
+    "test": "node --check src/app.js && node --check src/ui/render.js && node --check src/domain/model.js && node --check src/domain/notation.js && node --check src/domain/pitch.js && node --check src/domain/timeline.js && node --check src/domain/lyrics-layout.js && node --check src/services/json-files.js && node --check src/services/player.js && node --check src/ui/ribbon.js && node --check src/viewer/viewer.js && node --check src/viewer/viewer-ui.js && node --check src/viewer/index.js && node --test",
     "build:viewer": "node scripts/build-viewer.mjs"
   }
 }

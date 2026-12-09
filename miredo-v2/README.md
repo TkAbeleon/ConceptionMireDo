@@ -38,6 +38,28 @@ Pour une signature 3/4 et une position de départ à 2,5 unités :
 
 La position est enregistrée dans la mesure 0 sous forme fractionnaire, dans `pickupPosition` (par exemple `"5/2"`). Sans option Anacrouse, le comportement des mesures reste inchangé.
 
+## Interface : ruban d'outils (organisation type Word)
+
+Tous les outils sont en haut de l'application, regroupés en **neuf onglets** ; la partition occupe seule la zone principale, sous le ruban. Le ruban ne contient que de la structure : chaque commande garde son identifiant DOM et son gestionnaire dans `src/app.js` (aucune règle métier, aucun format JSON n'a changé). Changer d'onglet ne modifie jamais la partition.
+
+- **Comportement** : un seul onglet actif ; flèches gauche/droite, Début et Fin entre les onglets ; un clic sur l'onglet actif réduit ou rouvre le ruban (comme dans Word) ; l'onglet actif est mémorisé dans le navigateur (`miredo-v2.ribbonTab`). Code : `src/ui/ribbon.js`.
+- **Commandes contextuelles** : la parole de la cellule et le passage D.C. sont désactivés (avec une infobulle) tant qu'aucune note n'est sélectionnée ; le mélisme n'est actif que sur une note ; la position de début d'anacrouse, le passage D.C., les voix de la disposition des paroles et « Supprimer le D.C. » n'apparaissent que lorsqu'ils sont pertinents.
+- **Responsive** : sur grand écran le ruban reste visible en haut ; sur petit écran les onglets passent sur une grille de 3 colonnes, les groupes s'empilent dans un panneau défilant verticalement (jamais de défilement horizontal), et le ruban se réduit d'un clic pour laisser toute la place à la partition.
+
+| Onglet | Groupes | Outils (identifiants conservés) |
+|---|---|---|
+| Fichier | Document · Consultation | Nouvelle partition, Ouvrir JSON, Enregistrer, Aperçu / Lecture seule (la fermeture de l'aperçu reste dans la barre de l'aperçu) |
+| Accueil | Mode de travail · Titre · Mesures | Rendu / Édition notes / Édition paroles (+ aide), titre, ajouter / supprimer une mesure |
+| Partition | Mesure suivante · Tonalité · Anacrouse · Notation | Signature suivante, référence tonale, anacrouse et position de début, disposition de la notation |
+| Notes | Position sélectionnée · Repères de notation | Chemin de la sélection, mélisme, repères point / virgule / groupe / unité |
+| Paroles | Couplets · Parole de l'unité · Présentation · Disposition des paroles | Couplet actif, ajouter / supprimer, parole de la cellule et passage D.C., présentation des couplets, disposition (à partir d'une mesure, mode, emplacement, voix propres, liste) |
+| Voix | Voix · Propriétés de la voix | Ajouter une voix, choisir la voix, nom libre, référence de portée |
+| Structure et tonalité | Modulation · Da Capo · Informations musicales | Changement de référence (mesure, unité, barre, nouvelle référence, liste), D.C. (mesure, unité, position fractionnaire, définir, supprimer), annotations (type, valeur, liste) |
+| Lecture | Transport · Tempo et volume · Voix entendues · Progression | Lecture / pause, arrêt, tempo, volume, voix activées, position et progression |
+| Affichage | Affichage de la partition | Accolade, noms des voix, doubles barres de phrase |
+
+Les mesures sont uniquement dans **Accueil** (usage fréquent) : aucune commande n'existe en double. Les fonctions déjà présentes dans les cellules (saisie directe des notes et des paroles, navigation au clavier, raccourcis) ne sont pas touchées. Le test `tests/ribbon.test.js` vérifie que les 76 identifiants de l'ancienne interface existent toujours, sont uniques, que chaque outil se trouve dans exactement un onglet et que chaque `$('#…')` de `app.js` existe dans la page.
+
 ## Rendu responsive
 
 Le rendu s'adapte à la largeur disponible (téléphone, tablette, bureau) et garde l'aspect des partitions du dossier `01 - Vision/` (PDF 210, 445, 446, 451 et captures d'écran) :

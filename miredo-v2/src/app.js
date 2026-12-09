@@ -23,6 +23,7 @@ import {
 } from './domain/lyrics-layout.js';
 import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
 import { createMireDoPlayer } from './services/player.js';
+import { initRibbon } from './ui/ribbon.js';
 import { mount as mountMireDoViewer } from './viewer/index.js';
 import { adjacentLyricUnitCell, adjacentLyricVoiceCell } from './ui/lyric-navigation.js';
 
@@ -114,6 +115,13 @@ function renderSelection() {
   const event = eventAt(partition, selection);
   elements.selectionEmpty.hidden = Boolean(selection);
   elements.selectionDetails.hidden = !selection;
+  // Commandes contextuelles : indisponibles tant qu'aucune position n'est sélectionnée.
+  const hasSelection = Boolean(selection);
+  elements.lyric.disabled = !hasSelection;
+  elements.lyricPass.disabled = !hasSelection;
+  elements.lyric.placeholder = hasSelection ? 'Saisir le texte de la cellule…' : 'Sélectionnez une note pour saisir sa parole';
+  elements.lyric.title = hasSelection ? '' : 'Sélectionnez une note en mode Rendu (ou écrivez directement dans les cellules en mode Édition des paroles).';
+  if (!hasSelection) elements.lyric.value = '';
   if (!selection) return;
   const measure = partition.measures[selection.measureIndex];
   const unit = measure?.units[selection.unitIndex];
@@ -1039,6 +1047,9 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !previewOverlay.hidden) closePreview();
 });
 
+
+// Ruban d'outils (onglets) : structure uniquement, sans effet sur la partition.
+initRibbon(document);
 
 initializeControls();
 
