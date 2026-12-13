@@ -280,7 +280,8 @@ test('modifier, déplacer et supprimer une indication', () => {
   assert.equal(repriseById(p, id).number, 4);
   assert.equal(removeReprise(p, id), true);
   assert.equal(repriseById(p, id), null);
-  assert.equal(addReprise(p, { type: 'daCapo', measureId: mid(p, 0), unitIndex: 0, position: '1/1' }).error, 'position-invalid');
+  assert.equal(addReprise(p, { type: 'daCapo', measureId: mid(p, 0), unitIndex: 0, position: '1/1' }).ok, true,
+    'la fin d’une unité est une frontière valide même si une autre unité suit');
 });
 
 test('sauvegarde et réouverture sans perte, relation D.S._x → S_x conservée', () => {
@@ -327,15 +328,15 @@ test('ancrages Tonic Sol-fa : fins d’événements, prolongations et frontière
   for (const v of p.voices) p.sourceByVoice[v.id] = '|d:d:d.|';
   rebuildPartitionFromNotation(p);
   assert.deepEqual(subunitOptions(p, mid(p, 0), 2), ['1/2'],
-    'd. : le point partage l’unité en deux ; l’ancre est entre les deux moitiés');
+    'd. : l’ancre est à la fin de la note, avant le silence final');
   assert.deepEqual(subunitOptions(p, mid(p, 0), 1), ['1/1'],
     'une unité simple applique l’indication à la fin de son événement');
 
   const first = createPartition();
   for (const v of first.voices) first.sourceByVoice[v.id] = '|d.: : |';
   rebuildPartitionFromNotation(first);
-  assert.deepEqual(subunitOptions(first, mid(first, 0), 0), ['1/2', '1/1'],
-    'dans la première unité, les points proposés sont les fins des événements rythmiques');
+  assert.deepEqual(subunitOptions(first, mid(first, 0), 0), ['1/2'],
+    'dans la première unité, l’ancre se place à la fin de la note, pas au début ni après le silence final');
 
   const ending = createPartition();
   for (const v of ending.voices) ending.sourceByVoice[v.id] = '|d!-|';

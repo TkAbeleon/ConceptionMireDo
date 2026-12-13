@@ -347,7 +347,7 @@ function checkAnchor(partition, measureId, unitIndex, position) {
   const denominator = Number(match[2]);
   const isUnitEnd = numerator === denominator;
   if (denominator <= 0 || numerator < 0 || numerator > denominator
-    || (isUnitEnd && denominator !== 1)) {
+    || (isUnitEnd && (denominator !== 1 || numerator !== 1))) {
     return { ok: false, error: 'position-invalid' };
   }
 

@@ -276,15 +276,15 @@ function multiply(value, scalar) {
 }
 
 /**
- * Points d'ancrage placés APRÈS les événements rythmiques, conformément à la
- * lecture musicale : une indication sélectionnée sur une unité ou une
- * sous-unité prend effet à la fin de l'événement, jamais à son attaque.
+ * Points d'ancrage placés à la frontière APRÈS l'événement rythmique.
+ * Les positions viennent des durées exactes des slots du parseur Tonic Sol-fa.
+ * Chaque slot ouvre une frontière avec l'événement suivant ; un silence
+ * intermédiaire est donc conservé comme frontière, mais un silence final
+ * n'ajoute pas un faux point à la fin de l'unité.
  *
- * Les frontières sont calculées avec les durées exactes des slots produits
- * par le parseur Tonic Sol-fa. Les points "." et "," découpent les durées ;
- * les notes, prolongations et silences ont chacun une fin exploitable.
- * La fin d'une unité (1/1) correspond à la frontière avant l'unité suivante,
- * ou à la fin de la mesure pour la dernière unité.
+ * Les signes "." et "," structurent ces slots, et "-" produit les
+ * prolongations. Une indication sur une unité ou une sous-unité prend
+ * toujours effet après l'événement sélectionné, jamais à son attaque.
  */
 export function repriseAnchorPositions(partition, measureId, unitIndex) {
   const measureIndex = partition.measures.findIndex((item) => item.id === measureId);
@@ -304,22 +304,25 @@ export function repriseAnchorPositions(partition, measureId, unitIndex) {
     return Math.abs(a) || 1;
   };
 
-  for (const slot of slots) {
+  slots.forEach((slot, slotIndex) => {
+    // Un silence final ne porte pas de reprise : il ne suit aucun événement
+    // écrit. En revanche, un silence intérieur délimite bien le début suivant.
+    if (slotIndex === slots.length - 1 && slot.kind === 'rest') return;
     const startN = Number(slot.start?.numerator);
     const startD = Number(slot.start?.denominator);
     const durationN = Number(slot.duration?.numerator);
     const durationD = Number(slot.duration?.denominator);
     if (![startN, startD, durationN, durationD].every(Number.isSafeInteger)
-      || startD <= 0 || durationD <= 0 || durationN < 0) continue;
+      || startD <= 0 || durationD <= 0 || durationN < 0) return;
 
     // Fin du slot = début + durée, calculée sans approximation flottante.
     const common = startD / gcd(startD, durationD) * durationD;
     const numerator = startN * (common / startD) + durationN * (common / durationD);
     const denominator = common;
-    if (numerator <= 0 || numerator > denominator) continue;
+    if (numerator <= 0 || numerator > denominator) return;
     const divisor = gcd(numerator, denominator);
     positions.add(`${numerator / divisor}/${denominator / divisor}`);
-  }
+  });
 
   return [...positions].sort((left, right) => {
     const [a, b] = left.split('/').map(Number);
