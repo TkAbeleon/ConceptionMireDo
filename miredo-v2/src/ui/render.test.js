@@ -38,12 +38,12 @@ test('les indications D.C./S_x/D.S._x restent sur une rangée dédiée au-dessus
 
   assert.match(
     markup,
-    /<div class="notation-reprise-cell" style="grid-column:\\d+;grid-row:1"/,
+    /<div class="notation-reprise-cell" style="grid-column:\d+;grid-row:1"/,
     'l’indication doit être rendue sur la première rangée commune',
   );
   assert.match(
     markup,
-    /<div class="notation-unit-cell is-editing" style="grid-column:\\d+;grid-row:2"/,
+    /<div class="notation-unit-cell is-editing" style="grid-column:\d+;grid-row:2"/,
     'la portée de la première voix (S) doit commencer sur la rangée suivante',
   );
   assert.match(markup, /class="reprise-mark reprise-segno"/, 'le Segno doit rester visible pendant l’édition de S');
