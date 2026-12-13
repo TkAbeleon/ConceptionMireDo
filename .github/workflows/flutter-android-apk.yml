@@ -63,7 +63,17 @@ jobs:
 
       - name: Compiler l'APK release
         working-directory: miredo_flutter
-        run: flutter build apk --release
+        run: |
+          # Maven Central limite parfois les requêtes (HTTP 429) : trois
+          # tentatives avec pause avant d'échouer.
+          for attempt in 1 2 3; do
+            if flutter build apk --release; then
+              exit 0
+            fi
+            echo "Tentative $attempt échouée ; nouvelle tentative dans 60 s."
+            sleep 60
+          done
+          exit 1
 
       - name: Vérifier l'APK généré
         run: |
