@@ -132,8 +132,8 @@ test('D.C. déclenche un retour au début à une fraction exacte de l’unité',
 
   const measureId = partition.measures[0].id;
   assert.equal(setDaCapo(partition, measureId, 0, '1/2'), true);
-  assert.equal(setDaCapo(partition, measureId, 0, '1/1'), true,
-    'la fin de la première unité est une frontière de reprise valide');
+  assert.equal(setDaCapo(partition, measureId, 0, '2/2'), false,
+    'une fraction équivalente non normalisée reste refusée');
   const timeline = buildTimeline(partition);
   const soprano = timeline.notes.filter((note) => note.voiceId === 'soprano');
 
