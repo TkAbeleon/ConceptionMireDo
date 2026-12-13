@@ -35,11 +35,11 @@ click(score.querySelector('[data-note][data-voice="alto"]'));
 ok(pop.hidden,'aucune commande sur une voix inférieure');
 click(note); click(pop.querySelector('[data-reprise-act="open-form"]'));
 const f=(n)=>pop.querySelector(`[data-reprise-field="${n}"]`);
-ok([...f('subunit').options].map(o=>o.value).join(',')==',0/2,1/2,__custom','sous-unités : '+[...f('subunit').options].map(o=>o.value).join(','));
+ok([...f('subunit').options].map(o=>o.value).join(',')==',1/2','frontière rythmique : '+[...f('subunit').options].map(o=>o.value).join(','));
 // sous-unité obligatoire
 f('type').value='segno'; f('type').dispatchEvent(new dom.window.Event('change',{bubbles:true}));
 click(pop.querySelector('[data-reprise-act="save"]'));
-ok(/explicitement/.test(pop.textContent) && changes===0,'refus sans sous-unité explicite');
+ok(/point d’ancrage/.test(pop.textContent) && changes===0,'refus sans point d’ancrage rythmique');
 f('subunit').value='1/2'; f('subunit').dispatchEvent(new dom.window.Event('change',{bubbles:true}));
 f('number').value='1';
 click(pop.querySelector('[data-reprise-act="save"]'));
@@ -62,9 +62,8 @@ ok(p.annotations.some(a=>a.type==='dalSegno'&&a.measureId===p.measures[1].id&&a.
 click(score.querySelector('[data-reprise-type="segno"]'));
 ok(!pop.hidden && f('measure') && f('unit'),'édition ouverte');
 f('unit').value='1'; f('unit').dispatchEvent(new dom.window.Event('change',{bubbles:true}));
-f('subunit').value='0/1';
 click(pop.querySelector('[data-reprise-act="save"]'));
-ok(repriseById(p,seg.id).unitIndex===1 && repriseById(p,seg.id).position==='0/1','S_1 déplacé unité 2');
+ok(repriseById(p,seg.id).unitIndex===1 && repriseById(p,seg.id).position==='0/1','S_1 déplacé vers une unité simple : ancre directe au début');
 click(score.querySelector('[data-reprise-type="dalSegno"]'));
 click(pop.querySelector('[data-reprise-act="delete"]'));
 ok(!p.annotations.some(a=>a.type==='dalSegno'),'D.S._1 supprimé');

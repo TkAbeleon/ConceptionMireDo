@@ -345,7 +345,11 @@ function checkAnchor(partition, measureId, unitIndex, position) {
   }
   const numerator = Number(match[1]);
   const denominator = Number(match[2]);
-  if (denominator <= 0 || numerator < 0 || numerator >= denominator) return { ok: false, error: 'position-invalid' };
+  const isUnitEnd = numerator === denominator;
+  if (denominator <= 0 || numerator < 0 || numerator > denominator
+    || (isUnitEnd && (denominator !== 1 || index !== measure.units.length - 1))) {
+    return { ok: false, error: 'position-invalid' };
+  }
 
   // L'indication ne peut être placée dans la partie théorique masquée par la
   // levée ni après la fin raccourcie de la dernière mesure.
@@ -361,7 +365,7 @@ function checkAnchor(partition, measureId, unitIndex, position) {
     if (measure === partition.measures[partition.measures.length - 1]
       && sourcePosition > pickupAt + 1e-9) return { ok: false, error: 'position-invalid' };
   }
-  return { ok: true, anchor: { measureId, unitIndex: index, position: `${numerator}/${denominator}` } };
+  return { ok: true, anchor: { measureId, unitIndex: index, position: isUnitEnd ? '1/1' : `${numerator}/${denominator}` } };
 }
 
 export function linkSegnos(partition) {

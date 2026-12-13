@@ -4,6 +4,7 @@ Mis à jour le 2026-12-13. Une tâche n'est « terminée » que si elle a été 
 
 ## TERMINÉ
 
+- **Positionnement des reprises selon la notation Tonic Sol-fa** — les points proposés proviennent des frontières rythmiques calculées par le parseur à partir de `.` et `,`. Le début de l'unité (`0/1`) n'est plus présenté comme une sous-unité ; une unité simple est ancrée automatiquement à son début. La fin (`1/1`) est disponible uniquement à la fin de la dernière note de la dernière unité lorsqu'elle atteint exactement cette frontière. Le modèle, la chronologie et le rendu prennent en charge cette position de fin. Tests ajoutés pour `|d:d:d.|`, une unité simple et `|d:d:d:d,.d|`.
 - **Silence des voix au 2ᵉ passage du D.C.** — cause trouvée et corrigée dans `src/domain/timeline.js` (table de tempo à `startSeconds` NaN dès deux points de tempo). Vérifié : l'ancien code ne programmait que 20 notes sur 52 ; le nouveau programme toutes les notes. Tests : `tests/reprises.test.js` (faux `AudioContext`, oscillateurs réellement programmés, 4 voix ensemble au 2ᵉ passage, avec et sans tempo).
 - **D.C.** — retour au début, position sur sous-unité, durée totale, progression et curseur (`scoreBeatAtPlaybackBeat`), paroles du passage 2 (tests).
 - **S_x et D.S._x** — modèle (`addReprise`, `updateReprise`, `removeReprise`, `listReprises`, `linkSegnos`), moteur de sauts à segments, S_1/D.S._1, S_2/D.S._2, plusieurs marqueurs, D.C. combiné, sous-unités, références manquantes, numéros invalides/dupliqués, D.S._x avant S_x, absence de boucle infinie (tests).

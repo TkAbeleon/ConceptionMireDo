@@ -9,34 +9,24 @@ import {
   addReprise, updateReprise, removeReprise, repriseById, repriseLabel,
   listReprises, measureDisplayNumber, unitDisplayNumber,
 } from '../domain/model.js';
+import { repriseAnchorPositions } from '../domain/notation.js';
 
 const html = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 
 export const REPRISE_ERRORS = Object.freeze({
-  'position-invalid': 'Position invalide : choisissez une sous-unité (fraction n/d de l’unité).',
+  'position-invalid': 'Position rythmique invalide pour cette mesure ou cette unité.',
   'number-invalid': 'Le numéro doit être un entier positif (1, 2, 3…).',
   'duplicate-segno': 'Ce numéro de Segno existe déjà : chaque S_x est unique.',
   'type-invalid': 'Type d’indication inconnu.',
   'not-found': 'Indication introuvable.',
 });
 
-function fractionOrder(position) {
-  const [n, d] = String(position).split('/').map(Number);
-  return d ? n / d : 0;
-}
-
-// Sous-unités proposées pour une unité : positions des événements de la voix
-// la plus haute dans cette unité.
+// Frontières rythmiques internes de l'unité, calculées sur la notation source.
+// Une liste vide signifie que l'indication se place directement au début.
 export function subunitOptions(partition, measureId, unitIndex) {
-  const measure = partition.measures.find((item) => item.id === measureId);
-  const unit = measure?.units?.[unitIndex];
-  const topVoice = partition.voices[0]?.id;
-  const events = unit?.voices?.[topVoice]?.events ?? {};
-  const positions = Object.keys(events).filter((key) => /^\d+\/\d+$/.test(key))
-    .sort((a, b) => fractionOrder(a) - fractionOrder(b));
-  return positions.length ? positions : ['0/1'];
+  return repriseAnchorPositions(partition, measureId, unitIndex);
 }
 
 export function createRepriseUi({ getPartition, scoreElement, onChange, onMessage = () => {} }) {
@@ -94,10 +84,9 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
         <input data-reprise-field="number" type="number" min="1" step="1" value="${html(item?.number ?? 1)}"></label>
       ${mode === 'edit' ? `<label>Mesure <select data-reprise-field="measure">${measureOptions}</select></label>
         <label>Unité <select data-reprise-field="unit"></select></label>` : ''}
-      <label>Sous-unité (obligatoire)
+      <label data-reprise-anchor-row hidden>Point d’ancrage rythmique
         <select data-reprise-field="subunit"></select></label>
-      <label data-reprise-custom-row hidden>Fraction de l’unité
-        <input data-reprise-field="custom" type="text" placeholder="1/3, 2/3…" maxlength="24"></label>
+      <p class="reprise-anchor-help" data-reprise-anchor-help></p>
       <div class="reprise-error" role="alert" data-reprise-error></div>
       <div class="reprise-actions">
         <button type="button" class="button button-small" data-reprise-act="save">Enregistrer</button>
@@ -125,13 +114,32 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
       `Mesure ${measureLabel(partition, measureId)} · unité ${unitDisplayNumber(measure, unitIndex)}`;
     const positions = subunitOptions(partition, measureId, unitIndex);
     const current = initial && context.item ? context.item.position : field('subunit').value;
-    field('subunit').innerHTML = '<option value="">— choisir la sous-unité —</option>'
-      + positions.map((position, index) => `<option value="${position}">Sous-unité ${index + 1} · ${position}</option>`).join('')
-      + '<option value="__custom">Autre fraction…</option>';
-    const known = [...field('subunit').options].some((option) => option.value === current);
-    if (known) field('subunit').value = current;
-    else if (current) { field('subunit').value = '__custom'; field('custom').value = current; }
-    popover.querySelector('[data-reprise-custom-row]').hidden = field('subunit').value !== '__custom';
+    const choices = positions.map((position) => ({
+      position,
+      label: position === '1/1' ? 'Fin de la dernière note · 1/1'
+        : position === '1/2' ? 'Milieu de l’unité · 1/2'
+          : `Frontière rythmique · ${position}`,
+    }));
+    // Conserver une ancienne ancre en édition si la notation a changé :
+    // l'utilisateur doit décider de son déplacement, jamais le subir.
+    if (mode() === 'edit' && current && !positions.includes(current)) {
+      choices.unshift({ position: current, label: `Position déjà enregistrée · ${current}` });
+    }
+    const anchorRow = popover.querySelector('[data-reprise-anchor-row]');
+    const anchorHelp = popover.querySelector('[data-reprise-anchor-help]');
+    if (!choices.length) {
+      anchorRow.hidden = true;
+      field('subunit').innerHTML = '';
+      field('subunit').value = '';
+      anchorHelp.textContent = 'Aucune subdivision interne : l’indication sera placée directement au début de l’unité.';
+    } else {
+      anchorRow.hidden = false;
+      field('subunit').innerHTML = '<option value="">— choisir un point d’ancrage —</option>'
+        + choices.map(({ position, label }) => `<option value="${html(position)}">${html(label)}</option>`).join('');
+      field('subunit').value = choices.some((choice) => choice.position === current) ? current : '';
+      anchorHelp.textContent = 'Les points proposés suivent les divisions réellement écrites dans la voix supérieure.';
+    }
+    field('subunit').required = !anchorRow.hidden;
     popover.querySelector('[data-reprise-number-row]').hidden = field('type').value === 'daCapo';
   }
 
@@ -140,9 +148,9 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
 
   function save() {
     const partition = getPartition();
-    const subunit = field('subunit').value;
-    if (!subunit) { setError('Choisissez explicitement la sous-unité.'); return; }
-    const position = subunit === '__custom' ? field('custom').value.trim() : subunit;
+    const anchorRow = popover.querySelector('[data-reprise-anchor-row]');
+    const position = anchorRow.hidden ? '0/1' : field('subunit').value;
+    if (!position) { setError('Choisissez un point d’ancrage rythmique.'); return; }
     const type = field('type').value;
     const number = type === 'daCapo' ? null : field('number').value;
     const anchor = mode() === 'edit'
@@ -173,7 +181,11 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
     }
   });
   popover.addEventListener('change', (event) => {
-    if (event.target.matches('[data-reprise-field]')) { setError(''); syncForm(false); }
+    if (event.target.matches('[data-reprise-field]')) {
+      setError('');
+      if (['measure', 'unit'].includes(event.target.dataset.repriseField)) field('subunit').value = '';
+      syncForm(false);
+    }
   });
 
   // Clic dans la partition : indication existante, ou unité de la voix supérieure.
@@ -213,7 +225,7 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
     listHtml(partition) {
       const items = listReprises(partition);
       if (!items.length) return '<span class="field-help">Aucune indication.</span>';
-      return items.map((item) => `<div class="reprise-row"><span>${html(repriseLabel(item))} · mesure ${html(measureLabel(partition, item.measureId))}, unité ${Number(item.unitIndex) + 1}, ${html(item.position)}</span>`
+      return items.map((item) => `<div class="reprise-row"><span>${html(repriseLabel(item))} · mesure ${html(measureLabel(partition, item.measureId))}, unité ${Number(item.unitIndex) + 1}, point ${html(item.position)}</span>`
         + ` <button type="button" class="text-button" data-reprise-edit="${html(item.id)}">Modifier</button>`
         + ` <button type="button" class="text-button remove-da-capo" data-reprise-remove="${html(item.id)}">Supprimer</button></div>`).join('');
     },

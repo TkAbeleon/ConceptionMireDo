@@ -98,6 +98,15 @@ test('D.C. sur une sous-unité : le 1er passage est tronqué à la position exac
   assert.equal(t.segments.length, 2);
 });
 
+test('D.C. : une ancre à la fin de la dernière unité est jouée au temps exact', () => {
+  const p = score();
+  assert.equal(setDaCapo(p, mid(p, 0), 3, '1/1'), true);
+  const t = buildTimeline(p);
+  assert.equal(t.daCapoBeat, 4);
+  assert.equal(t.totalBeats, 20);
+  assert.deepEqual(t.repriseIssues, []);
+});
+
 test('D.C. : le lecteur programme réellement toutes les voix au 2e passage', async () => {
   const p = score();
   setDaCapo(p, mid(p, 1), 0, '0/1');
@@ -303,12 +312,22 @@ test('le fichier 446 existant se rouvre avec ses voix, couplets et modulations i
 
 // --------------------------------------------------------- Interface et rendu
 
-test('sous-unités proposées : positions réelles de la voix supérieure', () => {
+test('ancrages Tonic Sol-fa : subdivisions réelles, début direct et fin de la dernière note', () => {
   const p = createPartition();
-  for (const v of p.voices) p.sourceByVoice[v.id] = v.id === 'soprano' ? '|d.r:m:f|' : '|:::|';
+  p.measures[0].signature = { numerator: 3, denominator: 4, display: '3/4' };
+  p.metadata.timeSignature = { numerator: 3, denominator: 4 };
+  for (const v of p.voices) p.sourceByVoice[v.id] = '|d:d:d.|';
   rebuildPartitionFromNotation(p);
-  assert.deepEqual(subunitOptions(p, mid(p, 0), 0), ['0/2', '1/2']);
-  assert.deepEqual(subunitOptions(p, mid(p, 0), 1), ['0/1']);
+  assert.deepEqual(subunitOptions(p, mid(p, 0), 2), ['1/2'],
+    'd. : le point partage l’unité en deux ; l’ancre est entre les deux moitiés');
+  assert.deepEqual(subunitOptions(p, mid(p, 0), 1), [],
+    'une unité simple d ne propose pas de fausse sous-unité');
+
+  const last = createPartition();
+  for (const v of last.voices) last.sourceByVoice[v.id] = '|d:d:d:d,.d|';
+  rebuildPartitionFromNotation(last);
+  assert.deepEqual(subunitOptions(last, mid(last, 0), 3), ['1/4', '1/2', '1/1'],
+    'd,.d : deux frontières de quart et la fin de la dernière note');
 });
 
 function rendered(p, dataset = {}) {
@@ -332,6 +351,14 @@ test('rendu : indications dans une rangée commune alignée, jamais dans les cel
   // La rangée des indications précède la première voix ; les grandes barres commencent sous elle.
   assert.match(out, /notation-reprise-cell" style="grid-column:\d+;grid-row:1"/);
   assert.match(out, /notation-major-bar[^"]*" style="grid-column:\d+;grid-row:2 \//);
+});
+
+test('rendu : ancre 1/1 de la dernière unité alignée au bord droit de la cellule', () => {
+  const p = score();
+  assert.ok(addReprise(p, {
+    type: 'segno', measureId: mid(p, 0), unitIndex: 3, position: '1/1', number: 1,
+  }).ok);
+  assert.match(rendered(p), /reprise-segno[^>]*style="left:100\.00%"/);
 });
 
 test('rendu : sous-position fractionnaire alignée, indication invalide signalée, aperçu en lecture seule', () => {

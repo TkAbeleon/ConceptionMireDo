@@ -275,6 +275,70 @@ function multiply(value, scalar) {
   return fraction(value.numerator * scalar, value.denominator);
 }
 
+/**
+ * Frontières rythmiques internes auxquelles une indication de reprise peut
+ * être ancrée dans une unité. Les positions proviennent du parseur Tonic
+ * Sol-fa : les signes "." et "," structurent les durées, ils ne sont pas des
+ * événements sonores.
+ *
+ * Le début (0/1) n'est pas une sous-unité. Si aucune frontière interne n'est
+ * présente, la reprise s'applique directement au début de l'unité.
+ *
+ * La fin (1/1) n'est proposée que dans la dernière unité de la mesure, si le
+ * dernier slot est une note/prolongation qui atteint exactement la fin.
+ */
+export function repriseAnchorPositions(partition, measureId, unitIndex) {
+  const measureIndex = partition.measures.findIndex((item) => item.id === measureId);
+  const measure = partition.measures[measureIndex];
+  const index = Number(unitIndex);
+  if (!measure || !Number.isInteger(index) || index < 0 || index >= measure.units.length) return [];
+
+  const voiceId = partition.voices?.[0]?.id;
+  if (!voiceId) return [];
+  const parsedMeasure = parseVoiceNotation(partition.sourceByVoice?.[voiceId] ?? '', voiceId).measures[measureIndex];
+  const parsedUnit = parsedMeasure?.units?.[index];
+  const modelUnit = measure.units[index]?.voices?.[voiceId];
+  const slots = parsedUnit?.slots ?? modelUnit?.slots ?? [];
+  const positions = [];
+  const seen = new Set();
+  const gcd = (a, b) => {
+    while (b) [a, b] = [b, a % b];
+    return Math.abs(a) || 1;
+  };
+
+  for (const slot of slots) {
+    const numerator = Number(slot.start?.numerator);
+    const denominator = Number(slot.start?.denominator);
+    if (!Number.isSafeInteger(numerator) || !Number.isSafeInteger(denominator)
+      || denominator <= 0 || numerator <= 0 || numerator >= denominator) continue;
+    const divisor = gcd(numerator, denominator);
+    const position = `${numerator / divisor}/${denominator / divisor}`;
+    if (seen.has(position)) continue;
+    seen.add(position);
+    positions.push(position);
+  }
+
+  positions.sort((left, right) => {
+    const [a, b] = left.split('/').map(Number);
+    const [c, d] = right.split('/').map(Number);
+    return a * d - c * b;
+  });
+
+  const lastSlot = slots.at(-1);
+  if (positions.length && index === measure.units.length - 1 && lastSlot && lastSlot.kind !== 'rest') {
+    const startN = Number(lastSlot.start?.numerator);
+    const startD = Number(lastSlot.start?.denominator);
+    const durationN = Number(lastSlot.duration?.numerator);
+    const durationD = Number(lastSlot.duration?.denominator);
+    if ([startN, startD, durationN, durationD].every(Number.isSafeInteger)
+      && startD > 0 && durationD > 0
+      && startN * durationD + durationN * startD === startD * durationD) {
+      positions.push('1/1');
+    }
+  }
+  return positions;
+}
+
 // Rendu de la graphie d'une note : la graphie écrite est conservée telle quelle.
 export function traditionalPitch(event) {
   return formatPitch(event.label ?? 'd', Number(event.octave) || 0);

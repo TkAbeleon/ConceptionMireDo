@@ -805,7 +805,7 @@ function repriseIssueIds(partition) {
 
 function fractionOffset(position) {
   const [numerator, denominator] = String(position ?? '0/1').split('/').map(Number);
-  return denominator > 0 ? Math.min(0.95, Math.max(0, numerator / denominator)) : 0;
+  return denominator > 0 ? Math.min(1, Math.max(0, numerator / denominator)) : 0;
 }
 
 function renderRepriseMark(item, issueIds = new Set()) {
@@ -817,6 +817,6 @@ function renderRepriseMark(item, issueIds = new Set()) {
   const invalid = issueIds.has(item.id) ? ' has-issue' : '';
   return `<span class="reprise-mark reprise-${item.type}${invalid}" data-reprise-id="${html(item.id ?? '')}" `
     + `data-reprise-type="${item.type}" style="left:${(fractionOffset(position) * 100).toFixed(2)}%" `
-    + `title="${html(plain)} · sous-position ${html(position)}${invalid ? ' · indication invalide' : ''}" `
+    + `title="${html(plain)} · position ${html(position)}${invalid ? ' · indication invalide' : ''}" `
     + `aria-label="${html(plain)}">${label}</span>`;
 }
