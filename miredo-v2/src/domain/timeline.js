@@ -210,7 +210,6 @@ export function buildTimeline(partition) {
     const beat = meta.startBeats + (sourcePosition - meta.sourceStartOffset) * meta.unitBeats;
     const valid = Number.isInteger(unitIndex) && unitIndex >= 0 && unitIndex < meta.unitCount
       && Number.isFinite(position) && position >= 0 && position <= 1
-      && (position < 1 - 1e-9 || unitIndex === meta.unitCount - 1)
       && sourcePosition >= meta.sourceStartOffset - 1e-9 && sourcePosition <= meta.sourceEndOffset + 1e-9
       && beat >= meta.startBeats - 1e-9 && beat <= meta.startBeats + meta.beats + 1e-9;
     return valid ? Math.max(0, beat) : null;

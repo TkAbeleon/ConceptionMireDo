@@ -116,9 +116,8 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
     const current = initial && context.item ? context.item.position : field('subunit').value;
     const choices = positions.map((position) => ({
       position,
-      label: position === '1/1' ? 'Fin de la dernière note · 1/1'
-        : position === '1/2' ? 'Milieu de l’unité · 1/2'
-          : `Frontière rythmique · ${position}`,
+      label: position === '1/1' ? 'Fin de l’unité · 1/1'
+        : `Fin d’événement · ${position}`,
     }));
     // Conserver une ancienne ancre en édition si la notation a changé :
     // l'utilisateur doit décider de son déplacement, jamais le subir.
@@ -130,14 +129,16 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
     if (!choices.length) {
       anchorRow.hidden = true;
       field('subunit').innerHTML = '';
-      field('subunit').value = '';
-      anchorHelp.textContent = 'Aucune subdivision interne : l’indication sera placée directement au début de l’unité.';
+      field('subunit').value = '0/1';
+      anchorHelp.textContent = 'Aucun événement rythmique exploitable : ancrage au début de l’unité.';
     } else {
-      anchorRow.hidden = false;
       field('subunit').innerHTML = '<option value="">— choisir un point d’ancrage —</option>'
         + choices.map(({ position, label }) => `<option value="${html(position)}">${html(label)}</option>`).join('');
-      field('subunit').value = choices.some((choice) => choice.position === current) ? current : '';
-      anchorHelp.textContent = 'Les points proposés suivent les divisions réellement écrites dans la voix supérieure.';
+      const selected = choices.some((choice) => choice.position === current) ? current : choices[0].position;
+      field('subunit').value = selected;
+      // Un seul point possible : il est appliqué automatiquement.
+      anchorRow.hidden = choices.length === 1;
+      anchorHelp.textContent = 'Chaque indication prend effet à la fin de l’événement rythmique sélectionné.';
     }
     field('subunit').required = !anchorRow.hidden;
     popover.querySelector('[data-reprise-number-row]').hidden = field('type').value === 'daCapo';
@@ -149,7 +150,7 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
   function save() {
     const partition = getPartition();
     const anchorRow = popover.querySelector('[data-reprise-anchor-row]');
-    const position = anchorRow.hidden ? '0/1' : field('subunit').value;
+    const position = field('subunit').value || '0/1';
     if (!position) { setError('Choisissez un point d’ancrage rythmique.'); return; }
     const type = field('type').value;
     const number = type === 'daCapo' ? null : field('number').value;

@@ -98,6 +98,14 @@ test('D.C. sur une sous-unité : le 1er passage est tronqué à la position exac
   assert.equal(t.segments.length, 2);
 });
 
+test('D.C. : une ancre à la fin de toute unité est jouée à la frontière suivante', () => {
+  const p = score();
+  assert.equal(setDaCapo(p, mid(p, 0), 0, '1/1'), true);
+  const t = buildTimeline(p);
+  assert.equal(t.daCapoBeat, 1);
+  assert.deepEqual(t.repriseIssues, []);
+});
+
 test('D.C. : une ancre à la fin de la dernière unité est jouée au temps exact', () => {
   const p = score();
   assert.equal(setDaCapo(p, mid(p, 0), 3, '1/1'), true);
@@ -312,7 +320,7 @@ test('le fichier 446 existant se rouvre avec ses voix, couplets et modulations i
 
 // --------------------------------------------------------- Interface et rendu
 
-test('ancrages Tonic Sol-fa : subdivisions réelles, début direct et fin de la dernière note', () => {
+test('ancrages Tonic Sol-fa : fins d’événements, prolongations et frontières d’unité', () => {
   const p = createPartition();
   p.measures[0].signature = { numerator: 3, denominator: 4, display: '3/4' };
   p.metadata.timeSignature = { numerator: 3, denominator: 4 };
@@ -320,14 +328,26 @@ test('ancrages Tonic Sol-fa : subdivisions réelles, début direct et fin de la 
   rebuildPartitionFromNotation(p);
   assert.deepEqual(subunitOptions(p, mid(p, 0), 2), ['1/2'],
     'd. : le point partage l’unité en deux ; l’ancre est entre les deux moitiés');
-  assert.deepEqual(subunitOptions(p, mid(p, 0), 1), [],
-    'une unité simple d ne propose pas de fausse sous-unité');
+  assert.deepEqual(subunitOptions(p, mid(p, 0), 1), ['1/1'],
+    'une unité simple applique l’indication à la fin de son événement');
+
+  const first = createPartition();
+  for (const v of first.voices) first.sourceByVoice[v.id] = '|d.: : |';
+  rebuildPartitionFromNotation(first);
+  assert.deepEqual(subunitOptions(first, mid(first, 0), 0), ['1/2', '1/1'],
+    'dans la première unité, les points proposés sont les fins des événements rythmiques');
+
+  const ending = createPartition();
+  for (const v of ending.voices) ending.sourceByVoice[v.id] = '|d!-|';
+  rebuildPartitionFromNotation(ending);
+  assert.deepEqual(subunitOptions(ending, mid(ending, 0), 1), ['1/1'],
+    'dans |d!-|, l’indication de la dernière unité est après la prolongation « - »');
 
   const last = createPartition();
   for (const v of last.voices) last.sourceByVoice[v.id] = '|d:d:d:d,.d|';
   rebuildPartitionFromNotation(last);
   assert.deepEqual(subunitOptions(last, mid(last, 0), 3), ['1/4', '1/2', '1/1'],
-    'd,.d : deux frontières de quart et la fin de la dernière note');
+    'd,.d : fins des sous-unités rythmiques, et non attaques des événements');
 });
 
 function rendered(p, dataset = {}) {
