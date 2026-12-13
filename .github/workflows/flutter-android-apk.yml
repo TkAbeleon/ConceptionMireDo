@@ -135,7 +135,7 @@ jobs:
           target: aosp_atd
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -memory 2048
-          emulator-boot-timeout: 35
+          emulator-boot-timeout: 1500
           disable-animations: true
           script: |
             set -e
