@@ -184,10 +184,14 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
   // interprète l'état courant de la partition. La planification ne démarre
   // que lorsque le contexte audio est réellement « running » (autoplay).
   function play() {
-    timeline = buildTimeline(getPartition());
+    const partition = getPartition();
+    const coupletIds = new Set((partition.lyrics?.couplets ?? [])
+      .map((couplet) => String(couplet?.id ?? '1')));
+    const coupletCount = Math.max(1, coupletIds.size);
+    timeline = buildTimeline(partition, { repeatCount: coupletCount });
     if (bpm == null) bpm = timeline.initialTempo;
     tempoScale = bpm / timeline.initialTempo;
-    voiceIndexes = new Map(getPartition().voices.map((voice, index) => [voice.id, index]));
+    voiceIndexes = new Map(partition.voices.map((voice, index) => [voice.id, index]));
     if (!timeline.notes.length) {
       onStateChange({ ...state(), ended: false });
       return false;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {
-  addReprise, createPartition, hydrate, linkSegnos, listReprises, removeReprise,
+  addCouplet, addReprise, createPartition, hydrate, linkSegnos, listReprises, removeReprise,
   repriseById, serialize, setDaCapo, updateReprise,
 } from '../src/domain/model.js';
 import { rebuildPartitionFromNotation } from '../src/domain/notation.js';
@@ -148,6 +148,37 @@ test('D.C. : durée totale, progression et position du curseur incluent la repri
   assert.equal(t.scoreBeatAtPlaybackBeat(6.5), 2.5);
   assert.equal(t.scoreBeatAtPlaybackBeat(20), 16);
   assert.equal(t.secondsAtBeat(20), 20 * 60 / 80);
+});
+
+test('le lecteur rejoue toute la partition une fois par couplet, sans changer les paroles', async () => {
+  const p = score();
+  addCouplet(p);
+  addCouplet(p);
+  const oneReading = buildTimeline(p);
+  const h = audioHarness(p);
+  try {
+    await h.run(40);
+    const t = h.player.snapshot();
+    assert.equal(t.coupletCount, 3);
+    assert.equal(t.totalBeats, oneReading.totalBeats * 3);
+    assert.equal(t.notes.length, oneReading.notes.length * 3);
+    assert.equal(h.oscillators.length, t.notes.length, 'toutes les notes des trois lectures sont programmées');
+
+    for (let repetition = 1; repetition <= 3; repetition += 1) {
+      const notes = t.notes.filter((note) => note.coupletPass === repetition);
+      assert.equal(notes.length, oneReading.notes.length);
+      assert.deepEqual(
+        notes.filter((note) => note.voiceId === 'soprano').map((note) => note.label),
+        oneReading.notes.filter((note) => note.voiceId === 'soprano').map((note) => note.label),
+        `les notes du couplet musical ${repetition} sont identiques`,
+      );
+    }
+    assert.equal(t.scoreBeatAtPlaybackBeat(oneReading.totalBeats), 0,
+      'à la fin d’une lecture, la position musicale revient au début');
+    assert.equal(t.scoreBeatAtPlaybackBeat(oneReading.totalBeats * 2), 0);
+    assert.equal(t.passAtPlaybackBeat(oneReading.totalBeats), 1,
+      'la répétition d’un couplet ne change pas le passage de paroles');
+  } finally { h.restore(); }
 });
 
 // ---------------------------------------------------------------- Segno

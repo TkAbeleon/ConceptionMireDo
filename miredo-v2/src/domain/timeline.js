@@ -88,7 +88,7 @@ function pickupPosition(measure) {
 // - notes : segments triés par début { voiceId, measureIndex, unitIndex,
 //   position, midi, label, octave, startBeats, durationBeats } ;
 // - measureStarts : début et durée de chaque mesure, en noires.
-export function buildTimeline(partition) {
+export function buildTimeline(partition, { repeatCount = 1 } = {}) {
   const modulations = (partition.annotations ?? [])
     .filter((item) => item.type === 'modulation')
     .map((item) => ({
@@ -412,30 +412,91 @@ export function buildTimeline(partition) {
     }
     return point.startBeats + (target - point.startSeconds) * point.bpm / 60;
   };
+  // Une lecture musicale peut être répétée une fois par couplet. Cette
+  // répétition porte sur toute la chronologie (y compris les reprises D.C.,
+  // S_x et D.S._x), sans modifier les paroles ni leur numéro de passage.
+  const repetitions = Number.isSafeInteger(repeatCount) && repeatCount > 0 ? repeatCount : 1;
+  const cycleSeconds = secondsAtBeat(playbackTotalBeats);
+  const repeatedNotes = [];
+  const repeatedSegments = [];
+  const repeatedTempoMap = [];
+
+  for (let repetition = 0; repetition < repetitions; repetition += 1) {
+    const beatOffset = repetition * playbackTotalBeats;
+    const secondOffset = repetition * cycleSeconds;
+    for (const note of playbackNotes) {
+      repeatedNotes.push({
+        ...note,
+        startBeats: note.startBeats + beatOffset,
+        coupletPass: repetition + 1,
+      });
+    }
+    for (const segment of segments) {
+      repeatedSegments.push({
+        ...segment,
+        playFrom: segment.playFrom + beatOffset,
+        coupletPass: repetition + 1,
+      });
+    }
+    for (const point of tempoMap) {
+      if (playbackTotalBeats > 0 && point.startBeats >= playbackTotalBeats - 1e-9) continue;
+      repeatedTempoMap.push({
+        ...point,
+        startBeats: point.startBeats + beatOffset,
+        startSeconds: point.startSeconds + secondOffset,
+      });
+    }
+  }
+
+  const repeatedTotalBeats = playbackTotalBeats * repetitions;
+  const localPlaybackBeat = (beat) => {
+    const target = Math.max(0, Number(beat) || 0);
+    if (playbackTotalBeats <= 1e-9 || target >= repeatedTotalBeats - 1e-9) return playbackTotalBeats;
+    return target % playbackTotalBeats;
+  };
+  const repeatedSecondsAtBeat = (beat) => {
+    const target = Math.max(0, Number(beat) || 0);
+    if (playbackTotalBeats <= 1e-9) return 0;
+    const repetition = Math.min(repetitions - 1, Math.floor(target / playbackTotalBeats));
+    const localBeat = Math.min(playbackTotalBeats, Math.max(0, target - repetition * playbackTotalBeats));
+    return repetition * cycleSeconds + secondsAtBeat(localBeat);
+  };
+  const repeatedBeatAtSeconds = (seconds) => {
+    const target = Math.max(0, Number(seconds) || 0);
+    if (cycleSeconds <= 1e-9) return 0;
+    const repetition = Math.min(repetitions - 1, Math.floor(target / cycleSeconds));
+    const localSeconds = Math.min(cycleSeconds, Math.max(0, target - repetition * cycleSeconds));
+    return repetition * playbackTotalBeats + beatAtSeconds(localSeconds);
+  };
+  const repeatedPassNumberAtPlaybackBeat = (beat) => passNumberAtPlaybackBeat(localPlaybackBeat(beat));
+  const repeatedPassAtPlaybackBeat = (beat) => passAtPlaybackBeat(localPlaybackBeat(beat));
+  const repeatedScoreBeatAtPlaybackBeat = (beat) => scoreBeatAtPlaybackBeat(localPlaybackBeat(beat));
+
   return {
-    notes: playbackNotes,
+    notes: repeatedNotes,
     measureStarts: measureMeta.map((meta, measureIndex) => ({
       index: partition.measures[0]?.isPickup ? measureIndex : measureIndex + 1,
       startBeats: meta.startBeats, beats: meta.beats, unitBeats: meta.unitBeats,
       unitCount: meta.unitCount, unitNumberOffset: meta.unitNumberOffset,
       isPickup: meta.isPickup, isCompensatingFinal: meta.isCompensatingFinal,
     })),
-    totalBeats: playbackTotalBeats,
+    totalBeats: repeatedTotalBeats,
     scoreTotalBeats: cursor,
+    coupletCount: repetitions,
     hasDaCapo,
     hasReprise,
     daCapoBeat,
-    segments,
+    segments: repeatedSegments,
     jumps: takenJumps,
     repriseIssues,
-    passNumberAtPlaybackBeat,
-    passAtPlaybackBeat,
-    scoreBeatAtPlaybackBeat,
+    passNumberAtPlaybackBeat: repeatedPassNumberAtPlaybackBeat,
+    passAtPlaybackBeat: repeatedPassAtPlaybackBeat,
+    scoreBeatAtPlaybackBeat: repeatedScoreBeatAtPlaybackBeat,
     referenceTone: partition.metadata?.referenceTone ?? 'C',
     initialTempo,
-    tempoMap,
-    secondsAtBeat,
-    beatAtSeconds,
+    tempoMap: repeatedTempoMap,
+    secondsAtBeat: repeatedSecondsAtBeat,
+    beatAtSeconds: repeatedBeatAtSeconds,
   };
 }
 
