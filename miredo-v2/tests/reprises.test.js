@@ -166,8 +166,11 @@ test('S_1/D.S._1 et S_2/D.S._2 : chaque D.S._x renvoie à son propre S_x', () =>
   assert.deepEqual(t.segments.map((s) => [s.scoreFrom, s.scoreTo]), [[0, 11], [2, 12], [5, 16]]);
   assert.equal(t.totalBeats, 11 + 10 + 11);
   assert.deepEqual(t.jumps.map((j) => j.number), [1, 2]);
-  assert.equal(repriseById(p, 'dalSegno-2').segnoId, null === 0 ? null : repriseById(p, 'dalSegno-2').segnoId);
-  assert.equal(p.annotations.find((a) => a.type === 'dalSegno' && a.number === 2).segnoId, p.annotations.find((a) => a.type === 'segno' && a.number === 2).id);
+  const segno1Id = p.annotations.find((a) => a.type === 'segno' && a.number === 1).id;
+  const segno2Id = p.annotations.find((a) => a.type === 'segno' && a.number === 2).id;
+  // L'ordre de création est D.S._2 (dalSegno-1), puis D.S._1 (dalSegno-2).
+  assert.equal(repriseById(p, 'dalSegno-1').segnoId, segno2Id);
+  assert.equal(repriseById(p, 'dalSegno-2').segnoId, segno1Id);
 });
 
 test('S_x sur une sous-unité : le saut atterrit à la position fractionnaire exacte', () => {
