@@ -272,5 +272,6 @@ test('la marque D.C. élargit son unité', () => {
   // Mesure 2 / unité 2 : première mesure rendue avec le D.C. après la mesure 1.
   const widest = (partition) => Math.max(...unitTracks(render(partition, 1400).html));
   assert.ok(widest(marked) >= widest(plain));
-  assert.match(render(marked, 1400).html, /D\.C\. 3\/4/);
+  // La marque est dans la rangée commune des indications, jamais dans une cellule de voix.
+  assert.match(render(marked, 1400).html, /data-reprise-type="daCapo"[^>]*style="left:75\.00%"/);
 });

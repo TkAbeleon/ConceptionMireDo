@@ -48,7 +48,7 @@ Plusieurs appels à `mount` créent des instances indépendantes. Les URL extern
 ## Lecture seule et compatibilité
 Les notes sont des spans non interactifs ; aucune cellule contenteditable, commande de suppression ou sauvegarde n'est présente. Le visualiseur clone les données et ne réécrit jamais le fichier source. Les formats de travail 0.1 et 0.2 sont acceptés ; le schéma natif définitif .mrd n'est pas figé.
 
-La lecture réutilise `createMireDoPlayer` et `buildTimeline`, y compris la position fractionnaire du D.C. et les variantes de paroles. Il n'y a pas de recherche temporelle (seek) car le lecteur partagé ne propose pas encore cette API.
+La lecture réutilise `createMireDoPlayer` et `buildTimeline`, y compris la position fractionnaire du D.C., les sauts S_x / D.S._x, leur rendu en rangée commune au-dessus des voix et les variantes de paroles. Il n'y a pas de recherche temporelle (seek) car le lecteur partagé ne propose pas encore cette API.
 
 ## Validation
 `npm test` vérifie les fonctions métier et le rendu. Tester aussi la page dans un navigateur réel pour valider l'aspect, la lecture audio, le D.C. et la destruction d'une instance. Les tests unitaires ne remplacent pas cette validation visuelle/audio.

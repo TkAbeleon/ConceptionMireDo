@@ -54,7 +54,7 @@ Tous les outils sont en haut de l'application, regroupés en **neuf onglets** ; 
 | Notes | Position sélectionnée · Repères de notation | Chemin de la sélection, mélisme, repères point / virgule / groupe / unité |
 | Paroles | Couplets · Parole de l'unité · Présentation · Disposition des paroles | Couplet actif, ajouter / supprimer, parole de la cellule et passage D.C., présentation des couplets, disposition (à partir d'une mesure, mode, emplacement, voix propres, liste) |
 | Voix | Voix · Propriétés de la voix | Ajouter une voix, choisir la voix, nom libre, référence de portée |
-| Structure et tonalité | Modulation · Da Capo · Informations musicales | Changement de référence (mesure, unité, barre, nouvelle référence, liste), D.C. (mesure, unité, position fractionnaire, définir, supprimer), annotations (type, valeur, liste) |
+| Structure et tonalité | Modulation · Da Capo · Indications de reprise · Informations musicales | Changement de référence (mesure, unité, barre, nouvelle référence, liste), D.C. (mesure, unité, position fractionnaire, définir, supprimer), annotations (type, valeur, liste) |
 | Lecture | Transport · Tempo et volume · Voix entendues · Progression | Lecture / pause, arrêt, tempo, volume, voix activées, position et progression |
 | Affichage | Affichage de la partition | Accolade, noms des voix, doubles barres de phrase |
 
@@ -163,6 +163,33 @@ MireDo prend en charge une reprise **Da Capo (D.C.)** définie à une position m
 Les paroles restent dans **le même couplet**. Chaque cellule peut conserver le texte du premier passage et, si nécessaire, un texte alternatif destiné au retour D.C. Dans l'inspecteur, le choix « Passage du même couplet » permet d'éditer séparément les deux versions. Pendant la lecture, MireDo affiche automatiquement les paroles correspondant au passage joué. Si aucune variante n'est renseignée pour une cellule, le texte initial est réutilisé ; une variante explicitement vide permet de ne pas chanter de parole à cet emplacement au second passage.
 
 Le point D.C. et les variantes de paroles sont enregistrés dans le JSON de travail et sont conservés après enregistrement puis réouverture.
+
+## Indications de reprise : D.C., S_x et D.S._x
+
+Trois indications, **communes à la partition** (jamais répétées par voix), enregistrées dans `annotations` :
+
+| Indication | Rôle | Champs JSON |
+|---|---|---|
+| **D.C.** (`daCapo`) | renvoie au début de la partition ; un seul par partition | `id, type, measureId, unitIndex, position` |
+| **S_x** (`segno`) | marqueur Segno numéroté x (entier ≥ 1, unique) : destination d'une reprise | + `number` |
+| **D.S._x** (`dalSegno`) | renvoie au marqueur **S_x de même numéro** (D.S._1 → S_1, D.S._2 → S_2…) | + `number`, `segnoId` (relation recalculée) |
+
+S_x et D.S._x sont deux éléments distincts, ancrés chacun à une mesure, une unité et une sous-position fractionnaire de l'unité (`position`, ex. `1/2`).
+
+**Création** : cliquez sur une unité de la **voix la plus haute** → MireDo identifie la mesure et l'unité → « Ajouter une indication » → type (D.C. / S_x / D.S._x), numéro x, et **sous-unité** (choix obligatoire et explicite ; les positions proposées sont celles des événements de la voix supérieure, ou une fraction libre). Un clic sur une indication affichée (ou « Modifier » dans Structure et tonalité › Indications de reprise) permet de la modifier, la déplacer (mesure, unité, sous-unité) ou la supprimer. La carte « Da Capo » du ruban reste disponible.
+
+**Lecture** : un seul moteur (`buildTimeline`, `src/domain/timeline.js`) convertit les indications en *sauts*, puis en *segments de lecture* `{scoreFrom, scoreTo, playFrom, pass}`. Chaque saut n'est pris **qu'une fois** : le parcours est toujours fini. Après un saut, la lecture continue jusqu'à la fin de la partition. Les notes d'un segment sont découpées exactement sur ses bornes (sous-unité comprise) ; une note tenue à travers le point d'arrivée reprend à ce point. Durée totale, progression et curseur utilisent la position en temps de lecture ; les paroles suivent le passage (passage 1, puis passage 2 pour tous les passages suivants).
+
+**Validation** (signalée dans la zone de messages, indication soulignée en rouge, aucun saut exécuté pour l'indication fautive) : numéro invalide (non entier ou < 1), S_x dupliqué (marqueurs ambigus ignorés), D.S._x sans S_x, D.S._x situé avant ou sur son S_x, position hors partition, D.C. supplémentaire.
+
+**Rendu** : les indications sont dessinées dans une rangée commune au-dessus de la première voix (jamais dans les cellules de voix), alignées sur l'unité et la sous-position ; `S₁` et `D.S.₁` utilisent l'indice comme `t_1` ailleurs dans MireDo. Même rendu dans l'éditeur et dans le visualiseur portable.
+
+**Compatibilité** : les anciens fichiers sans `id` reçoivent un identifiant à l'ouverture ; aucune autre donnée n'est modifiée.
+
+### Correction du silence des voix au 2ᵉ passage
+
+Cause : la table de tempo de `buildTimeline` calculait chaque `startSeconds` à partir des points *bruts* (sans `startSeconds`). Dès deux points de tempo — toujours le cas avec un D.C. sur une partition portant un tempo — les dates devenaient `NaN`, `beatToCtxTime` ne passait plus jamais sous la fenêtre de planification et **aucune note du 2ᵉ passage n'était programmée**. Corrigé par un calcul séquentiel ; couvert par des tests qui vérifient les oscillateurs réellement programmés (faux `AudioContext`).
+
 
 ## Structure de fichier
 

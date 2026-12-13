@@ -106,6 +106,8 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
         : null,
       hasNotes: Boolean(timeline?.notes.length),
       hasDaCapo: Boolean(timeline?.hasDaCapo),
+      hasReprise: Boolean(timeline?.hasReprise),
+      passNumber: timeline?.passNumberAtPlaybackBeat?.(beat) ?? 1,
     };
   }
 
@@ -315,7 +317,8 @@ export function createMireDoPlayer({ getPartition, onStateChange = () => {} } = 
       return {
         beat: snapshot.beat, scoreBeat: snapshot.scoreBeat, progress: snapshot.progress,
         measureIndex: snapshot.measureIndex, unitNumber: snapshot.unitNumber,
-        pass: snapshot.pass, hasDaCapo: snapshot.hasDaCapo,
+        pass: snapshot.pass, passNumber: snapshot.passNumber,
+        hasDaCapo: snapshot.hasDaCapo, hasReprise: snapshot.hasReprise,
       };
     },
     snapshot: () => timeline,

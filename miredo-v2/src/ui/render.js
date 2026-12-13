@@ -11,8 +11,9 @@
 // - les paroles restent alignées sous les unités et distinctes des événements
 //   musicaux : chaque cellule de paroles est sur la colonne de son unité, et
 //   en mode Édition le texte se saisit directement dans la cellule.
+import { buildTimeline } from '../domain/timeline.js';
 import { automaticTransitions, defaultSeparatorForSignature, noteDisplay } from '../domain/notation.js';
-import { measureDisplayNumber, pickupPositionValue } from '../domain/model.js';
+import { isRepriseType, measureDisplayNumber, pickupPositionValue } from '../domain/model.js';
 import { lyricLayoutSections, resolveLyricLayout } from '../domain/lyrics-layout.js';
 
 // Rendu responsive : toutes les dimensions de la grille sont exprimées en `em`
@@ -108,6 +109,7 @@ export function renderScore(partition, selection, elements, selectedCouplet = nu
   const context = { mode, editMode, size, narrow, showNames, readOnly, selectedCouplet, selectedLyricPass, innerWidth: width - SYSTEM_PADDING };
   const transitions = automaticTransitions(partition);
   context.transitions = transitions;
+  context.repriseIssueIds = repriseIssueIds(partition);
   const ranges = systemRanges(partition, context);
   const printTitle = mode === 'render' && partition.title
     ? `<header class="score-print-title"><h2>${html(partition.title)}</h2></header>` : '';
@@ -129,13 +131,13 @@ function unitContentEm(partition, measure, unitIndex, context, layout) {
     ? unitClipWindow(partition, measureIndex, unitIndex)
     : [0, 1];
   if (clipEnd <= clipStart) return 0;
-  const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
+  const unitMarks = repriseMarksAt(partition, measure.id, unitIndex);
   const notes = Math.max(0, ...partition.voices.map((voice, voiceIndex) => {
     let extra = 0;
     const prefix = `${voice.id}:${measure.id}:${unitIndex}:`;
     if (transitions) for (const key of transitions.keys()) if (key.startsWith(prefix)) { extra += TRANSITION_EM; break; }
-    if (voiceIndex === 0 && daCapo?.measureId === measure.id && Number(daCapo.unitIndex ?? 0) === unitIndex) {
-      extra += textEm(`D.C. ${daCapo.position ?? '0/1'}`, MARK_SCALE) + 0.7;
+    if (voiceIndex === 0 && unitMarks.length) {
+      extra += unitMarks.reduce((sum, item) => sum + textEm(repriseText(item), MARK_SCALE) + 0.7, 0);
     }
     const base = noteEm(measure.units[unitIndex]?.voices?.[voice.id], mode, clipStart, clipEnd);
     return base ? base + extra : extra;
@@ -399,6 +401,31 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
     cells.push(`<div class="${className}" style="grid-column:${column};grid-row:${row}" ${attrs}>${content}</div>`);
   };
 
+  // Rangée des indications de reprise (D.C., S_x, D.S._x) : commune à la
+  // partition, au-dessus de la première voix, alignée sur l'unité et la
+  // sous-position exactes. Les indications ne sont jamais écrites dans les
+  // cellules des voix.
+  const systemMarks = (partition.annotations ?? []).filter((item) =>
+    isRepriseType(item.type) && measures.some((measure) => measure.id === item.measureId));
+  const musicRowStart = systemMarks.length ? 2 : 1;
+  if (systemMarks.length) {
+    addCell('notation-voice-label no-name reprise-label', 1, '', 'aria-hidden="true"');
+    measureColumns.forEach((map, localMeasure) => {
+      const measure = measures[localMeasure];
+      measure.units.forEach((unit, unitIndex) => {
+        if (map.units[unitIndex] == null) return;
+        const [clipStart, clipEnd] = mode === 'render'
+          ? unitClipWindow(partition, start + localMeasure, unitIndex)
+          : [0, 1];
+        const marks = clipEnd > clipStart ? repriseMarksAt(partition, measure.id, unitIndex) : [];
+        addCell('notation-reprise-cell', gridColumn(map.units[unitIndex]),
+          marks.map((item) => renderRepriseMark(item, context.repriseIssueIds)).join(''),
+          `data-reprise-unit="${measure.index}:${unitIndex}"`);
+      });
+    });
+    row += 1;
+  }
+
   // Une rangée par couplet et par groupe de voix. Chaque syllabe reste dans
   // la colonne de son unité musicale ; le numéro identifie explicitement le couplet.
   // `selectedCouplet === null` signifie que tous les couplets doivent être visibles.
@@ -478,11 +505,6 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
           : [0, 1];
         let content = renderUnit(voiceData, selection, globalMeasure, unitIndex, voice.id, mode, editMode, transitions,
           measure.id, measureDisplayNumber(partition, globalMeasure), context.readOnly, clipStart, clipEnd);
-        const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo');
-        if (voice.id === partition.voices[0]?.id && daCapo?.measureId === measure.id
-          && Number(daCapo.unitIndex ?? 0) === unitIndex) {
-          content += `<span class="da-capo-mark" title="D.C. · position ${html(daCapo.position ?? '0/1')}">D.C. ${html(daCapo.position ?? '0/1')}</span>`;
-        }
         const editingClass = mode === 'edit' ? ' is-editing' : '';
         addCell(
           `notation-unit-cell${editingClass}`,
@@ -547,14 +569,14 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
   const musicRowsEnd = Math.max(2, lastMusicVoiceRow + 1);
   if (showBrace) {
     cells.push(
-      `<div class="notation-brace" style="grid-column:2;grid-row:1 / ${musicRowsEnd}" aria-hidden="true"><svg viewBox="0 0 18 100" preserveAspectRatio="none"><path d="M17 1 C6 1 9 20 9 36 C9 46 5 48 1 50 C5 52 9 54 9 64 C9 80 6 99 17 99" /></svg></div>`
+      `<div class="notation-brace" style="grid-column:2;grid-row:${musicRowStart} / ${musicRowsEnd}" aria-hidden="true"><svg viewBox="0 0 18 100" preserveAspectRatio="none"><path d="M17 1 C6 1 9 20 9 36 C9 46 5 48 1 50 C5 52 9 54 9 64 C9 80 6 99 17 99" /></svg></div>`
     );
   }
   columns.forEach((column, index) => {
     if (column.type !== 'bar') return;
     const col = gridColumn(index + 1);
     cells.push(
-`<div class="notation-major-bar ${column.double ? 'is-double' : ''} ${column.compensatingFinal ? 'is-compensating-end' : ''}" style="grid-column:${col};grid-row:1 / ${musicRowsEnd}" ${column.compensatingFinal ? 'title="Fin de mesure raccourcie par compensation de l’anacrouse"' : 'aria-hidden="true"'}><i></i>${column.double ? '<i></i>' : ''}</div>`
+`<div class="notation-major-bar ${column.double ? 'is-double' : ''} ${column.compensatingFinal ? 'is-compensating-end' : ''}" style="grid-column:${col};grid-row:${musicRowStart} / ${musicRowsEnd}" ${column.compensatingFinal ? 'title="Fin de mesure raccourcie par compensation de l’anacrouse"' : 'aria-hidden="true"'}><i></i>${column.double ? '<i></i>' : ''}</div>`
     );
   });
 
@@ -757,4 +779,44 @@ function noteEm(voiceData, mode, clipStart = 0, clipEnd = 1) {
     if (token.type === 'note') return sum + Math.max(0.9, textEm(noteDisplay(token))) + 0.15;
     return sum + (token.type === 'hold' ? 0.75 : 0.4);
   }, 0) + 0.8;
+}
+
+
+// ---- Indications de reprise : D.C., S_x, D.S._x ---------------------------------
+
+function repriseMarksAt(partition, measureId, unitIndex) {
+  return (partition.annotations ?? []).filter((item) => isRepriseType(item.type)
+    && item.measureId === measureId && Number(item.unitIndex ?? 0) === Number(unitIndex));
+}
+
+function repriseText(item) {
+  if (item.type === 'daCapo') return 'D.C.';
+  return item.type === 'segno' ? `S${item.number}` : `D.S.${item.number}`;
+}
+
+function repriseIssueIds(partition) {
+  if (!(partition.annotations ?? []).some((item) => isRepriseType(item.type))) return new Set();
+  try {
+    return new Set(buildTimeline(partition).repriseIssues.map((entry) => entry.id));
+  } catch {
+    return new Set();
+  }
+}
+
+function fractionOffset(position) {
+  const [numerator, denominator] = String(position ?? '0/1').split('/').map(Number);
+  return denominator > 0 ? Math.min(0.95, Math.max(0, numerator / denominator)) : 0;
+}
+
+function renderRepriseMark(item, issueIds = new Set()) {
+  const position = item.position ?? '0/1';
+  const plain = item.type === 'daCapo' ? 'D.C.'
+    : item.type === 'segno' ? `S_${item.number}` : `D.S._${item.number}`;
+  const label = item.type === 'daCapo' ? 'D.C.'
+    : item.type === 'segno' ? `S<sub>${html(item.number)}</sub>` : `D.S.<sub>${html(item.number)}</sub>`;
+  const invalid = issueIds.has(item.id) ? ' has-issue' : '';
+  return `<span class="reprise-mark reprise-${item.type}${invalid}" data-reprise-id="${html(item.id ?? '')}" `
+    + `data-reprise-type="${item.type}" style="left:${(fractionOffset(position) * 100).toFixed(2)}%" `
+    + `title="${html(plain)} · sous-position ${html(position)}${invalid ? ' · indication invalide' : ''}" `
+    + `aria-label="${html(plain)}">${label}</span>`;
 }

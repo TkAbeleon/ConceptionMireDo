@@ -11,7 +11,7 @@ import {
   addCouplet, addModulation, addVoice, eventAt, lyricAt, removeCouplet,
   removeVoice, setLyric, setMelisma, createPartition, measureDisplayNumber, unitDisplayNumber,
   removeMeasure, setPickup, pickupPositionValue, setVoiceProperties, setLyricPresentation, setNotationDisposition,
-  addInformation, setDaCapo, removeDaCapo, daCapoAt, serialize,
+  addInformation, setDaCapo, removeDaCapo, daCapoAt, removeReprise, serialize,
 } from './domain/model.js';
 import {
   emptyMeasureNotation, rebuildPartitionFromNotation, replaceUnitSeparator,
@@ -23,6 +23,8 @@ import {
 } from './domain/lyrics-layout.js';
 import { chooseJsonFile, openJson, restoreLocal, saveJson, saveToLocal } from './services/json-files.js';
 import { createMireDoPlayer } from './services/player.js';
+import { buildTimeline } from './domain/timeline.js';
+import { createRepriseUi } from './ui/reprise-ui.js';
 import { initRibbon } from './ui/ribbon.js';
 import { mount as mountMireDoViewer } from './viewer/index.js';
 import { adjacentLyricUnitCell, adjacentLyricVoiceCell } from './ui/lyric-navigation.js';
@@ -58,6 +60,33 @@ const player = createMireDoPlayer({ getPartition: () => partition, onStateChange
 let playbackFrameHandle = null;
 let highlightedNotes = [];
 
+// Indications de reprise (D.C., S_x, D.S._x) : création depuis la partition.
+const repriseUi = createRepriseUi({
+  getPartition: () => partition,
+  scoreElement: elements.score,
+  onMessage: (text) => { elements.message.textContent = text; },
+  onChange: () => {
+    player.stop();
+    selectedLyricPass = 1;
+    renderAll();
+    changed();
+  },
+});
+function renderReprises() {
+  const list = $('#reprise-list');
+  if (list) list.innerHTML = repriseUi.listHtml(partition);
+}
+$('#reprise-list')?.addEventListener('click', (event) => {
+  const edit = event.target.closest('[data-reprise-edit]');
+  if (edit) { repriseUi.openEdit(partition, edit.dataset.repriseEdit, event); return; }
+  const remove = event.target.closest('[data-reprise-remove]');
+  if (!remove) return;
+  removeReprise(partition, remove.dataset.repriseRemove);
+  player.stop();
+  renderAll();
+  changed();
+});
+
 function initializeControls() {
   $('#reference-tone').innerHTML = REFERENCES.map((tone) => `<option value="${tone}">${tone}</option>`).join('');
   $('#modulation-tone').innerHTML = REFERENCES.map((tone) => `<option value="${tone}">${tone}</option>`).join('');
@@ -89,7 +118,7 @@ function initializeControls() {
 function scorePassForRender() {
   if (elements.score.dataset.mode === 'edit') return selectedLyricPass;
   const snapshot = player.snapshot();
-  if (snapshot?.hasDaCapo && (player.isPlaying() || player.position().beat > 0)) {
+  if (snapshot?.hasReprise && (player.isPlaying() || player.position().beat > 0)) {
     return player.position().pass;
   }
   return selectedLyricPass;
@@ -97,6 +126,7 @@ function scorePassForRender() {
 
 function renderAll() {
   renderDaCapo();
+  renderReprises();
   const pass = scorePassForRender();
   renderScore(partition, selection, elements, null, pass);
   displayedPlaybackPass = pass;
@@ -177,10 +207,11 @@ function renderDaCapo() {
     ? `D.C. placé : mesure ${measureDisplayNumber(partition, partition.measures.findIndex((item) => item.id === current.measureId))}, unité ${Number(current.unitIndex) + 1}, position ${current.position}`
     : 'Aucun D.C. défini.';
   elements.daCapoRemove.hidden = !hasDaCapo;
-  elements.lyricPassRow.hidden = !hasDaCapo;
-  if (!hasDaCapo) selectedLyricPass = 1;
+  const hasReprise = (partition.annotations ?? []).some((item) => item.type === 'daCapo' || item.type === 'dalSegno');
+  elements.lyricPassRow.hidden = !hasReprise;
+  if (!hasReprise) selectedLyricPass = 1;
   elements.lyricPass.value = String(selectedLyricPass);
-  elements.lyricPass.disabled = !hasDaCapo;
+  elements.lyricPass.disabled = !hasReprise;
 }
 
 function renderVoices() {
@@ -233,9 +264,13 @@ function renderModulations() {
 elements.modulationMeasure.addEventListener('change', () => renderModulations());
 
 function renderDiagnostics() {
-  elements.message.textContent = (partition.diagnostics ?? []).map((item) =>
-    `${item.severity === 'error' ? 'Erreur · ' : ''}${item.voiceId} : ${item.message}`
-  ).join('\n');
+  const lines = (partition.diagnostics ?? []).map((item) =>
+    `${item.severity === 'error' ? 'Erreur · ' : ''}${item.voiceId} : ${item.message}`);
+  // Références Segno manquantes, numéros invalides ou dupliqués : signalés.
+  if ((partition.annotations ?? []).some((item) => ['daCapo', 'segno', 'dalSegno'].includes(item.type))) {
+    for (const issue of buildTimeline(partition).repriseIssues) lines.push(`Reprise · ${issue.message}`);
+  }
+  elements.message.textContent = lines.join('\n');
 }
 
 // ---- Lecteur audio --------------------------------------------------------
@@ -253,7 +288,7 @@ function renderPlayerState(state) {
   if (state.playing) startPlaybackLoop();
   else stopPlaybackLoop();
 
-  const targetPass = state.hasDaCapo && (state.playing || state.beat > 0)
+  const targetPass = state.hasReprise && (state.playing || state.beat > 0)
     ? state.pass : selectedLyricPass;
   if (elements.score.dataset.mode !== 'edit' && targetPass !== displayedPlaybackPass) {
     clearPlaybackHighlight();
@@ -271,7 +306,7 @@ function renderPlayerState(state) {
   const measureLabel = state.measureIndex != null
     ? `mesure ${state.measureIndex}${state.unitNumber ? ` · unité ${state.unitNumber}` : ''}`
     : `mesure ${partition.measures[0]?.isPickup ? 0 : 1}`;
-  const passLabel = state.hasDaCapo && state.pass === 2 ? ' · 2e passage (D.C.)' : '';
+  const passLabel = state.hasReprise && state.passNumber >= 2 ? ` · ${state.passNumber}e passage (reprise)` : '';
   if (state.beat > 0) {
     elements.playerPosition.textContent = `En pause${passLabel} · ${measureLabel}`;
     elements.playerProgress.style.width = `${(state.progress * 100).toFixed(1)}%`;
@@ -295,7 +330,7 @@ function startPlaybackLoop() {
       displayedPlaybackPass = position.pass;
     }
     highlightPlayback(position.beat);
-    const passLabel = position.pass === 2 && position.hasDaCapo ? ' · 2e passage (D.C.)' : '';
+    const passLabel = position.passNumber >= 2 && position.hasReprise ? ` · ${position.passNumber}e passage (reprise)` : '';
     elements.playerPosition.textContent = `Lecture${passLabel} · mesure ${position.measureIndex ?? (partition.measures[0]?.isPickup ? 0 : 1)}${position.unitNumber ? ` · unité ${position.unitNumber}` : ''}`;
     elements.playerProgress.style.width = `${(position.progress * 100).toFixed(1)}%`;
     playbackFrameHandle = requestAnimationFrame(frame);

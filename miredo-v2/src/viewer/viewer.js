@@ -66,7 +66,7 @@ export function mount(container,config={}){
   function clearHighlights(){highlighted.forEach(el=>el.classList.remove('playing-note'));highlighted=[];}
   function updatePosition(prefix,state){
     const measure=state.measureIndex??(partition?.measures[0]?.isPickup?0:1);
-    const pass=state.hasDaCapo&&state.pass===2?' · 2e passage (D.C.)':'';
+    const pass=state.hasReprise&&state.passNumber>=2?' · '+state.passNumber+'e passage (reprise)':'';
     role('position').textContent=prefix+pass+' · mesure '+measure+(state.unitNumber?' · unité '+state.unitNumber:'');
     role('fill').style.width=(state.progress*100).toFixed(1)+'%';
   }
@@ -74,7 +74,7 @@ export function mount(container,config={}){
   function tick(){
     if(destroyed||!player.isPlaying()){frame=null;return;}
     const pos=player.position();
-    if(pos.hasDaCapo&&pos.pass!==renderedPass){draw(pos.pass);clearHighlights();}
+    if(pos.hasReprise&&pos.pass!==renderedPass){draw(pos.pass);clearHighlights();}
     const timeline=player.snapshot();
     const active=timeline.notes.filter(n=>n.startBeats<=pos.beat+1e-9&&pos.beat<n.startBeats+n.durationBeats&&!player.isVoiceMuted(n.voiceId));
     const keys=new Set(active.map(n=>n.voiceId+'|'+n.measureIndex+'|'+n.unitIndex+'|'+n.position));
@@ -89,7 +89,7 @@ export function mount(container,config={}){
     if(destroyed||!partition)return;
     const button=q('[data-action=toggle]');button.textContent=state.playing?'Ⅱ':'▶';button.setAttribute('aria-label',state.playing?'Mettre en pause':'Lire la partition');
     if(state.playing){if(frame===null)frame=win.requestAnimationFrame?win.requestAnimationFrame(tick):win.setTimeout(tick,16);}
-    else{stopFrame();clearHighlights();const pass=state.hasDaCapo&&state.beat>0?state.pass:selectedPass;if(pass!==renderedPass)draw(pass);if(state.beat>0)updatePosition('En pause',state);else{role('position').textContent=partition?'Prêt':'Chargement…';role('fill').style.width='0%';}}
+    else{stopFrame();clearHighlights();const pass=state.hasReprise&&state.beat>0?state.pass:selectedPass;if(pass!==renderedPass)draw(pass);if(state.beat>0)updatePosition('En pause',state);else{role('position').textContent=partition?'Prêt':'Chargement…';role('fill').style.width='0%';}}
   }
   function setVoiceMuted(id,muted){if(!partition||!partition.voices.some(v=>v.id===id))return false;player.setVoiceMuted(id,muted);voices();return true;}
   function setNames(value){options.showVoiceNames=Boolean(value);role('names').checked=options.showVoiceNames;if(partition)draw(renderedPass);return options.showVoiceNames;}
@@ -109,7 +109,7 @@ export function mount(container,config={}){
       if(options.showBrace===false){p.layout=p.layout||{};p.layout.barline=p.layout.barline||{};p.layout.barline.showBracket=false;}
       else if(options.showBrace===true){p.layout=p.layout||{};p.layout.barline=p.layout.barline||{};p.layout.barline.showBracket=true;}
       partition=p;selectedCouplet=options.couplet??null;
-      selectedPass=1;const hasDc=(p.annotations||[]).some(a=>a.type==='daCapo');
+      selectedPass=1;const hasDc=(p.annotations||[]).some(a=>a.type==='daCapo'||a.type==='dalSegno');
       part('pass').hidden=!(options.showLyricPassSelector&&hasDc);
       player.setBpm(player.scoreTempo());role('tempo').value=String(player.scoreTempo());
       voices();draw(1);role('position').textContent=p.title?'Prêt · '+p.title:'Prêt';return{ok:true};

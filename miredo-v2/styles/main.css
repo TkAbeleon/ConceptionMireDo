@@ -236,11 +236,7 @@ button { font: inherit; }
 .da-capo-card { border-left: 3px solid var(--accent); }
 .da-capo-card .field-help[role="status"] { margin-top: 8px; }
 .remove-da-capo { margin-top: 4px; color: var(--danger); }
-.da-capo-mark {
-  display: inline-block; margin: 0.1em 0.2em; padding: 0.08em 0.35em;
-  border: 1px solid var(--accent); border-radius: 4px; color: var(--accent);
-  font: 600 0.65em/1.25 system-ui, sans-serif; vertical-align: middle; white-space: nowrap;
-}
+
 .text-input {
   width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit;
 }
@@ -394,3 +390,31 @@ body.mrd-preview-active { overflow: hidden; }
   .ribbon .mode-switch { width: 100%; }
   .workspace { padding: 8px 8px 14px; }
 }
+
+/* Indications de reprise : rangée commune au-dessus des voix. */
+.notation-reprise-cell { position: relative; min-height: 1.5em; padding: 0; }
+.reprise-mark {
+  position: absolute; top: 0; transform: translateX(-1px);
+  padding: 0 0.2em; border-left: 2px solid var(--accent);
+  font-size: 0.72em; font-weight: 700; line-height: 1.5; white-space: nowrap;
+  color: var(--accent); background: #fff; cursor: pointer;
+}
+.reprise-mark sub { font-size: 0.75em; line-height: 1; }
+.reprise-mark.has-issue { color: var(--danger); border-left-color: var(--danger); text-decoration: underline wavy; }
+.reprise-mark:hover, .reprise-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.score-readonly .reprise-mark, [data-readonly="true"] .reprise-mark { cursor: default; }
+@media print { .reprise-mark { background: transparent; color: #000; border-left-color: #000; cursor: default; } }
+
+/* Fenêtre contextuelle de création des indications (éditeur). */
+.reprise-popover {
+  position: absolute; z-index: 30; min-width: 250px; max-width: 320px; padding: 10px 12px;
+  background: #fff; border: 1px solid var(--accent); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18); font-size: 0.9rem;
+}
+.reprise-popover[hidden] { display: none; }
+.reprise-popover label { display: block; margin-top: 6px; font-weight: 600; }
+.reprise-popover select, .reprise-popover input { width: 100%; margin-top: 2px; }
+.reprise-popover .reprise-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.reprise-popover .reprise-error { margin-top: 6px; color: var(--danger); min-height: 1.2em; }
+.reprise-popover .reprise-where { font-weight: 700; margin-bottom: 4px; }
+@media print { .reprise-popover { display: none !important; } }

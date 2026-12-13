@@ -219,3 +219,13 @@ Ce journal conserve les décisions de conception confirmées. Les propositions n
 - **Choix :** chaque commande n'existe qu'une fois (les mesures sont dans Accueil, les réglages d'accolade, de noms de voix et de barres de phrase dans Affichage). Les commandes contextuelles (parole de la cellule, passage D.C.) sont désactivées tant qu'aucune note n'est sélectionnée.
 - **Statut :** implémentation de travail ; non validé comme spécification.
 
+## 2026-12-13 — MireDo v2 : indications de reprise D.C., S_x et D.S._x
+
+- **Décision (convention) :** S_x est le **marqueur** Segno numéroté (destination) ; D.S._x est l'**instruction** Dal Segno qui renvoie au S_x de même numéro ; D.C. renvoie au début. S_x et D.S._x sont deux éléments distincts. Les trois sont des annotations communes à la partition, ancrées à (mesure, unité, sous-position fractionnaire).
+- **Décision :** un seul moteur de reprise (`buildTimeline`) étendu : sauts → segments de lecture ; chaque saut n'est pris qu'une fois (pas de boucle infinie) ; après un saut la lecture continue jusqu'à la fin (pas de « al Fine » pour l'instant).
+- **Décision :** références invalides (S_x manquant, numéro invalide ou dupliqué, D.S._x avant son S_x) signalées et ignorées à la lecture, sans suppression de données.
+- **Décision (interface) :** création depuis la voix la plus haute (clic sur l'unité → « Ajouter une indication »), choix de la sous-unité obligatoire et explicite.
+- **Correction :** silence des voix au 2ᵉ passage du D.C. — cause : `tempoMap` calculée avec des `startSeconds` manquants (NaN) dès deux points de tempo.
+- **Provisoire :** le rendu suit la description écrite ; l'image de référence n'a pas été reçue par l'outil de travail, la comparaison visuelle reste à faire (voir `miredo-v2/TODO.md`). Le JSON reste un format de travail 0.2 (champs `number`, `segnoId` ajoutés, rétro-compatibles).
+- **Statut :** implémentation de travail ; non validé comme spécification.
+

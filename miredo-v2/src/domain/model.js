@@ -300,21 +300,55 @@ export function modulationAt(partition, measureId, unitIndex = null) {
     && (unitIndex == null || Number(item.unitIndex ?? 0) === Number(unitIndex)))?.value.referenceTone ?? null;
 }
 
-/**
- * Place l'instruction D.C. à une position rythmique précise, dans une unité.
- * Elle est globale à la partition et provoque un seul retour au début.
- */
-export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
+// ---- Indications de reprise : D.C., S_x (Segno) et D.S._x (Dal Segno) --------
+//
+// Les indications sont communes à la partition (annotations de type `daCapo`,
+// `segno`, `dalSegno`), jamais répétées par voix. Chacune est ancrée à une
+// mesure (`measureId`), une unité (`unitIndex`) et une sous-position
+// fractionnaire de l'unité (`position`, ex. « 1/2 »).
+//   { id, type, measureId, unitIndex, position, scope: 'position' }
+//   segno / dalSegno : + `number` (entier positif x) ;
+//   dalSegno         : + `segnoId` (relation vers le S_x de même numéro,
+//                      recalculée par linkSegnos, null si aucun S_x unique).
+// La relation D.S._x → S_x repose sur le numéro : c'est lui qui fait foi.
+export const REPRISE_TYPES = Object.freeze(['daCapo', 'segno', 'dalSegno']);
+
+export function isRepriseType(type) {
+  return REPRISE_TYPES.includes(type);
+}
+
+export function repriseLabel(item) {
+  if (item?.type === 'daCapo') return 'D.C.';
+  if (item?.type === 'segno') return `S_${item.number}`;
+  if (item?.type === 'dalSegno') return `D.S._${item.number}`;
+  return '';
+}
+
+function nextRepriseId(partition, type) {
+  const used = new Set((partition.annotations ?? []).map((item) => item.id));
+  let index = 1;
+  while (used.has(`${type}-${index}`)) index += 1;
+  return `${type}-${index}`;
+}
+
+function isPositiveInteger(value) {
+  return value != null && value !== '' && Number.isSafeInteger(Number(value)) && Number(value) >= 1;
+}
+
+// Valide et normalise une ancre (mesure, unité, sous-position).
+function checkAnchor(partition, measureId, unitIndex, position) {
   const measure = partition.measures.find((item) => item.id === measureId);
   const index = Number(unitIndex);
   const match = /^(\d+)\/(\d+)$/.exec(String(position));
-  if (!measure || !Number.isInteger(index) || index < 0 || index >= measure.units.length || !match) return false;
+  if (!measure || !Number.isInteger(index) || index < 0 || index >= measure.units.length || !match) {
+    return { ok: false, error: 'position-invalid' };
+  }
   const numerator = Number(match[1]);
   const denominator = Number(match[2]);
-  if (denominator <= 0 || numerator < 0 || numerator >= denominator) return false;
+  if (denominator <= 0 || numerator < 0 || numerator >= denominator) return { ok: false, error: 'position-invalid' };
 
-  // Le D.C. ne peut être placé dans la partie théorique masquée par la levée
-  // ni après la fin raccourcie de la dernière mesure.
+  // L'indication ne peut être placée dans la partie théorique masquée par la
+  // levée ni après la fin raccourcie de la dernière mesure.
   const pickupMeasure = partition.measures[0];
   if (pickupMeasure?.isPickup && partition.measures.length > 1) {
     const pickupAt = pickupPositionValue(pickupMeasure);
@@ -323,17 +357,104 @@ export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
     );
     const sourcePosition = (measure === pickupMeasure ? pickupUnitOffset : 0)
       + index + numerator / denominator;
-    if (measure === pickupMeasure && sourcePosition < pickupAt - 1e-9) return false;
+    if (measure === pickupMeasure && sourcePosition < pickupAt - 1e-9) return { ok: false, error: 'position-invalid' };
     if (measure === partition.measures[partition.measures.length - 1]
-      && sourcePosition > pickupAt + 1e-9) return false;
+      && sourcePosition > pickupAt + 1e-9) return { ok: false, error: 'position-invalid' };
   }
+  return { ok: true, anchor: { measureId, unitIndex: index, position: `${numerator}/${denominator}` } };
+}
 
-  partition.annotations = (partition.annotations ?? []).filter((item) => item.type !== 'daCapo');
-  partition.annotations.push({
-    type: 'daCapo', measureId, unitIndex: index,
-    position: `${numerator}/${denominator}`, scope: 'position',
-  });
-  return true;
+export function linkSegnos(partition) {
+  const segnos = new Map();
+  for (const item of partition.annotations ?? []) {
+    if (item.type !== 'segno' || !isPositiveInteger(item.number)) continue;
+    const key = Number(item.number);
+    segnos.set(key, segnos.has(key) ? null : item.id);
+  }
+  for (const item of partition.annotations ?? []) {
+    if (item.type !== 'dalSegno') continue;
+    item.segnoId = isPositiveInteger(item.number) ? (segnos.get(Number(item.number)) ?? null) : null;
+  }
+}
+
+/**
+ * Ajoute une indication de reprise. Retourne { ok, id } ou { ok: false, error }.
+ * Erreurs : type-invalid, position-invalid, number-invalid, duplicate-segno.
+ * Un seul D.C. par partition : il remplace le précédent.
+ */
+export function addReprise(partition, { type, measureId, unitIndex, position = '0/1', number = null }) {
+  if (!isRepriseType(type)) return { ok: false, error: 'type-invalid' };
+  const checked = checkAnchor(partition, measureId, unitIndex, position);
+  if (!checked.ok) return checked;
+  const item = { id: nextRepriseId(partition, type), type, ...checked.anchor, scope: 'position' };
+  if (type !== 'daCapo') {
+    if (!isPositiveInteger(number)) return { ok: false, error: 'number-invalid' };
+    item.number = Number(number);
+    if (type === 'segno' && (partition.annotations ?? []).some((other) => other.type === 'segno' && Number(other.number) === item.number)) {
+      return { ok: false, error: 'duplicate-segno' };
+    }
+  }
+  if (type === 'daCapo') partition.annotations = (partition.annotations ?? []).filter((other) => other.type !== 'daCapo');
+  partition.annotations = [...(partition.annotations ?? []), item];
+  linkSegnos(partition);
+  return { ok: true, id: item.id };
+}
+
+/** Modifie ou déplace une indication (mesure, unité, position, numéro). */
+export function updateReprise(partition, id, patch = {}) {
+  const item = (partition.annotations ?? []).find((entry) => entry.id === id && isRepriseType(entry.type));
+  if (!item) return { ok: false, error: 'not-found' };
+  const checked = checkAnchor(
+    partition,
+    patch.measureId ?? item.measureId,
+    patch.unitIndex ?? item.unitIndex,
+    patch.position ?? item.position,
+  );
+  if (!checked.ok) return checked;
+  let number = item.number;
+  if (item.type !== 'daCapo' && patch.number !== undefined) {
+    if (!isPositiveInteger(patch.number)) return { ok: false, error: 'number-invalid' };
+    number = Number(patch.number);
+    if (item.type === 'segno' && partition.annotations.some((other) =>
+      other !== item && other.type === 'segno' && Number(other.number) === number)) {
+      return { ok: false, error: 'duplicate-segno' };
+    }
+  }
+  Object.assign(item, checked.anchor);
+  if (item.type !== 'daCapo') item.number = number;
+  linkSegnos(partition);
+  return { ok: true, id };
+}
+
+export function removeReprise(partition, id) {
+  const before = (partition.annotations ?? []).length;
+  partition.annotations = (partition.annotations ?? []).filter((item) => !(item.id === id && isRepriseType(item.type)));
+  linkSegnos(partition);
+  return partition.annotations.length !== before;
+}
+
+export function listReprises(partition) {
+  const order = (item) => {
+    const measureIndex = partition.measures.findIndex((measure) => measure.id === item.measureId);
+    const [n, d] = String(item.position ?? '0/1').split('/').map(Number);
+    return measureIndex * 1e6 + Number(item.unitIndex ?? 0) * 1e3 + (d ? n / d : 0);
+  };
+  return (partition.annotations ?? []).filter((item) => isRepriseType(item.type))
+    .sort((a, b) => order(a) - order(b));
+}
+
+export function repriseById(partition, id) {
+  return (partition.annotations ?? []).find((item) => item.id === id && isRepriseType(item.type)) ?? null;
+}
+
+/**
+ * Place l'instruction D.C. à une position rythmique précise, dans une unité.
+ * Elle est globale à la partition et provoque un seul retour au début.
+ */
+export function setDaCapo(partition, measureId, unitIndex, position = '0/1') {
+  const checked = checkAnchor(partition, measureId, unitIndex, position);
+  if (!checked.ok) return false;
+  return addReprise(partition, { type: 'daCapo', ...checked.anchor }).ok;
 }
 
 export function removeDaCapo(partition) {
@@ -439,6 +560,7 @@ export function hydrate(json) {
   };
   if (!Object.keys(partition.sourceByVoice).length) partition.sourceByVoice = reconstructSource(partition);
   importKeyChanges(partition, source, json.document.version);
+  linkSegnos(partition);
   return partition;
 }
 
@@ -452,7 +574,25 @@ function normalizeAnnotations(sourceAnnotations, measures, version) {
   const items = Array.isArray(sourceAnnotations)
     ? sourceAnnotations
     : Object.values(sourceAnnotations ?? {}).flatMap((family) => Array.isArray(family) ? family : []);
+  const used = new Set(items.map((item) => item.id).filter(Boolean));
+  const mintId = (type) => {
+    let index = 1;
+    while (used.has(`${type}-${index}`)) index += 1;
+    used.add(`${type}-${index}`);
+    return `${type}-${index}`;
+  };
   return items.map((item) => {
+    // Migration des indications de reprise : identifiant et position par défaut
+    // pour les anciens fichiers ; aucune valeur existante n'est modifiée.
+    if (isRepriseType(item.type)) {
+      return {
+        ...item,
+        id: item.id ?? mintId(item.type),
+        unitIndex: Number.isInteger(Number(item.unitIndex)) ? Number(item.unitIndex) : 0,
+        position: item.position ?? '0/1',
+        scope: item.scope ?? 'position',
+      };
+    }
     if (item.type !== 'modulation') return item;
     const oldMeasure = Number(item.measure);
     const measureIndex = item.measureId

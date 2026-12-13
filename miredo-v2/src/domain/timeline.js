@@ -19,7 +19,9 @@
 //   travers `:`, `!` et les barres de mesure ; un silence interrompt la
 //   chaîne ; une prolongation orpheline est ignorée à la lecture ;
 // - la durée d'un événement va de sa position à la position suivante, ou
-//   jusqu'à la fin de l'unité.
+//   jusqu'à la fin de l'unité ;
+// - les reprises D.C., S_x et D.S._x sont converties en segments de lecture
+//   (chaque saut n'est pris qu'une fois) ; voir README « Indications de reprise ».
 import { normalizeReferenceTone, REFERENCES } from './pitch.js';
 
 const REFERENCE_OFFSETS = new Map(REFERENCES.map((tone, index) => [tone, index]));
@@ -191,65 +193,138 @@ export function buildTimeline(partition) {
 
   notes.sort((a, b) => a.startBeats - b.startBeats);
 
-  // D.C. : premier passage jusqu'à la position exacte du signe, puis retour
-  // au début et lecture complète. La deuxième occurrence est une copie de
-  // lecture ; les données de la partition ne sont jamais dupliquées.
-  const daCapo = (partition.annotations ?? []).find((item) => item.type === 'daCapo') ?? null;
-  const daCapoMeasureIndex = daCapo
-    ? partition.measures.findIndex((measure) => measure.id === daCapo.measureId)
-    : -1;
-  const daCapoMeasure = measureMeta[daCapoMeasureIndex];
-  const daCapoUnitIndex = Number(daCapo?.unitIndex);
-  const daCapoPosition = fractionValue(daCapo?.position ?? '0/1');
-  const daCapoSourcePosition = daCapoMeasure
-    ? daCapoMeasure.sourceStartUnit + daCapoUnitIndex + daCapoPosition
-    : NaN;
-  const daCapoBeat = daCapoMeasure
-    ? daCapoMeasure.startBeats
-      + (daCapoSourcePosition - daCapoMeasure.sourceStartOffset) * daCapoMeasure.unitBeats
-    : null;
-  const hasDaCapo = Boolean(daCapoMeasure
-    && Number.isInteger(daCapoUnitIndex)
-    && daCapoUnitIndex >= 0
-    && daCapoUnitIndex < daCapoMeasure.unitCount
-    && Number.isFinite(daCapoPosition)
-    && daCapoPosition >= 0
-    && daCapoPosition < 1
-    && daCapoSourcePosition >= daCapoMeasure.sourceStartOffset - 1e-9
-    && daCapoSourcePosition <= daCapoMeasure.sourceEndOffset + 1e-9
-    && daCapoBeat >= daCapoMeasure.startBeats - 1e-9
-    && daCapoBeat <= daCapoMeasure.startBeats + daCapoMeasure.beats + 1e-9);
-  const playbackTotalBeats = hasDaCapo ? cursor + daCapoBeat : cursor;
-  const playbackNotes = hasDaCapo
-    ? [
-      ...notes
-        .filter((note) => note.startBeats < daCapoBeat - 1e-9)
-        .map((note) => ({
-          ...note,
-          durationBeats: Math.min(note.durationBeats, daCapoBeat - note.startBeats),
-          scoreStartBeats: note.startBeats,
-          passNumber: 1,
-        }))
-        .filter((note) => note.durationBeats > 1e-9),
-      ...notes.map((note) => ({
-        ...note,
-        startBeats: daCapoBeat + note.startBeats,
-        scoreStartBeats: note.startBeats,
-        passNumber: 2,
-      })),
-    ]
-    : notes.map((note) => ({ ...note, scoreStartBeats: note.startBeats, passNumber: 1 }));
-
-  const passAtPlaybackBeat = (beat) => {
-    const target = Math.max(0, Number(beat) || 0);
-    return hasDaCapo && target >= daCapoBeat - 1e-9 ? 2 : 1;
+  // ---- Reprises : D.C., S_x (Segno) et D.S._x (Dal Segno) -------------------
+  // Un seul moteur : les reprises sont converties en sauts, puis en segments
+  // de lecture { scoreFrom, scoreTo, playFrom, pass }. Chaque saut n'est pris
+  // qu'une fois : le parcours se termine toujours (aucune boucle infinie).
+  // D.C. renvoie au début ; D.S._x renvoie au marqueur S_x de même numéro.
+  // Après un saut, la lecture continue jusqu'à la fin de la partition.
+  // Les données de la partition ne sont jamais dupliquées.
+  const repriseIssues = [];
+  const anchorBeat = (item) => {
+    const meta = measureMeta[partition.measures.findIndex((measure) => measure.id === item.measureId)];
+    if (!meta) return null;
+    const unitIndex = Number(item.unitIndex);
+    const position = fractionValue(item.position ?? '0/1');
+    const sourcePosition = meta.sourceStartUnit + unitIndex + position;
+    const beat = meta.startBeats + (sourcePosition - meta.sourceStartOffset) * meta.unitBeats;
+    const valid = Number.isInteger(unitIndex) && unitIndex >= 0 && unitIndex < meta.unitCount
+      && Number.isFinite(position) && position >= 0 && position < 1
+      && sourcePosition >= meta.sourceStartOffset - 1e-9 && sourcePosition <= meta.sourceEndOffset + 1e-9
+      && beat >= meta.startBeats - 1e-9 && beat <= meta.startBeats + meta.beats + 1e-9;
+    return valid ? Math.max(0, beat) : null;
   };
+  const validNumber = (value) => value != null && value !== '' && Number.isSafeInteger(Number(value)) && Number(value) >= 1;
+  const issue = (code, item, message) => repriseIssues.push({ code, id: item.id ?? null, type: item.type, message });
+  const repriseItems = (partition.annotations ?? []).filter((item) => ['daCapo', 'segno', 'dalSegno'].includes(item.type));
+
+  const segnoCandidates = new Map();
+  for (const item of repriseItems.filter((entry) => entry.type === 'segno')) {
+    if (!validNumber(item.number)) { issue('segno-number-invalid', item, 'Numéro de Segno invalide : entier positif attendu.'); continue; }
+    const beat = anchorBeat(item);
+    if (beat == null) { issue('position-invalid', item, `S_${item.number} : position invalide.`); continue; }
+    const list = segnoCandidates.get(Number(item.number)) ?? [];
+    list.push({ item, beat });
+    segnoCandidates.set(Number(item.number), list);
+  }
+  const segnos = new Map();
+  for (const [number, list] of segnoCandidates) {
+    if (list.length > 1) list.forEach(({ item }) => issue('segno-duplicate', item, `S_${number} est défini plusieurs fois : renvoi ambigu, marqueur ignoré.`));
+    else segnos.set(number, list[0]);
+  }
+  const jumps = [];
+  let daCapoSeen = false;
+  for (const item of repriseItems) {
+    if (item.type === 'daCapo') {
+      const beat = anchorBeat(item);
+      if (daCapoSeen) { issue('dc-duplicate', item, 'Un seul D.C. est pris en compte.'); continue; }
+      if (beat == null) { issue('position-invalid', item, 'D.C. : position invalide.'); continue; }
+      daCapoSeen = true;
+      jumps.push({ id: item.id ?? null, kind: 'daCapo', fromBeat: beat, toBeat: 0, item });
+    } else if (item.type === 'dalSegno') {
+      if (!validNumber(item.number)) { issue('ds-number-invalid', item, 'Numéro de D.S. invalide : entier positif attendu.'); continue; }
+      const beat = anchorBeat(item);
+      if (beat == null) { issue('position-invalid', item, `D.S._${item.number} : position invalide.`); continue; }
+      const target = segnos.get(Number(item.number));
+      if (!target) {
+        issue('segno-missing', item, segnoCandidates.has(Number(item.number))
+          ? `D.S._${item.number} : S_${item.number} est ambigu.`
+          : `D.S._${item.number} renvoie à S_${item.number}, qui n'existe pas.`);
+        continue;
+      }
+      if (target.beat >= beat - 1e-9) { issue('segno-after', item, `D.S._${item.number} doit se trouver après S_${item.number}.`); continue; }
+      jumps.push({ id: item.id ?? null, kind: 'dalSegno', number: Number(item.number), fromBeat: beat, toBeat: target.beat, item });
+    }
+  }
+  jumps.sort((a, b) => a.fromBeat - b.fromBeat);
+
+  const segments = [];
+  const takenJumps = [];
+  {
+    const used = new Set();
+    let scoreCursor = 0;
+    let playCursor = 0;
+    let pass = 1;
+    const pushSegment = (to) => {
+      const length = to - scoreCursor;
+      if (length > 1e-9) {
+        segments.push({ scoreFrom: scoreCursor, scoreTo: to, playFrom: playCursor, pass });
+        playCursor += length;
+      }
+    };
+    for (;;) {
+      const jump = jumps.find((candidate) => !used.has(candidate) && candidate.fromBeat >= scoreCursor - 1e-9);
+      if (!jump) break;
+      used.add(jump);
+      pushSegment(Math.max(scoreCursor, jump.fromBeat));
+      takenJumps.push({ ...jump, playbackBeat: playCursor });
+      scoreCursor = jump.toBeat;
+      pass += 1;
+    }
+    pushSegment(cursor);
+    if (!segments.length) segments.push({ scoreFrom: 0, scoreTo: cursor, playFrom: 0, pass: 1 });
+  }
+  const lastSegment = segments[segments.length - 1];
+  const playbackTotalBeats = lastSegment.playFrom + (lastSegment.scoreTo - lastSegment.scoreFrom);
+  const daCapoJump = takenJumps.find((jump) => jump.kind === 'daCapo') ?? null;
+  const hasDaCapo = Boolean(daCapoJump);
+  const hasReprise = takenJumps.length > 0;
+  const daCapoBeat = daCapoJump ? daCapoJump.playbackBeat : null;
+
+  const playbackNotes = [];
+  for (const segment of segments) {
+    for (const note of notes) {
+      const end = note.startBeats + note.durationBeats;
+      if (end <= segment.scoreFrom + 1e-9 || note.startBeats >= segment.scoreTo - 1e-9) continue;
+      const start = Math.max(note.startBeats, segment.scoreFrom);
+      const whole = start === note.startBeats && end <= segment.scoreTo + 1e-9;
+      const durationBeats = whole ? note.durationBeats : Math.min(end, segment.scoreTo) - start;
+      if (durationBeats <= 1e-9) continue;
+      playbackNotes.push({
+        ...note,
+        startBeats: segment.playFrom + start - segment.scoreFrom,
+        durationBeats,
+        scoreStartBeats: start,
+        passNumber: segment.pass,
+      });
+    }
+  }
+  playbackNotes.sort((a, b) => a.startBeats - b.startBeats);
+
+  const segmentAtPlaybackBeat = (beat) => {
+    const target = Math.max(0, Number(beat) || 0);
+    for (let index = segments.length - 1; index >= 0; index -= 1) {
+      if (target >= segments[index].playFrom - 1e-9) return segments[index];
+    }
+    return segments[0];
+  };
+  // Numéro de passage réel (1, 2, 3…) et passage de paroles (1 ou 2).
+  const passNumberAtPlaybackBeat = (beat) => segmentAtPlaybackBeat(beat).pass;
+  const passAtPlaybackBeat = (beat) => Math.min(2, passNumberAtPlaybackBeat(beat));
   const scoreBeatAtPlaybackBeat = (beat) => {
     const target = Math.max(0, Number(beat) || 0);
-    const sourceBeat = hasDaCapo && target >= daCapoBeat - 1e-9
-      ? target - daCapoBeat
-      : target;
-    return Math.min(cursor, Math.max(0, sourceBeat));
+    const segment = segmentAtPlaybackBeat(target);
+    return Math.min(cursor, Math.max(0, segment.scoreFrom + target - segment.playFrom));
   };
 
   const tempoPoints = (partition.annotations ?? [])
@@ -280,25 +355,45 @@ export function buildTimeline(partition) {
   const metadataTempo = Number(partition.metadata?.tempo?.bpm ?? partition.metadata?.tempo);
   const initialTempo = tempoPoints.find((point) => point.startBeats <= 1e-9)?.bpm
     ?? (Number.isFinite(metadataTempo) && metadataTempo > 0 ? metadataTempo : 80);
-  const playbackTempoPoints = hasDaCapo
-    ? [
-      ...tempoPoints.filter((point) => point.startBeats < daCapoBeat - 1e-9),
-      ...tempoPoints.map((point) => ({ ...point, startBeats: daCapoBeat + point.startBeats })),
-    ]
-    : tempoPoints;
+  const tempoAtScoreBeat = (beat) => {
+    let bpm = initialTempo;
+    for (const point of tempoPoints) if (point.startBeats <= beat + 1e-9) bpm = point.bpm;
+    return bpm;
+  };
+  const playbackTempoPoints = [];
+  for (const segment of segments) {
+    playbackTempoPoints.push({ startBeats: segment.playFrom, bpm: tempoAtScoreBeat(segment.scoreFrom) });
+    for (const point of tempoPoints) {
+      if (point.startBeats > segment.scoreFrom + 1e-9 && point.startBeats < segment.scoreTo - 1e-9) {
+        playbackTempoPoints.push({ ...point, startBeats: segment.playFrom + point.startBeats - segment.scoreFrom });
+      }
+    }
+  }
   const normalizedTempoPoints = [{ startBeats: 0, bpm: initialTempo }];
   for (const point of playbackTempoPoints) {
     if (point.startBeats <= 1e-9) normalizedTempoPoints[0] = { startBeats: 0, bpm: point.bpm };
     else if (point.startBeats < playbackTotalBeats) normalizedTempoPoints.push(point);
   }
   normalizedTempoPoints.sort((a, b) => a.startBeats - b.startBeats);
-  const tempoMap = normalizedTempoPoints.map((point, index) => {
-    const previous = normalizedTempoPoints[index - 1];
-    const startSeconds = previous
-      ? previous.startSeconds + (point.startBeats - previous.startBeats) * 60 / previous.bpm
-      : 0;
-    return { ...point, startSeconds };
-  });
+  // La table est construite séquentiellement : chaque `startSeconds` dépend de
+  // celui du point précédent déjà calculé. (Calculée à partir des points bruts,
+  // elle donnait NaN dès deux points de tempo : le 2e passage d'un D.C. n'était
+  // alors jamais planifié et les voix devenaient muettes.) Deux points sur le
+  // même temps : le dernier l'emporte.
+  const tempoMap = [];
+  for (const point of normalizedTempoPoints) {
+    const previous = tempoMap[tempoMap.length - 1];
+    if (previous && Math.abs(point.startBeats - previous.startBeats) <= 1e-9) {
+      previous.bpm = point.bpm;
+      continue;
+    }
+    tempoMap.push({
+      ...point,
+      startSeconds: previous
+        ? previous.startSeconds + (point.startBeats - previous.startBeats) * 60 / previous.bpm
+        : 0,
+    });
+  }
   const secondsAtBeat = (beat) => {
     const target = Math.max(0, Number(beat) || 0);
     let point = tempoMap[0];
@@ -328,7 +423,12 @@ export function buildTimeline(partition) {
     totalBeats: playbackTotalBeats,
     scoreTotalBeats: cursor,
     hasDaCapo,
+    hasReprise,
     daCapoBeat,
+    segments,
+    jumps: takenJumps,
+    repriseIssues,
+    passNumberAtPlaybackBeat,
     passAtPlaybackBeat,
     scoreBeatAtPlaybackBeat,
     referenceTone: partition.metadata?.referenceTone ?? 'C',
