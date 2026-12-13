@@ -47,4 +47,9 @@ test('les indications D.C./S_x/D.S._x restent sur une rangée dédiée au-dessus
     'la portée de la première voix (S) doit commencer sur la rangée suivante',
   );
   assert.match(markup, /class="reprise-mark reprise-segno"/, 'le Segno doit rester visible pendant l’édition de S');
+  assert.match(
+    markup,
+    /class="reprise-mark reprise-segno"[^>]*style="left:50\\.00%"/,
+    'le Segno doit rester aligné sur son point rythmique dans l’unité concernée',
+  );
 });
