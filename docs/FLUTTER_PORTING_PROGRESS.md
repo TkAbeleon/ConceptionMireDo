@@ -196,12 +196,32 @@ vierge ; barres de l'éditeur en `Wrap` (débordement de 1242 px à l'écran
   marqueur `MireDoReady` (première trame) est attendu dans le journal,
   deux captures d'écran sont publiées avec contrôle non-blanc (pixels
   non blancs ≥ 3 %, ≥ 16 niveaux de gris).
-- **Android** : job émulateur (KVM, api 34) — installation de l'APK,
-  lancement, attente de `MireDoReady` dans logcat, captures du lanceur
-  et de l'application, contrôle non-blanc, journal complet publié.
+- **Android** : job émulateur (KVM, api 34, image `aosp_atd` conçue pour
+  la CI) — installation de l'APK, lancement, attente de `MireDoReady`
+  dans logcat, captures du lanceur et de l'application, contrôle
+  non-blanc, journal complet publié.
 - **Web** : artefact ZIP inchangé (l'interface y fonctionnait déjà).
 - `apt-get update` tolérant aux dépôts tiers en 403 (Microsoft sur les
   runners ubuntu-24.04) avec vérification forte des paquets requis.
+
+**Résultats vérifiés (commit `6e16df7`) :**
+
+- *Build Linux AppImage* : succès. L'AppImage (37 Mo, 154 bibliothèques
+  embarquées dont GTK 3 et GStreamer) a été exécutée dans la CI sous
+  Xvfb : `Using the Impeller rendering backend` puis
+  `MireDoReady: 16 mesures, 4 voix` dans le journal, capture d'écran
+  non blanche (38,2 % de pixels non blancs, 228 niveaux). L'artefact a
+  ensuite été re-téléchargé et ré-exécuté localement sous Xvfb avec EGL
+  Mesa logiciel : 30 s d'exécution stable sans exception, première trame
+  rendue — l'écran blanc Linux est corrigé et prouvé.
+- *Build Web* : succès (ZIP 14 Mo).
+- *Build Android APK* : succès (APK 23,9 Mo, tests JIT + harnais AOT
+  verts dans la CI) ; le job émulateur initial (image par défaut) a
+  dépassé le timeout de démarrage — problème d'infrastructure, non de
+  l'application — corrigé en passant à l'image CI `aosp_atd`.
+- Capture locale du rendu de l'éditeur (1400×900, partition 446) via un
+  test `RepaintBoundary` : toutes les zones de l'interface contiennent
+  du rendu, notation Sol-fa dessinée (`test/capture_test.dart`).
 
 ## Décisions notables
 

@@ -106,7 +106,7 @@ jobs:
     name: Test réel sur émulateur Android
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - name: Récupérer l'APK construit
         uses: actions/download-artifact@v4
@@ -121,16 +121,21 @@ jobs:
 
       - name: Lancer l'application sur l'émulateur et capturer
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Les runners GitHub n'exposent pas toujours /dev/kvm : l'action
+          # ajoute alors -accel off et l'émulateur 37.x exige ce consentement
+          # explicite pour l'émulation logicielle TCG (sinon il quitte
+          # immédiatement : « A hardware CPU accelerator is required »).
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           # aosp_atd : image « Android Test Device » conçue pour la CI,
-          # sans interface système lourde — démarrage nettement plus rapide
-          # que l'image par défaut (qui a dépassé le timeout de démarrage).
+          # sans interface système lourde — la plus légère pour le TCG.
           api-level: 34
           arch: x86_64
           target: aosp_atd
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -memory 3072
-          emulator-boot-timeout: 25
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -memory 2048
+          emulator-boot-timeout: 35
           disable-animations: true
           script: |
             set -e
