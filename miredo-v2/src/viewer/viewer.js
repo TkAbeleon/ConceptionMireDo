@@ -122,7 +122,8 @@ export function mount(container,config={}){
     const t=event.target;
     if(t.matches('[data-role=names]'))setNames(t.checked);
     else if(t.matches('[data-role=tempo]'))setTempo(t.value);
-    else if(t.matches('[data-role=volume]'))setVolume(Number(t.value)/100);\n    else if(t.matches('[data-role=note-size]'))setNoteSize(t.value);\n    else if(t.matches('[data-role=lyric-size]'))setLyricSize(t.value);
+    else if(t.matches('[data-role=volume]'))setVolume(Number(t.value)/100);
+    else if(t.matches('[data-role=note-size]'))setNoteSize(t.value);\n    else if(t.matches('[data-role=lyric-size]'))setLyricSize(t.value);
     else if(t.matches('[data-role=pass]'))setPass(t.value);
     else if(t.matches('[data-voice]'))setVoiceMuted(t.dataset.voice,!t.checked);
   }
