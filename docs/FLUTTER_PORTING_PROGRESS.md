@@ -215,13 +215,27 @@ vierge ; barres de l'éditeur en `Wrap` (débordement de 1242 px à l'écran
   Mesa logiciel : 30 s d'exécution stable sans exception, première trame
   rendue — l'écran blanc Linux est corrigé et prouvé.
 - *Build Web* : succès (ZIP 14 Mo).
-- *Build Android APK* : succès (APK 23,9 Mo, tests JIT + harnais AOT
-  verts dans la CI) ; le job émulateur initial (image par défaut) a
-  dépassé le timeout de démarrage — problème d'infrastructure, non de
-  l'application — corrigé en passant à l'image CI `aosp_atd`.
+- *Build Android APK* : succès — APK release signé (clé debug, installable),
+  tests JIT + harnais AOT verts dans la CI, puis **test réel sur émulateur
+  Android réussi** (job dédié) : image `aosp_atd` (API 34) avec émulation
+  logicielle TCG (`ANDROID_I_WANT_MY_TCG=yes`, les runners n'exposant pas
+  toujours `/dev/kvm`), installation de l'APK, lancement, et dans le logcat :
+  `Using the Impeller rendering backend (OpenGLES)` puis
+  `MireDoReady: 16 mesures, 4 voix` et
+  `ActivityTaskManager: Fully drawn ... +17s128ms` ; capture d'écran
+  contrôlée non blanche (93 niveaux de gris). Trois itérations de workflow
+  ont été nécessaires : image par défaut (timeout de démarrage), ATD sans
+  consentement TCG (l'émulateur quittait immédiatement), et timeout de boot
+  interprété en secondes par l'action (35 ne donnait que 35 s) ; le parseur
+  de script de l'action impose aussi des structures de contrôle sur une
+  seule ligne.
 - Capture locale du rendu de l'éditeur (1400×900, partition 446) via un
   test `RepaintBoundary` : toutes les zones de l'interface contiennent
   du rendu, notation Sol-fa dessinée (`test/capture_test.dart`).
+
+**Bilan plateformes (commit `969fcab`)** : Web ✓ (ZIP), Linux ✓ (AppImage
+exécutée et rendue sous Xvfb, en CI et localement), Android ✓ (application
+installée, lancée et rendue sur émulateur, capture non blanche).
 
 ## Décisions notables
 
