@@ -107,8 +107,27 @@ Portage sans dépendance Flutter (purement Dart, testable sans widget) :
   fichiers explicites `MireDo-linux-x86_64.AppImage`,
   `MireDo-android-release.apk`, `MireDo-web.zip`.
 - Compilations Linux/Android locales impossibles (pas de GTK/SDK Android dans
-  l'environnement) : la vérification réelle se fait dans la CI ; les logs des
-  exécutions doivent être relus après chaque poussée.
+  l'environnement) : la vérification réelle s'est faite dans la CI.
+- **Exécutions CI vérifiées (commit `e98818c`)** :
+  - Build Linux AppImage : succès — artefact `miredo-linux-appimage`
+    (`MireDo-linux-x86_64.AppImage`, 9,6 Mo) téléchargé et contrôlé : ELF
+    x86-64, signature AppImage « AI » présente à l'octet 8, exécutable ;
+  - Build Android APK : succès après relance (Maven Central renvoyait
+    HTTP 429) — artefact `miredo-android-apk`
+    (`MireDo-android-release.apk`, 23,8 Mo) contrôlé : APK Android valide ;
+    APK signé avec la clé de debug (installable, voir README) ;
+  - Build Web : succès — artefact `miredo-web-release`
+    (`MireDo-web.zip`, 14 Mo) contenant `build/web/` avec `index.html`,
+    `flutter_bootstrap.js` et `assets/`.
+- Corrections apportées aux workflows après lecture des logs complets :
+  1. `audioplayers_linux` exige GStreamer → ajout des paquets
+     `libgstreamer1.0-dev` + `libgstreamer-plugins-base1.0-dev` ;
+  2. `libgstreamer1.0-dev` brisé sur ubuntu-22.04 (libunwind) → passage à
+     ubuntu-24.04, `libfuse2` retiré (appimagetool lancé avec
+     `--appimage-extract-and-run`) ;
+  3. `android-actions/setup-android` échouait sur le paquet obsolète `tools`
+     → étape retirée (SDK préinstallé), licences acceptées via `sdkmanager` ;
+  4. erreurs 429 de Maven → relance automatique (3 tentatives).
 
 ## Décisions notables
 
