@@ -768,8 +768,9 @@ void linkSegnos(Partition partition) {
       return (ok: false, error: 'number-invalid', id: null);
     }
     item['number'] = (params['number'] as num).toInt();
-    if (partition.annotations.any((other) =>
-        other['type'] == 'segno' && other['number'] == item['number'])) {
+    if (type == 'segno' &&
+        partition.annotations.any((other) =>
+            other['type'] == 'segno' && other['number'] == item['number'])) {
       return (ok: false, error: 'duplicate-segno', id: null);
     }
   }

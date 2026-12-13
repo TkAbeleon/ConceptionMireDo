@@ -89,7 +89,9 @@ Map<String, dynamic> serializeLyrics(Lyrics lyrics) {
 
 dynamic deepClone(dynamic value) {
   if (value is Map) {
-    return {for (final e in value.entries) e.key: deepClone(e.value)};
+    return <String, dynamic>{
+      for (final e in value.entries) '${e.key}': deepClone(e.value),
+    };
   }
   if (value is List) {
     return [for (final e in value) deepClone(e)];
@@ -98,9 +100,13 @@ dynamic deepClone(dynamic value) {
 }
 
 /// Ouverture d'une partition `.mrd` (0.2 ou 0.1).
+Map<String, dynamic> _asJsonMap(dynamic value) => value is Map
+    ? {for (final entry in value.entries) '${entry.key}': entry.value}
+    : <String, dynamic>{};
+
 Partition hydrate(Map<String, dynamic> json) {
-  final document = json['document'] as Map<String, dynamic>?;
-  final source = document?['partition'] as Map<String, dynamic>?;
+  final document = _asJsonMap(json['document']);
+  final source = _asJsonMap(document['partition']);
   if (document?['format'] != 'mrd' || source == null || source['measures'] is! List) {
     throw MrdException('Ce fichier ne contient pas une partition MireDo valide.');
   }
