@@ -138,9 +138,9 @@ test('D.C. déclenche un retour au début à une fraction exacte de l’unité',
   const soprano = timeline.notes.filter((note) => note.voiceId === 'soprano');
 
   assert.equal(timeline.hasDaCapo, true);
-  assert.equal(timeline.daCapoBeat, 1);
+  assert.equal(timeline.daCapoBeat, 0.5);
   assert.equal(timeline.scoreTotalBeats, 4);
-  assert.equal(timeline.totalBeats, 5);
+  assert.equal(timeline.totalBeats, 4.5);
   assert.equal(timeline.passAtPlaybackBeat(0.49), 1);
   assert.equal(timeline.passAtPlaybackBeat(0.5), 2);
   assert.equal(timeline.scoreBeatAtPlaybackBeat(0.25), 0.25);
