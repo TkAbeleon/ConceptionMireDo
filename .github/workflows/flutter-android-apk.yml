@@ -46,14 +46,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Installer les outils Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Vérifier l'environnement Android
+      # L'Android SDK est préinstallé sur les runners ubuntu-latest ; on
+      # accepte simplement les licences nécessaires dans l'environnement CI.
+      - name: Vérifier l'environnement Android et accepter les licences
         run: |
           flutter doctor -v
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --licenses >/dev/null | true
 
       - name: Récupérer les dépendances
         working-directory: miredo_flutter
