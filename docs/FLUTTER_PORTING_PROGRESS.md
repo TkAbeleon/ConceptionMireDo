@@ -129,6 +129,80 @@ Portage sans dépendance Flutter (purement Dart, testable sans widget) :
      → étape retirée (SDK préinstallé), licences acceptées via `sdkmanager` ;
   4. erreurs 429 de Maven → relance automatique (3 tentatives).
 
+## Phase 9 — Écran blanc Android / Linux : diagnostic et correction
+
+**Méthode** (aucune correction à l'aveugle) : les artefacts CI réels ont été
+téléchargés et exécutés localement. L'AppImage a été lancée sous Xvfb avec
+EGL Mesa logiciel ; l'APK a été autopsié (libs, assets, dex).
+
+**Cause 1 — crash AOT (Android ET Linux).** `lyrics_layout.dart` recevait
+`dynamic partition` (portage paresseux du JS) ; les fermetures passées à
+`couplet.entries.any(...)` avaient donc le type runtime `(dynamic) => dynamic`,
+qui n'est pas un sous-type de `bool Function(LyricEntry)` → `TypeError` à la
+première frame (`_voicesWithText`) → **écran blanc en release** (l'écran
+d'erreur de debug n'existe pas en release). Le Web (dart2js) tolère ce cas,
+d'où l'asymétrie observée. Reproduit et prouvé par le harnais
+`tool/aot_smoke.dart` compilé en AOT (`dart compile exe`), qui exécutait le
+crash avec exactement la même pile qu'en exécution réelle. **Correctif** :
+typage complet du domaine (`Partition`, `List<Voice>`) pour `lyrics_layout`
+et `notation` — règle : jamais `dynamic` dans les API MireDo. Le harnais AOT
+tourne maintenant en CI dans les workflows Android et Linux.
+
+**Cause 2 — AppImage sans dépendances.** Le premier empaquetage ne
+contenait que le bundle Flutter (4 bibliothèques) : le moteur s'arrêtait
+avant tout affichage (`Couldn't open libEGL.so.1`, puis GStreamer absent).
+**Correctif** : empaquetage avec linuxdeploy + plugins GTK 3 et GStreamer
+(fermeture complète : 128+ bibliothèques embarquées, hooks AppRun),
+validé localement sous Xvfb (Impeller s'initialise, la fenêtre rend).
+Exigences documentées : glibc ≥ 2.39 (construction ubuntu-24.04) et
+libEGL côté système (Mesa, présent sur tout bureau standard).
+
+**Correctifs de robustesse associés** : `ErrorWidget.builder` (écran
+d'erreur explicite en release), `runZonedGuarded`, échec de chargement de
+la partition affiché dans le bandeau ; événements `null` (placeholders de
+`createMeasure`, comme le rendu JS) non dessinés — crash sur partition
+vierge ; barres de l'éditeur en `Wrap` (débordement de 1242 px à l'écran
+étroit, typique mobile) ; service audio créé paresseusement.
+
+## Phase 10 — Fonctionnalités d'édition et de lecture
+
+- **Sélection directe dans le rendu** : géométrie centralisée dans
+  `ScoreLayout`, partagée entre peintre et test de toucher ; toucher une
+  unité sélectionne mesure/unité/voix.
+- **Mode notes au clavier** : `d r m f s l t` (notes), `i/a/e/o`
+  (altérations en bascule), `1-3`/`_` (octaves), `-` (prolongation),
+  espace/`0` (silence), `[ ]` (mélisme), flèches (unités à travers les
+  mesures, voix). Chaque frappe passe par `replaceUnitSource` puis
+  `rebuildPartitionFromNotation` : la source Sol-fa reste la vérité
+  éditoriale.
+- **Onglet Reprises** : D.C. unique, Segno numéroté, Dal Segno lié à son
+  Segno ; ancres exactes via `repriseAnchorPositions`, ajouts/suppressions
+  validés, issues de la chronologie affichées.
+- **Marques de reprise dans le rendu** : rangée commune au-dessus de la
+  première voix, alignées sur l'unité et la sous-position exacte, numéros
+  en indice — comme `render.js` ; marques invalides en couleur d'alerte.
+- **Curseur de lecture synchronisé** : points de repère (`WavCue`)
+  collectés pendant le rendu PCM (seconde, mesure, unité, passage,
+  couplet) ; la position audio est convertie par recherche binaire et
+  le rendu surligne l'unité sonore + défile automatiquement, à travers
+  reprises et couplets (éditeur et visualiseur).
+- **Tests** : 62/62 (démarrage 446, erreur visible, sélection tactile,
+  édition clavier `m` puis flèche + `s`) + harnais AOT sur les 3
+  partitions réelles embarquées.
+
+## Phase 11 — Validation réelle multiplateforme en CI
+
+- **Linux** : test de fumée sous Xvfb — l'AppImage est exécutée, le
+  marqueur `MireDoReady` (première trame) est attendu dans le journal,
+  deux captures d'écran sont publiées avec contrôle non-blanc (pixels
+  non blancs ≥ 3 %, ≥ 16 niveaux de gris).
+- **Android** : job émulateur (KVM, api 34) — installation de l'APK,
+  lancement, attente de `MireDoReady` dans logcat, captures du lanceur
+  et de l'application, contrôle non-blanc, journal complet publié.
+- **Web** : artefact ZIP inchangé (l'interface y fonctionnait déjà).
+- `apt-get update` tolérant aux dépôts tiers en 403 (Microsoft sur les
+  runners ubuntu-24.04) avec vérification forte des paquets requis.
+
 ## Décisions notables
 
 1. **Audio PCM/WAV + `audioplayers`** plutôt qu'un port direct de Web Audio :

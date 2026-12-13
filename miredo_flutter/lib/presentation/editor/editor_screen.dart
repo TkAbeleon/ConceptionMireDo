@@ -676,7 +676,7 @@ class _EditorScreenState extends State<EditorScreen> {
               icon: const Icon(Icons.play_arrow),
               tooltip: 'Lire',
               onPressed: _startPlayback),
-          IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: audio.pause),
+          IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: () => audio.pause()),
           IconButton(icon: const Icon(Icons.stop), tooltip: 'Arrêter', onPressed: _stopPlayback),
           const SizedBox(width: 8),
           Text('Couplets', style: theme.textTheme.labelSmall),

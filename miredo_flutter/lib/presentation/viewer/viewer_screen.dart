@@ -149,7 +149,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                       icon: const Icon(Icons.play_arrow),
                       tooltip: 'Lire',
                       onPressed: _startPlayback),
-                  IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: audio.pause),
+                  IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: () => audio.pause()),
                   IconButton(
                       icon: const Icon(Icons.stop), tooltip: 'Arrêter', onPressed: _stopPlayback),
                   const SizedBox(width: 12),
