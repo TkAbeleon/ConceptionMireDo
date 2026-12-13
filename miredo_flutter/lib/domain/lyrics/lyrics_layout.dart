@@ -101,7 +101,7 @@ List<LyricGroup> buildLyricGroups(List<Voice> voices, dynamic spec) {
 Set<String> _voicesWithText(Partition partition) {
   final withText = <String>{};
   for (final couplet in partition.lyrics.couplets) {
-    if (couplet.entries.any((entry) => (entry.text ?? '').trim().isNotEmpty)) {
+    if (couplet.entries.any((entry) => entry.text.trim().isNotEmpty)) {
       withText.add(couplet.voice);
     }
   }
@@ -134,7 +134,7 @@ String _groupOwner(Partition partition, LyricGroup group, int fromMeasure, int t
       couplet.entries.any((entry) =>
           entry.measure >= fromMeasure &&
           entry.measure <= toMeasure &&
-          (entry.text ?? '').trim().isNotEmpty));
+          entry.text.trim().isNotEmpty));
   return group.voices.firstWhere(hasText, orElse: () => group.voices.first);
 }
 

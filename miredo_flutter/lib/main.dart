@@ -16,7 +16,8 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show FlutterErrorDetails, ErrorWidget;
+import 'package:flutter/foundation.dart' show FlutterErrorDetails;
+import 'package:flutter/material.dart' show ErrorWidget;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 

@@ -22,12 +22,28 @@ class WavRenderOptions {
   final double volume;
   final Set<String> mutedVoices;
   final int coupletCount;
+  final bool collectCues;
   const WavRenderOptions({
     this.sampleRate = 22050,
     this.volume = 0.7,
     this.mutedVoices = const {},
     this.coupletCount = 1,
+    this.collectCues = true,
   });
+}
+
+/// Point de repère de lecture : à cet instant du rendu, la mesure/unité
+/// indiquée est en train de sonner. Sert à synchroniser le rendu de la
+/// partition (curseur) avec la position audio, y compris à travers les
+/// reprises et les couplets.
+class WavCue {
+  final double seconds;
+  final int measureIndex;
+  final int unitIndex;
+  final int passNumber;
+  final int coupletPass;
+  const WavCue(
+      this.seconds, this.measureIndex, this.unitIndex, this.passNumber, this.coupletPass);
 }
 
 /// Timbres par rang de voix, alignés sur `VOICE_TIMBRES` du lecteur JS.
@@ -73,7 +89,8 @@ class WavRenderResult {
   final List<int> samples; // PCM 16 bits
   final int sampleRate;
   final double totalSeconds;
-  const WavRenderResult(this.samples, this.sampleRate, this.totalSeconds);
+  final List<WavCue> cues;
+  const WavRenderResult(this.samples, this.sampleRate, this.totalSeconds, [this.cues = const []]);
 
   /// Enveloppe du fichier WAV (canal mono, 16 bits).
   List<int> wavBytes() {
@@ -115,6 +132,7 @@ WavRenderResult renderPartitionToWav(Partition partition, WavRenderOptions optio
   final totalSeconds = timeline.secondsAtBeat(timeline.totalBeats);
   final totalSamples = (totalSeconds * sampleRate).ceil() + sampleRate ~/ 4;
   final mix = List<double>.filled(totalSamples, 0.0);
+  final cues = <WavCue>[];
   final attack = 0.024;
   final release = 0.055;
   final minDuration = 0.012;
@@ -126,6 +144,15 @@ WavRenderResult renderPartitionToWav(Partition partition, WavRenderOptions optio
 
   for (final note in timeline.notes) {
     if (options.mutedVoices.contains(note.voiceId)) continue;
+    if (options.collectCues) {
+      cues.add(WavCue(
+        timeline.secondsAtBeat(note.startBeats),
+        note.measureIndex,
+        note.unitIndex,
+        note.passNumber,
+        note.coupletPass,
+      ));
+    }
     final rank = rankByVoice[note.voiceId] ?? 0;
     final timbre = _timbreForRank(rank);
     final gain = _gainForRank(rank);
@@ -155,5 +182,6 @@ WavRenderResult renderPartitionToWav(Partition partition, WavRenderOptions optio
     final value = (mix[i] * options.volume * 32767).round();
     return value.clamp(-32768, 32767) & 0xFFFF;
   });
-  return WavRenderResult(samples, sampleRate, totalSamples / sampleRate);
+  cues.sort((a, b) => a.seconds.compareTo(b.seconds));
+  return WavRenderResult(samples, sampleRate, totalSamples / sampleRate, cues);
 }

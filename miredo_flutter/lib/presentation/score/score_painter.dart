@@ -8,9 +8,17 @@
 /// - les paroles alignées avec les unités, disposées par groupes de voix ;
 /// - les exposants/indices d'octave (`d1` → d¹, `d_1` → d₁) sans modifier
 ///   la graphie stockée ; les mélismes ; les prolongations ; les silences ;
-/// - l'anacrouse et la mesure finale compensée découpées comme au rendu JS.
+/// - l'anacrouse et la mesure finale compensée découpées comme au rendu JS ;
+/// - les indications de reprise (D.C., S_x, D.S._x) dans une rangée commune
+///   au-dessus de la première voix, alignées sur l'unité et la sous-position
+///   exacte (`left = fraction`), en indice comme au rendu JS, marquées
+///   d'invalidité selon `repriseIssues` de la chronologie.
+///
+/// La géométrie est centralisée dans [ScoreLayout] : le peintre et le test
+/// de toucher (sélection directe dans le rendu) partagent les mêmes calculs.
 library;
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/fractions/fraction.dart';
@@ -26,6 +34,9 @@ class ScoreStyle {
   final Color separatorColor;
   final Color lyricColor;
   final Color selectionColor;
+  final Color cursorColor;
+  final Color repriseColor;
+  final Color repriseIssueColor;
   const ScoreStyle({
     this.noteSize = 18,
     this.noteColor = const Color(0xFF1A1A1A),
@@ -33,6 +44,9 @@ class ScoreStyle {
     this.separatorColor = const Color(0xFF555555),
     this.lyricColor = const Color(0xFF333333),
     this.selectionColor = const Color(0x332196F3),
+    this.cursorColor = const Color(0x2EF57C00),
+    this.repriseColor = const Color(0xFF3F51B5),
+    this.repriseIssueColor = const Color(0xFFB00020),
   });
 }
 
@@ -70,6 +84,16 @@ List<List<int>> systemRanges(Partition partition, int unitsPerSystem) {
   return systems.isEmpty ? [[0]] : systems;
 }
 
+/// Indications de reprise attachées à une unité (`repriseMarksAt` du JS).
+List<Map<String, dynamic>> repriseMarksAt(Partition partition, String? measureId, int unitIndex) {
+  return partition.annotations
+      .where((item) =>
+          isRepriseType(item['type'] as String?) &&
+          item['measureId'] == measureId &&
+          (item['unitIndex'] as num? ?? 0) == unitIndex)
+      .toList();
+}
+
 /// Fenêtre visible d'une unité pour l'anacrouse et la mesure finale
 /// (`unitClipWindow` du rendu JS) : [début, fin] dans l'unité.
 List<double> unitClipWindow(Partition partition, int measureIndex, int unitIndex) {
@@ -104,6 +128,150 @@ String eventDisplay(Event? event) {
   return formatPitch(event.label ?? 'd', event.octave);
 }
 
+/// Décalage horizontal (0..1) d'une sous-position fractionnaire.
+double fractionOffset(String? position) {
+  final parts = '${position ?? '0/1'}'.split('/');
+  final n = double.tryParse(parts[0]) ?? 0;
+  final d = parts.length > 1 ? double.tryParse(parts[1]) ?? 1 : 1;
+  if (d <= 0) return 0;
+  return (n / d).clamp(0.0, 1.0);
+}
+
+/// Une cellule du rendu atteinte par un toucher.
+class ScoreHit {
+  final int measureIndex;
+  final int unitIndex;
+  /// Index de voix sous le doigt, ou -1 si hors des portées.
+  final int voiceIndex;
+  const ScoreHit(this.measureIndex, this.unitIndex, this.voiceIndex);
+}
+
+/// Système (ligne de portées) avec sa géométrie partagée peintre/toucher.
+class ScoreLayoutSystem {
+  final List<int> measureIndexes;
+  final double marksTop;
+  final double stavesTop;
+  final double stavesBottom;
+  final double bottom;
+  final double left;
+  final double right;
+  final double columnWidth;
+  final List<int> columnMeasure;
+  final List<int> columnUnit;
+  final bool hasMarks;
+  const ScoreLayoutSystem({
+    required this.measureIndexes,
+    required this.marksTop,
+    required this.stavesTop,
+    required this.stavesBottom,
+    required this.bottom,
+    required this.left,
+    required this.right,
+    required this.columnWidth,
+    required this.columnMeasure,
+    required this.columnUnit,
+    required this.hasMarks,
+  });
+
+  int get totalColumns => columnMeasure.length;
+}
+
+/// Géométrie complète du rendu, partagée entre le peintre et la sélection.
+class ScoreLayout {
+  final Partition partition;
+  final ScoreStyle style;
+  final List<ScoreLayoutSystem> systems;
+  final double height;
+  final double rowHeight;
+  const ScoreLayout(this.partition, this.style, this.systems, this.height, this.rowHeight);
+
+  static const double braceLeft = 8;
+  static const double contentLeft = 26;
+  static const double rightMargin = 12;
+  static const double topPadding = 8;
+  static const double systemBottomPadding = 14;
+
+  factory ScoreLayout.of(Partition partition, double width, ScoreStyle style, int unitsPerSystem) {
+    final ranges = systemRanges(partition, unitsPerSystem);
+    final rowHeight = style.noteSize * 1.9;
+    final lyricLineHeight = style.noteSize * 1.5;
+    final markRowHeight = style.noteSize * 1.3;
+    final lyricLayout = resolveLyricLayout(partition, 1);
+    final visibleCouplets = <int>{
+      for (final c in partition.lyrics.couplets) c.id,
+    }.length;
+    final systems = <ScoreLayoutSystem>[];
+    var y = topPadding;
+    for (final range in ranges) {
+      final measures = [for (final i in range) partition.measures[i]];
+      final totalUnits = measures.fold(0, (sum, m) => sum + m.units.length);
+      if (totalUnits == 0) continue;
+      final hasMarks = measures.any((m) =>
+          repriseMarksAt(partition, m.id, -1).isNotEmpty ||
+          m.units.asMap().entries.any((e) => repriseMarksAt(partition, m.id, e.key).isNotEmpty));
+      final marksTop = y;
+      final stavesTop = y + (hasMarks ? markRowHeight : 0);
+      final stavesBottom = stavesTop + partition.voices.length * rowHeight;
+      final bottom = stavesBottom +
+          lyricLayout.groups.length *
+              (visibleCouplets == 0 ? 1 : visibleCouplets) *
+              lyricLineHeight +
+          systemBottomPadding;
+      final left = contentLeft;
+      final right = width - rightMargin;
+      final columnMeasure = <int>[];
+      final columnUnit = <int>[];
+      for (final measureIndex in range) {
+        final measure = partition.measures[measureIndex];
+        for (final unit in measure.units) {
+          columnMeasure.add(measureIndex);
+          columnUnit.add(unit.index);
+        }
+      }
+      systems.add(ScoreLayoutSystem(
+        measureIndexes: range,
+        marksTop: marksTop,
+        stavesTop: stavesTop,
+        stavesBottom: stavesBottom,
+        bottom: bottom,
+        left: left,
+        right: right,
+        columnWidth: totalUnits == 0 ? 0 : (right - left) / totalUnits,
+        columnMeasure: columnMeasure,
+        columnUnit: columnUnit,
+        hasMarks: hasMarks,
+      ));
+      y = bottom;
+    }
+    return ScoreLayout(partition, style, systems, y + 8, rowHeight);
+  }
+
+  /// Test de toucher : quelle unité (et quelle voix) se trouve sous le point.
+  ScoreHit? hitTest(Offset point) {
+    for (final system in systems) {
+      if (point.dy < system.marksTop || point.dy >= system.bottom) continue;
+      if (point.dx < system.left || point.dx >= system.right) continue;
+      final column = ((point.dx - system.left) / system.columnWidth).floor();
+      if (column < 0 || column >= system.totalColumns) continue;
+      var voiceIndex = -1;
+      if (point.dy >= system.stavesTop && point.dy < system.stavesBottom) {
+        voiceIndex =
+            ((point.dy - system.stavesTop) / rowHeight).floor().clamp(0, partition.voices.length - 1);
+      }
+      return ScoreHit(system.columnMeasure[column], system.columnUnit[column], voiceIndex);
+    }
+    return null;
+  }
+
+  /// Ordonnée du haut du système contenant la mesure (pour le défilement).
+  double? systemTopOfMeasure(int measureIndex) {
+    for (final system in systems) {
+      if (system.measureIndexes.contains(measureIndex)) return system.marksTop;
+    }
+    return null;
+  }
+}
+
 class ScorePainter extends CustomPainter {
   final Partition partition;
   final ScoreStyle style;
@@ -113,6 +281,12 @@ class ScorePainter extends CustomPainter {
   final String? highlightVoiceId;
   final int? highlightMeasure;
   final int? highlightUnit;
+  final int? cursorMeasure;
+  final int? cursorUnit;
+
+  /// Identifiants des indications de reprise invalides (issues de la
+  /// chronologie) — affichées en couleur d'alerte, comme `has-issue` du JS.
+  final Set<String> repriseIssueIds;
 
   ScorePainter({
     required this.partition,
@@ -123,12 +297,15 @@ class ScorePainter extends CustomPainter {
     this.highlightVoiceId,
     this.highlightMeasure,
     this.highlightUnit,
+    this.cursorMeasure,
+    this.cursorUnit,
+    this.repriseIssueIds = const {},
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (partition.measures.isEmpty) return;
-    final systems = systemRanges(partition, unitsPerSystem);
+    final layout = ScoreLayout.of(partition, size.width, style, unitsPerSystem);
     final paint = Paint()
       ..color = style.barColor
       ..strokeWidth = 1.4
@@ -137,7 +314,7 @@ class ScorePainter extends CustomPainter {
       ..color = style.separatorColor
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
-
+    final rowHeight = layout.rowHeight;
     final voices = partition.voices;
     final lyricLayout = resolveLyricLayout(partition, 1);
     final visibleCouplets = <int>{
@@ -145,29 +322,22 @@ class ScorePainter extends CustomPainter {
     }.toList()
       ..sort();
 
-    double y = 8;
-    for (var systemIndex = 0; systemIndex < systems.length; systemIndex++) {
-      final measureIndexes = systems[systemIndex];
-      final measures = [for (final i in measureIndexes) partition.measures[i]];
-      final totalUnits = measures.fold(0, (sum, m) => sum + m.units.length);
+    for (var systemIndex = 0; systemIndex < layout.systems.length; systemIndex++) {
+      final system = layout.systems[systemIndex];
+      final measures = [for (final i in system.measureIndexes) partition.measures[i]];
+      final totalUnits = system.totalColumns;
       if (totalUnits == 0) continue;
-      final systemTop = y;
-      final braceLeft = 8.0;
-      final left = braceLeft + 18;
-      final right = size.width - 12;
-      final columnWidth = (right - left) / totalUnits;
-
-      // Hauteurs : portées des voix + lignes de paroles des groupes.
-      final rowHeight = style.noteSize * 1.9;
-      final lyricLineHeight = style.noteSize * 1.5;
-      final systemHeight =
-          voices.length * rowHeight + lyricLayout.groups.length * visibleCouplets.length * lyricLineHeight + 14;
+      final systemTop = system.stavesTop;
+      final left = system.left;
+      final columnWidth = system.columnWidth;
 
       // Accolade de système.
       final bracePath = Path()
-        ..moveTo(braceLeft + 6, systemTop + 2)
-        ..quadraticBezierTo(braceLeft, systemTop + systemHeight * 0.25, braceLeft + 2, systemTop + systemHeight / 2)
-        ..quadraticBezierTo(braceLeft, systemTop + systemHeight * 0.75, braceLeft + 6, systemTop + systemHeight - 2);
+        ..moveTo(ScoreLayout.braceLeft + 6, systemTop + 2)
+        ..quadraticBezierTo(ScoreLayout.braceLeft, systemTop + (system.stavesBottom - systemTop) * 0.25,
+            ScoreLayout.braceLeft + 2, systemTop + (system.stavesBottom - systemTop) / 2)
+        ..quadraticBezierTo(ScoreLayout.braceLeft, systemTop + (system.stavesBottom - systemTop) * 0.75,
+            ScoreLayout.braceLeft + 6, system.stavesBottom - 2);
       canvas.drawPath(bracePath, paint);
 
       // Noms de voix.
@@ -176,20 +346,45 @@ class ScorePainter extends CustomPainter {
             fontSize: style.noteSize * 0.62, alignRight: true, color: style.separatorColor);
       }
 
+      // Rangée des indications de reprise (commune, au-dessus de la première
+      // voix), alignée sur l'unité et la sous-position exacte.
+      if (system.hasMarks) {
+        for (var c = 0; c < totalUnits; c++) {
+          final measureIndex = system.columnMeasure[c];
+          final unitIndex = system.columnUnit[c];
+          final measure = partition.measures[measureIndex];
+          final clip = unitClipWindow(partition, measureIndex, unitIndex);
+          if (clip[1] <= clip[0] + 1e-9) continue;
+          final marks = repriseMarksAt(partition, measure.id, unitIndex);
+          for (final mark in marks) {
+            final x = left + c * columnWidth + fractionOffset(mark['position'] as String?) * columnWidth;
+            _drawRepriseMark(canvas, mark, Offset(x, system.marksTop + style.noteSize * 0.65));
+          }
+        }
+      }
+
       // Cellules.
       var column = 0;
       for (final measure in measures) {
-        final measureStartColumn = column;
         for (final unit in measure.units) {
-          final measureIndex = measureIndexes[measures.indexOf(measure)];
-          final clip = unitClipWindow(partition, partition.measures.indexOf(measure), unit.index);
+          final measureIndex = partition.measures.indexOf(measure);
+          final clip = unitClipWindow(partition, measureIndex, unit.index);
           final visible = clip[1] > clip[0] + 1e-9;
           final x = left + column * columnWidth;
           if (visible) {
-            if (highlightMeasure == partition.measures.indexOf(measure) && highlightUnit == unit.index) {
+            if (highlightMeasure == measureIndex && highlightUnit == unit.index) {
               canvas.drawRect(
-                Rect.fromLTWH(x + 1, systemTop + 4, columnWidth - 2, voices.length * rowHeight - 6),
+                Rect.fromLTWH(x + 1, systemTop + 4, columnWidth - 2,
+                    voices.length * rowHeight - 6),
                 Paint()..color = style.selectionColor,
+              );
+            }
+            // Curseur de lecture (position sonore actuelle).
+            if (cursorMeasure == measureIndex && cursorUnit == unit.index) {
+              canvas.drawRect(
+                Rect.fromLTWH(x + 1, systemTop + 2, columnWidth - 2,
+                    voices.length * rowHeight + 4),
+                Paint()..color = style.cursorColor,
               );
             }
             for (var v = 0; v < voices.length; v++) {
@@ -211,7 +406,7 @@ class ScorePainter extends CustomPainter {
                 final relative = ((startFraction - clip[0]) / span).clamp(0.0, 1.0);
                 final eventX = x + relative * columnWidth * 0.8;
                 final isHighlighted = highlightVoiceId == voice.id &&
-                    highlightMeasure == partition.measures.indexOf(measure) &&
+                    highlightMeasure == measureIndex &&
                     highlightUnit == unit.index;
                 _drawText(canvas, eventDisplay(event), Offset(eventX + 2, centerY),
                     fontSize: style.noteSize,
@@ -229,16 +424,15 @@ class ScorePainter extends CustomPainter {
             }
           }
           // Séparateur avant l'unité suivante.
-          final next = column + 1 < totalUnits ? _separatorBefore(partition, measures, measure, unit) : null;
+          final next = column + 1 < totalUnits ? _separatorBefore(measure, unit) : null;
           if (next == '!') {
             final sx = left + (column + 1) * columnWidth;
-            canvas.drawLine(Offset(sx, systemTop + 4), Offset(sx, systemTop + voices.length * rowHeight),
-                thinPaint);
+            canvas.drawLine(Offset(sx, systemTop + 4), Offset(sx, system.stavesBottom), thinPaint);
           }
           column++;
         }
         // Barre de mesure traversant toutes les portées.
-        final barX = left + (column) * columnWidth;
+        final barX = left + column * columnWidth;
         final isLastMeasureOfSystem = identical(measure, measures.last);
         final endBar = measure.endBar;
         final barPaint = Paint()
@@ -247,22 +441,23 @@ class ScorePainter extends CustomPainter {
           ..style = PaintingStyle.stroke;
         canvas.drawLine(
             Offset(isLastMeasureOfSystem && endBar == '||' ? barX - 3 : barX, systemTop + 2),
-            Offset(isLastMeasureOfSystem && endBar == '||' ? barX - 3 : barX,
-                systemTop + voices.length * rowHeight + 6),
+            Offset(isLastMeasureOfSystem && endBar == '||' ? barX - 3 : barX, system.stavesBottom + 6),
             barPaint);
         if (endBar == '||' || endBar == 'final') {
-          canvas.drawLine(Offset(barX, systemTop + 2), Offset(barX, systemTop + voices.length * rowHeight + 6),
-              barPaint);
+          canvas.drawLine(Offset(barX, systemTop + 2), Offset(barX, system.stavesBottom + 6), barPaint);
         }
-        if (measure.units.isNotEmpty && measure.units.first.separatorBefore == 'start' && measure.leadingColon && identical(measure, measures.first)) {
+        if (measure.units.isNotEmpty &&
+            measure.units.first.separatorBefore == 'start' &&
+            measure.leadingColon &&
+            identical(measure, measures.first)) {
           final sx = left;
-          canvas.drawLine(Offset(sx, systemTop + 2), Offset(sx, systemTop + voices.length * rowHeight + 6),
-              thinPaint);
+          canvas.drawLine(Offset(sx, systemTop + 2), Offset(sx, system.stavesBottom + 6), thinPaint);
         }
       }
 
       // Paroles : une ligne par groupe × couplet visible.
-      var lyricY = systemTop + voices.length * rowHeight + 8;
+      var lyricY = system.stavesBottom + 8;
+      final lyricLineHeight = style.noteSize * 1.5;
       for (final group in lyricLayout.groups) {
         for (final coupletId in visibleCouplets) {
           var column2 = 0;
@@ -292,17 +487,39 @@ class ScorePainter extends CustomPainter {
           lyricY += lyricLineHeight;
         }
       }
-
-      y = systemTop + systemHeight;
     }
   }
 
-  String? _separatorBefore(Partition partition, List<Measure> measures, Measure measure, Unit unit) {
+  String? _separatorBefore(Measure measure, Unit unit) {
     final index = measure.units.indexOf(unit);
     if (index + 1 < measure.units.length) {
       return measure.units[index + 1].separatorBefore;
     }
     return null;
+  }
+
+  /// Marque de reprise : `D.C.`, `S_x`, `D.S._x` avec le numéro en indice,
+  /// comme le rendu JS (`renderRepriseMark`).
+  void _drawRepriseMark(Canvas canvas, Map<String, dynamic> mark, Offset anchor) {
+    final type = mark['type'] as String;
+    final number = (mark['number'] as num?)?.toInt();
+    final hasIssue = repriseIssueIds.contains(mark['id']);
+    final color = hasIssue ? style.repriseIssueColor : style.repriseColor;
+    final fontSize = style.noteSize * 0.65;
+    final prefix = type == 'daCapo' ? 'D.C.' : type == 'segno' ? 'S' : 'D.S.';
+    var x = anchor.dx;
+    if (type == 'daCapo') {
+      _drawText(canvas, prefix, Offset(x, anchor.dy), fontSize: fontSize, color: color, bold: true);
+      return;
+    }
+    _drawText(canvas, prefix, Offset(x, anchor.dy), fontSize: fontSize, color: color, bold: true);
+    final painter = TextPainter(
+      text: TextSpan(text: prefix, style: TextStyle(fontSize: fontSize, color: color, fontWeight: FontWeight.w700)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    x += painter.width;
+    _drawText(canvas, '$number', Offset(x, anchor.dy + fontSize * 0.28),
+        fontSize: fontSize * 0.72, color: color);
   }
 
   void _drawText(Canvas canvas, String text, Offset anchor,
@@ -319,7 +536,9 @@ class ScorePainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: 400);
-    final offset = alignRight ? Offset(anchor.dx - painter.width, anchor.dy - painter.height / 2) : Offset(anchor.dx, anchor.dy - painter.height / 2);
+    final offset = alignRight
+        ? Offset(anchor.dx - painter.width, anchor.dy - painter.height / 2)
+        : Offset(anchor.dx, anchor.dy - painter.height / 2);
     painter.paint(canvas, offset);
   }
 
@@ -331,22 +550,14 @@ class ScorePainter extends CustomPainter {
       oldDelegate.selectedPass != selectedPass ||
       oldDelegate.highlightMeasure != highlightMeasure ||
       oldDelegate.highlightUnit != highlightUnit ||
-      oldDelegate.highlightVoiceId != highlightVoiceId;
+      oldDelegate.highlightVoiceId != highlightVoiceId ||
+      oldDelegate.cursorMeasure != cursorMeasure ||
+      oldDelegate.cursorUnit != cursorUnit ||
+      !setEquals(oldDelegate.repriseIssueIds, repriseIssueIds);
 }
 
 /// Mesure la hauteur nécessaire pour dessiner la partition.
 double estimateScoreHeight(Partition partition, double width, ScoreStyle style, int unitsPerSystem) {
   if (partition.measures.isEmpty) return 120;
-  final systems = systemRanges(partition, unitsPerSystem);
-  final lyricLayout = resolveLyricLayout(partition, 1);
-  final coupletIds = <int>{for (final c in partition.lyrics.couplets) c.id}.length;
-  final rowHeight = style.noteSize * 1.9;
-  final lyricLineHeight = style.noteSize * 1.5;
-  var height = 8.0;
-  for (final _ in systems) {
-    height += partition.voices.length * rowHeight +
-        lyricLayout.groups.length * (coupletIds == 0 ? 1 : coupletIds) * lyricLineHeight +
-        14;
-  }
-  return height + 16;
+  return ScoreLayout.of(partition, width, style, unitsPerSystem).height;
 }

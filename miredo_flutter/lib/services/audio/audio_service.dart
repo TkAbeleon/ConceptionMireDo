@@ -17,17 +17,24 @@ import 'wav_generator.dart';
 
 enum PlaybackState { stopped, playing, paused }
 
-/// État exposé à l'interface : position, durée, état.
+/// État exposé à l'interface : position, durée, état, position musicale.
 class PlaybackStatus {
   final PlaybackState state;
   final Duration position;
   final Duration duration;
   final bool playing;
+
+  /// Mesure/unité en cours de sonorité (synchronisation du rendu), en
+  /// traversant reprises et couplets ; null si rien ne sonne.
+  final int? cursorMeasure;
+  final int? cursorUnit;
   const PlaybackStatus({
     required this.state,
     required this.position,
     required this.duration,
     required this.playing,
+    this.cursorMeasure,
+    this.cursorUnit,
   });
 }
 
@@ -41,19 +48,43 @@ class MireDoAudioService {
   int _coupletCount = 1;
   Partition? _cachedPartition;
   Uint8List? _cachedWav;
+  List<WavCue> _cues = const [];
   StreamSubscription? _positionSub;
   StreamSubscription? _durationSub;
   final _statusController = StreamController<PlaybackStatus>.broadcast();
 
-  /// Flux d'état pour l'interface (position, durée, état).
+  /// Flux d'état pour l'interface (position, durée, état, curseur musical).
   Stream<PlaybackStatus> get statusStream => _statusController.stream;
 
-  PlaybackStatus get status => PlaybackStatus(
-        state: _state,
-        position: _position,
-        duration: _duration,
-        playing: _state == PlaybackState.playing,
-      );
+  PlaybackStatus get status {
+    final cue = _cueAt(_position);
+    return PlaybackStatus(
+      state: _state,
+      position: _position,
+      duration: _duration,
+      playing: _state == PlaybackState.playing,
+      cursorMeasure: cue?.measureIndex,
+      cursorUnit: cue?.unitIndex,
+    );
+  }
+
+  /// Dernier point de repère avant `position` (recherche binaire).
+  WavCue? _cueAt(Duration position) {
+    if (_cues.isEmpty) return null;
+    final seconds = position.inMicroseconds / 1e6;
+    var low = 0;
+    var high = _cues.length - 1;
+    if (seconds < _cues[0].seconds) return _cues[0];
+    while (low < high) {
+      final mid = (low + high + 1) ~/ 2;
+      if (_cues[mid].seconds <= seconds) {
+        low = mid;
+      } else {
+        high = mid - 1;
+      }
+    }
+    return _cues[low];
+  }
 
   MireDoAudioService() {
     _positionSub = _player.onPositionChanged.listen((position) {
@@ -106,6 +137,7 @@ class MireDoAudioService {
     }
     _cachedWav = null;
     _cachedPartition = null;
+    _cues = const [];
     _statusController.add(status);
   }
 
@@ -121,6 +153,7 @@ class MireDoAudioService {
       ),
     );
     _cachedWav = Uint8List.fromList(render.wavBytes());
+    _cues = render.cues;
     _cachedPartition = partition;
     await _player.setReleaseMode(ReleaseMode.stop);
     await _player.setSourceBytes(_cachedWav!);
@@ -151,6 +184,7 @@ class MireDoAudioService {
   Future<void> stop() async {
     await _player.stop();
     _state = PlaybackState.stopped;
+    _position = Duration.zero;
     _statusController.add(status);
   }
 

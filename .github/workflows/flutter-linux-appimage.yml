@@ -62,8 +62,15 @@ jobs:
 
       - name: Installer la chaîne Linux
         run: |
-          sudo apt-get update
+          # Les dépôts tiers préconfigurés sur les runners (packages.microsoft.com)
+          # renvoient parfois 403 et font échouer `apt-get update` alors que les
+          # dépôts Ubuntu répondent : on tolère l'update partiel et on vérifie
+          # ensuite que chaque paquet requis est bien installé.
+          sudo apt-get update || true
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev patchelf
+          for p in clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev patchelf; do
+            dpkg -s "$p" >/dev/null || { echo "ERREUR : paquet manquant : $p"; exit 1; }
+          done
 
       - name: Activer la cible Linux
         run: flutter config --enable-linux-desktop

@@ -7,9 +7,9 @@
 /// mise en sourdine des voix, visualiseur lecture seule.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data' show Uint8List;
-import 'dart:io' show File;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -17,7 +17,9 @@ import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyR
 
 import '../../data/mrd/mrd_codec.dart';
 import '../../domain/model/partition.dart';
+import '../../domain/notation/notation.dart';
 import '../../domain/pitch/pitch.dart';
+import '../../domain/timeline/timeline.dart';
 import '../../services/audio/audio_service.dart';
 import '../score/score_painter.dart';
 import '../viewer/viewer_screen.dart';
@@ -52,6 +54,21 @@ class _EditorScreenState extends State<EditorScreen> {
   int selectedUnit = 0;
   String statusMessage = 'Partition prête.';
 
+  // Mode notes au clavier : les touches Sol-fa éditent l'unité sélectionnée.
+  bool noteMode = false;
+  late final FocusNode scoreFocus = FocusNode(onKeyEvent: _scoreKeyEvent);
+  final GlobalKey scoreKey = GlobalKey();
+
+  // Curseur de lecture (mesure/unité en cours de sonorité).
+  int? cursorMeasure;
+  int? cursorUnit;
+  StreamSubscription<PlaybackStatus>? _playbackSub;
+  int _lastScrolledMeasure = -1;
+
+  // Indications de reprise invalides (issues de la chronologie).
+  Set<String> repriseIssueIds = {};
+  List<RepriseIssue> repriseIssues = [];
+
   @override
   void initState() {
     super.initState();
@@ -62,6 +79,7 @@ class _EditorScreenState extends State<EditorScreen> {
       statusMessage = widget.initialError ?? 'Partition vide.';
     }
     _syncControllers();
+    _refreshRepriseIssues();
     // Marqueur de démarrage pour les tests de fumée CI (logcat Android,
     // sortie standard Linux) : la première trame a été construite.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -167,11 +185,304 @@ class _EditorScreenState extends State<EditorScreen> {
     }
     rebuildPartitionFromNotation(partition);
     _syncControllers();
+    _refreshRepriseIssues();
     setState(() {
       statusMessage = partition.diagnostics.isEmpty
           ? 'Reconstruction réussie.'
           : '${partition.diagnostics.length} diagnostic(s) : ${partition.diagnostics.first.message}';
     });
+  }
+
+  /// Recalcule les indications de reprise invalides (chronologie).
+  void _refreshRepriseIssues() {
+    try {
+      final timeline = buildTimeline(partition);
+      repriseIssues = timeline.repriseIssues;
+      repriseIssueIds = {
+        for (final issue in timeline.repriseIssues)
+          if (issue.id != null) issue.id!,
+      };
+    } catch (_) {
+      repriseIssues = [];
+      repriseIssueIds = {};
+    }
+  }
+
+  // ---- Sélection directe dans le rendu ----------------------------------
+
+  /// Touche la partition : sélectionne l'unité (et la voix) sous le doigt.
+  void _scoreTap(TapUpDetails details) {
+    final renderObject = scoreKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox) return;
+    final layout = ScoreLayout.of(
+      partition,
+      renderObject.size.width,
+      const ScoreStyle(),
+      16,
+    );
+    final hit = layout.hitTest(details.localPosition);
+    if (hit == null) return;
+    setState(() {
+      selectedMeasure = hit.measureIndex;
+      selectedUnit = hit.unitIndex;
+      if (hit.voiceIndex >= 0 && hit.voiceIndex < partition.voices.length) {
+        selectedVoiceId = partition.voices[hit.voiceIndex].id;
+      }
+      statusMessage =
+          'Sélection : ${_selectionLabel()}';
+    });
+    if (noteMode) scoreFocus.requestFocus();
+  }
+
+  String _selectionLabel() {
+    final voice = partition.voices.where((v) => v.id == selectedVoiceId).firstOrNull;
+    return 'mesure ${selectedMeasure + 1}, unité ${selectedUnit + 1}, ${voice?.name ?? selectedVoiceId}';
+  }
+
+  // ---- Mode notes au clavier ---------------------------------------------
+
+  KeyEventResult _scoreKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+
+    if (key == LogicalKeyboardKey.arrowRight) return _moveSelection(1);
+    if (key == LogicalKeyboardKey.arrowLeft) return _moveSelection(-1);
+    if (key == LogicalKeyboardKey.arrowDown) return _moveVoice(1);
+    if (key == LogicalKeyboardKey.arrowUp) return _moveVoice(-1);
+
+    if (!noteMode) return KeyEventResult.ignored;
+    // Le caractère peut manquer selon la plateforme ou la disposition ; on
+    // retombe sur la touche logique pour les symboles Sol-fa.
+    final raw = event.character?.isEmpty == false
+        ? event.character
+        : _characterFromLogicalKey(key);
+    if (raw == null) return KeyEventResult.ignored;
+    final character = raw.toLowerCase();
+    switch (character) {
+      case 'd':
+      case 'r':
+      case 'm':
+      case 'f':
+      case 's':
+      case 'l':
+      case 't':
+        return _editSelectedUnit((raw) => character);
+      case 'i':
+      case 'a':
+      case 'e':
+      case 'o':
+        return _editSelectedUnit((raw) => _toggleVowel(raw, character));
+      case '1':
+      case '2':
+      case '3':
+        return _editSelectedUnit((raw) => _setOctave(raw, int.parse(character)));
+      case '_':
+        return _editSelectedUnit((raw) => _setOctave(raw, -1));
+      case '-':
+        return _editSelectedUnit(_toggleHold);
+      case ' ':
+      case '0':
+        return _editSelectedUnit((raw) => '');
+      case '[':
+        return _editSelectedUnit(_toggleMelisma);
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Caractère Sol-fa dérivé de la touche logique (secours quand
+  /// `event.character` est absent).
+  String? _characterFromLogicalKey(LogicalKeyboardKey key) {
+    switch (key) {
+      case LogicalKeyboardKey.keyD:
+        return 'd';
+      case LogicalKeyboardKey.keyR:
+        return 'r';
+      case LogicalKeyboardKey.keyM:
+        return 'm';
+      case LogicalKeyboardKey.keyF:
+        return 'f';
+      case LogicalKeyboardKey.keyS:
+        return 's';
+      case LogicalKeyboardKey.keyL:
+        return 'l';
+      case LogicalKeyboardKey.keyT:
+        return 't';
+      case LogicalKeyboardKey.keyI:
+        return 'i';
+      case LogicalKeyboardKey.keyA:
+        return 'a';
+      case LogicalKeyboardKey.keyE:
+        return 'e';
+      case LogicalKeyboardKey.keyO:
+        return 'o';
+      case LogicalKeyboardKey.digit1:
+        return '1';
+      case LogicalKeyboardKey.digit2:
+        return '2';
+      case LogicalKeyboardKey.digit3:
+        return '3';
+      case LogicalKeyboardKey.digit0:
+        return '0';
+      case LogicalKeyboardKey.minus:
+        return '-';
+      case LogicalKeyboardKey.underscore:
+        return '_';
+      case LogicalKeyboardKey.space:
+        return ' ';
+      case LogicalKeyboardKey.bracketLeft:
+        return '[';
+      case LogicalKeyboardKey.bracketRight:
+        return ']';
+    }
+    return null;
+  }
+
+  KeyEventResult _moveSelection(int delta) {
+    if (partition.measures.isEmpty) return KeyEventResult.handled;
+    setState(() {
+      var measureIndex = selectedMeasure.clamp(0, partition.measures.length - 1);
+      var measure = partition.measures[measureIndex];
+      var unit = selectedUnit + delta;
+      if (unit < 0) {
+        if (measureIndex > 0) {
+          measureIndex--;
+          measure = partition.measures[measureIndex];
+          unit = measure.units.length - 1;
+        } else {
+          unit = 0;
+        }
+      } else if (measure.units.isNotEmpty && unit >= measure.units.length) {
+        if (measureIndex + 1 < partition.measures.length) {
+          measureIndex++;
+          measure = partition.measures[measureIndex];
+          unit = 0;
+        } else {
+          unit = measure.units.length - 1;
+        }
+      }
+      selectedMeasure = measureIndex;
+      selectedUnit = unit.clamp(0, measure.units.isEmpty ? 0 : measure.units.length - 1);
+    });
+    return KeyEventResult.handled;
+  }
+
+  KeyEventResult _moveVoice(int delta) {
+    final index = partition.voices.indexWhere((v) => v.id == selectedVoiceId);
+    if (index == -1) return KeyEventResult.handled;
+    setState(() {
+      selectedVoiceId =
+          partition.voices[(index + delta).clamp(0, partition.voices.length - 1)].id;
+    });
+    return KeyEventResult.handled;
+  }
+
+  /// Applique une transformation à la source de l'unité sélectionnée pour la
+  /// voix sélectionnée, puis reconstruit la partition (la source Sol-fa reste
+  /// la vérité éditoriale, comme dans l'éditeur JS).
+  KeyEventResult _editSelectedUnit(String Function(String raw) transform) {
+    if (selectedMeasure >= partition.measures.length) return KeyEventResult.handled;
+    final measure = partition.measures[selectedMeasure];
+    if (selectedUnit >= measure.units.length) return KeyEventResult.handled;
+    final source = partition.sourceByVoice[selectedVoiceId] ?? '';
+    final parsed = parseVoiceNotation(source, selectedVoiceId);
+    final raw = parsed.measures
+            .elementAtOrNull(selectedMeasure)
+            ?.units
+            .elementAtOrNull(selectedUnit)
+            ?.raw ??
+        '';
+    partition.sourceByVoice[selectedVoiceId] =
+        replaceUnitSource(source, selectedMeasure, selectedUnit, transform(raw));
+    rebuildPartitionFromNotation(partition);
+    _syncControllers();
+    setState(() {
+      statusMessage = 'Édité : « ${transform(raw)} » à ${_selectionLabel()}'
+          '${partition.diagnostics.isNotEmpty ? ' — ${partition.diagnostics.length} diagnostic(s)' : ''}';
+    });
+    return KeyEventResult.handled;
+  }
+
+  /// Bascule la voyelle d'altération sur la note courante (`d` → `di` → `d`).
+  String _toggleVowel(String raw, String vowel) {
+    final match = RegExp(r'^([drmfslt])(?:i|a|e|o)?').firstMatch(raw);
+    if (match == null) return raw;
+    final base = match.group(1)!;
+    final rest = raw.substring(match.end);
+    final current = raw.substring(base.length, match.end);
+    return current == vowel ? '$base$rest' : '$base$vowel$rest';
+  }
+
+  /// Fixe l'octave de la note courante : `d` → `d1` (haut) / `d_1` (bas).
+  String _setOctave(String raw, int octave) {
+    final match = RegExp(r'^([drmfslt](?:i|a|e|o)?)((?:'+_octaveSuffix+r')*)').firstMatch(raw);
+    if (match == null) return raw;
+    final note = match.group(1)!;
+    if (octave > 0) return '$note$octave';
+    final down = -octave;
+    return '${note}_$down';
+  }
+
+  static const String _octaveSuffix = r"'+|_?\d+";
+
+  /// Bascule la prolongation (`-`) en fin d'unité.
+  String _toggleHold(String raw) =>
+      raw.endsWith('-') ? raw.substring(0, raw.length - 1) : '$raw-';
+
+  /// Bascule le mélisme (`[ ]`) autour de l'unité.
+  String _toggleMelisma(String raw) {
+    if (raw.startsWith('[') && raw.endsWith(']')) {
+      return raw.substring(1, raw.length - 1);
+    }
+    return '[$raw]';
+  }
+
+  // ---- Lecture synchronisée ----------------------------------------------
+
+  Future<void> _startPlayback() async {
+    audio.setCoupletCount(coupletCount);
+    _playbackSub?.cancel();
+    _playbackSub = audio.statusStream.listen((status) {
+      if (!mounted) return;
+      if (status.cursorMeasure != cursorMeasure || status.cursorUnit != cursorUnit) {
+        setState(() {
+          cursorMeasure = status.cursorMeasure;
+          cursorUnit = status.cursorUnit;
+        });
+        final measure = status.cursorMeasure;
+        if (measure != null && measure != _lastScrolledMeasure) {
+          _lastScrolledMeasure = measure;
+          _scrollToMeasure(measure);
+        }
+      }
+    });
+    await audio.play(partition);
+  }
+
+  Future<void> _stopPlayback() async {
+    await audio.stop();
+    await _playbackSub?.cancel();
+    _playbackSub = null;
+    if (!mounted) return;
+    setState(() {
+      cursorMeasure = null;
+      cursorUnit = null;
+      _lastScrolledMeasure = -1;
+    });
+  }
+
+  /// Fait défiler le rendu pour garder le curseur visible.
+  void _scrollToMeasure(int measureIndex) {
+    final renderObject = scoreKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox || !scoreScroll.hasClients) return;
+    final layout = ScoreLayout.of(partition, renderObject.size.width, const ScoreStyle(), 16);
+    final top = layout.systemTopOfMeasure(measureIndex);
+    if (top == null) return;
+    final target = (top - 120).clamp(0.0, scoreScroll.position.maxScrollExtent);
+    scoreScroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   Future<void> _openFile() async {
@@ -242,21 +553,37 @@ class _EditorScreenState extends State<EditorScreen> {
               ),
             ),
           ),
+          // Barre d'outils du rendu : mode notes clavier + sélection.
+          _buildScoreToolbar(),
           Expanded(
             flex: 5,
-            child: InteractiveViewer(
-              maxScale: 3,
-              child: SingleChildScrollView(
-                controller: scoreScroll,
-                child: SizedBox(
-                  width: 900,
-                  height: estimateScoreHeight(partition, 900, style, 16),
-                  child: CustomPaint(
-                    painter: ScorePainter(
-                      partition: partition,
-                      style: style,
-                      selectedCouplet: selectedCouplet,
-                      selectedPass: selectedPass,
+            child: Focus(
+              focusNode: scoreFocus,
+              child: InteractiveViewer(
+                maxScale: 3,
+                child: SingleChildScrollView(
+                  controller: scoreScroll,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTapUp: _scoreTap,
+                    child: SizedBox(
+                      key: scoreKey,
+                      width: 900,
+                      height: estimateScoreHeight(partition, 900, style, 16),
+                      child: CustomPaint(
+                        painter: ScorePainter(
+                          partition: partition,
+                          style: style,
+                          selectedCouplet: selectedCouplet,
+                          selectedPass: selectedPass,
+                          highlightVoiceId: noteMode ? selectedVoiceId : null,
+                          highlightMeasure: selectedMeasure,
+                          highlightUnit: selectedUnit,
+                          cursorMeasure: cursorMeasure,
+                          cursorUnit: cursorUnit,
+                          repriseIssueIds: repriseIssueIds,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -268,18 +595,20 @@ class _EditorScreenState extends State<EditorScreen> {
           Expanded(
             flex: 4,
             child: DefaultTabController(
-              length: 3,
+              length: 4,
               child: Column(
                 children: [
-                  const TabBar(tabs: [
+                  const TabBar(isScrollable: true, tabs: [
                     Tab(text: 'Sources Sol-fa'),
                     Tab(text: 'Paroles'),
+                    Tab(text: 'Reprises'),
                     Tab(text: 'Infos'),
                   ]),
                   Expanded(
                     child: TabBarView(children: [
                       _buildSourcesTab(),
                       _buildLyricsTab(),
+                      _buildReprisesTab(),
                       _buildInfoTab(),
                     ]),
                   ),
@@ -288,6 +617,45 @@ class _EditorScreenState extends State<EditorScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Barre d'outils au-dessus du rendu : mode notes clavier, sélection.
+  Widget _buildScoreToolbar() {
+    final voice = partition.voices.where((v) => v.id == selectedVoiceId).firstOrNull;
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilterChip(
+              label: Text(noteMode ? 'Clavier Sol-fa actif' : 'Clavier Sol-fa'),
+              selected: noteMode,
+              onSelected: (value) {
+                setState(() => noteMode = value);
+                if (value) scoreFocus.requestFocus();
+              },
+            ),
+            if (noteMode)
+              const Text(
+                'd r m f s l t · i/a altérations · 1-3/_ octaves · - prolongation · espace silence · [ ] mélisme',
+                style: TextStyle(fontSize: 11),
+              )
+            else
+              Text(
+                'Sélection : ${_selectionLabel()}',
+                style: const TextStyle(fontSize: 11),
+              ),
+            if (noteMode)
+              Text('· ${voice?.name ?? selectedVoiceId} : ${_selectionLabel()}',
+                  style: const TextStyle(fontSize: 11)),
+          ],
+        ),
       ),
     );
   }
@@ -307,12 +675,9 @@ class _EditorScreenState extends State<EditorScreen> {
           IconButton(
               icon: const Icon(Icons.play_arrow),
               tooltip: 'Lire',
-              onPressed: () {
-                audio.setCoupletCount(coupletCount);
-                audio.play(partition);
-              }),
+              onPressed: _startPlayback),
           IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: audio.pause),
-          IconButton(icon: const Icon(Icons.stop), tooltip: 'Arrêter', onPressed: audio.stop),
+          IconButton(icon: const Icon(Icons.stop), tooltip: 'Arrêter', onPressed: _stopPlayback),
           const SizedBox(width: 8),
           Text('Couplets', style: theme.textTheme.labelSmall),
           DropdownButton<int>(
@@ -593,8 +958,167 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
+  /// Onglet Reprises : D.C., S_x et D.S._x (ancres exactes, validation).
+  Widget _buildReprisesTab() {
+    final reprises = listReprises(partition);
+    final measure = partition.measures[selectedMeasure.clamp(0, partition.measures.length - 1)];
+    final anchorPositions = repriseAnchorPositions(partition, measure.id ?? '', selectedUnit);
+    String newType = 'daCapo';
+    int newNumber = 1;
+    String newPosition = anchorPositions.isNotEmpty ? anchorPositions.first : '0/1';
+
+    String typeLabel(String? type) =>
+        type == 'daCapo' ? 'D.C.' : type == 'segno' ? 'Segno' : 'D.S.';
+
+    return StatefulBuilder(
+      builder: (context, setLocal) => ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          Text(
+            'Indications de reprise MireDo : D.C. unique, Segno numéroté, Dal Segno lié à son Segno. '
+            'L\'ancre est la position exacte (frontière après l\'événement rythmique).',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Ajouter à la sélection (${_selectionLabel()})',
+                      style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      DropdownButton<String>(
+                        value: newType,
+                        items: const [
+                          DropdownMenuItem(value: 'daCapo', child: Text('D.C.')),
+                          DropdownMenuItem(value: 'segno', child: Text('Segno (S_x)')),
+                          DropdownMenuItem(value: 'dalSegno', child: Text('Dal Segno (D.S._x)')),
+                        ],
+                        onChanged: (value) => setLocal(() => newType = value ?? 'daCapo'),
+                      ),
+                      if (newType != 'daCapo')
+                        SizedBox(
+                          width: 110,
+                          child: TextFormField(
+                            initialValue: '1',
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Numéro', border: OutlineInputBorder(), isDense: true,
+                            ),
+                            onChanged: (value) =>
+                                setLocal(() => newNumber = int.tryParse(value) ?? 1),
+                          ),
+                        ),
+                      DropdownButton<String>(
+                        value: newPosition,
+                        items: [
+                          for (final position in anchorPositions)
+                            DropdownMenuItem(value: position, child: Text(position)),
+                        ],
+                        onChanged: (value) => setLocal(() => newPosition = value ?? newPosition),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: anchorPositions.isEmpty
+                            ? null
+                            : () {
+                                final result = addReprise(partition, {
+                                  'type': newType,
+                                  'measureId': measure.id,
+                                  'unitIndex': selectedUnit,
+                                  'position': newPosition,
+                                  'number': newNumber,
+                                });
+                                setState(() {
+                                  _refreshRepriseIssues();
+                                  statusMessage = result.ok
+                                      ? '${typeLabel(newType)} ajouté (${result.id}).'
+                                      : 'Ajout refusé : ${result.error}';
+                                });
+                              },
+                        child: const Text('Ajouter'),
+                      ),
+                    ],
+                  ),
+                  if (anchorPositions.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Aucune ancre valide sur cette unité (un silence final ne porte pas de reprise).',
+                        style: TextStyle(color: Colors.orange.shade800, fontSize: 12),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final reprise in reprises)
+            Card(
+              child: ListTile(
+                dense: true,
+                leading: Icon(
+                  repriseIssueIds.contains(reprise['id'])
+                      ? Icons.warning_amber_rounded
+                      : Icons.replay_rounded,
+                  color: repriseIssueIds.contains(reprise['id']) ? Colors.red.shade700 : null,
+                ),
+                title: Text(
+                  reprise['type'] == 'daCapo'
+                      ? 'D.C.'
+                      : reprise['type'] == 'segno'
+                          ? 'S_${reprise['number']}'
+                          : 'D.S._${reprise['number']}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Mesure ${_measureNumberOf(reprise['measureId'])}, unité ${(reprise['unitIndex'] as num? ?? 0) + 1}, position ${reprise['position'] ?? '0/1'}'
+                  '${repriseIssueIds.contains(reprise['id']) ? ' — indication invalide' : ''}',
+                  style: TextStyle(fontSize: 12, color: repriseIssueIds.contains(reprise['id']) ? Colors.red.shade700 : null),
+                ),
+                trailing: IconButton(
+                  tooltip: 'Supprimer',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () {
+                    setState(() {
+                      removeReprise(partition, reprise['id'] as String);
+                      _refreshRepriseIssues();
+                    });
+                  },
+                ),
+              ),
+            ),
+          if (repriseIssues.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Problèmes détectés par la chronologie :',
+                style: Theme.of(context).textTheme.titleSmall),
+            for (final issue in repriseIssues)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text('• ${issue.message}',
+                    style: TextStyle(color: Colors.red.shade700, fontSize: 12)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  int _measureNumberOf(String? measureId) {
+    final index = partition.measures.indexWhere((m) => m.id == measureId);
+    return index == -1 ? 0 : index + 1;
+  }
+
   @override
   void dispose() {
+    _playbackSub?.cancel();
+    scoreFocus.dispose();
     _audioInstance?.dispose();
     scoreScroll.dispose();
     for (final controller in sourceControllers.values) {
