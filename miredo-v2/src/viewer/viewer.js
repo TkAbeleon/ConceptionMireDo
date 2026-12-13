@@ -9,7 +9,7 @@ export { VIEWER_VERSION, MIREDO_COMPATIBLE };
 export const DEFAULT_OPTIONS = Object.freeze({
   showVoiceNames:false, showVoiceNamesToggle:true, showBrace:true,
   showPlayback:true, showTempo:true, showVolume:true, showVoiceControls:true,
-  showProgress:true, showLyricPassSelector:true, couplet:null,
+  showProgress:true, showLyricPassSelector:true, showNoteSize:true, showLyricSize:true, noteSize:16, lyricSize:12, couplet:null,
 });
 export class MireDoViewerError extends Error { constructor(message){super(message);this.name='MireDoViewerError';} }
 
@@ -96,6 +96,8 @@ export function mount(container,config={}){
   function setPass(value){if(player.isPlaying())return false;selectedPass=Number(value)===2?2:1;draw(selectedPass);role('pass').value=String(selectedPass);return true;}
   function setTempo(value){const n=Math.max(30,Math.min(208,Math.round(Number(value)||80)));player.setBpm(n);role('tempo').value=String(n);return n;}
   function setVolume(value){const n=Math.max(0,Math.min(1,Number(value)||0));player.setVolume(n);role('volume').value=String(Math.round(n*100));return n;}
+  function setNoteSize(value){const n=Math.max(10,Math.min(36,Math.round(Number(value)||16)));root.style.setProperty('--mrd-note-size',n+'px');role('note-size').value=String(n);role('note-size-value').textContent=n+' px';return n;}
+  function setLyricSize(value){const n=Math.max(8,Math.min(30,Math.round(Number(value)||12)));root.style.setProperty('--mrd-lyric-size',n+'px');role('lyric-size').value=String(n);role('lyric-size-value').textContent=n+' px';return n;}
   function play(){if(!partition||destroyed)return false;try{return player.play();}catch(error){setError(error.message||'Lecture audio indisponible.');return false;}}
   function stop(){player.stop();selectedPass=1;if(partition)draw(1);}
   async function load(source){
@@ -120,7 +122,7 @@ export function mount(container,config={}){
     const t=event.target;
     if(t.matches('[data-role=names]'))setNames(t.checked);
     else if(t.matches('[data-role=tempo]'))setTempo(t.value);
-    else if(t.matches('[data-role=volume]'))setVolume(Number(t.value)/100);
+    else if(t.matches('[data-role=volume]'))setVolume(Number(t.value)/100);\n    else if(t.matches('[data-role=note-size]'))setNoteSize(t.value);\n    else if(t.matches('[data-role=lyric-size]'))setLyricSize(t.value);
     else if(t.matches('[data-role=pass]'))setPass(t.value);
     else if(t.matches('[data-voice]'))setVoiceMuted(t.dataset.voice,!t.checked);
   }
@@ -131,11 +133,11 @@ export function mount(container,config={}){
     if(destroyed)return;destroyed=true;sequence++;controller?.abort();if(resizeTimer!==null)win.clearTimeout(resizeTimer);stopFrame();observer?.disconnect();if(!observer)win.removeEventListener('resize',onResize);
     root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',change);clearHighlights();const done=player.destroy();root.remove();partition=null;return done;
   }
-  const api={version:VIEWER_VERSION,compatibleWith:MIREDO_COMPATIBLE,element:root,ready:null,load,play,pause:()=>player.pause(),stop,setTempo,setVolume,setVoiceMuted,setVoiceNamesVisible:setNames,setLyricPass:setPass,getState:()=>({version:VIEWER_VERSION,loaded:Boolean(partition),destroyed,error:errorMessage,playing:player.isPlaying(),pass:renderedPass,title:partition?.title??null,position:partition?player.position():null}),destroy};
+  const api={version:VIEWER_VERSION,compatibleWith:MIREDO_COMPATIBLE,element:root,ready:null,load,play,pause:()=>player.pause(),stop,setTempo,setVolume,setNoteSize,setLyricSize,setVoiceMuted,setVoiceNamesVisible:setNames,setLyricPass:setPass,getState:()=>({version:VIEWER_VERSION,loaded:Boolean(partition),destroyed,error:errorMessage,playing:player.isPlaying(),pass:renderedPass,title:partition?.title??null,position:partition?player.position():null}),destroy};
   applyOptions();
   function applyOptions(){
-    part('player').hidden=!options.showPlayback;part('tempo').hidden=!options.showTempo;part('volume').hidden=!options.showVolume;part('voices').hidden=!options.showVoiceControls;part('progress').hidden=!options.showProgress;part('names').hidden=!options.showVoiceNamesToggle;
-    role('names').checked=Boolean(options.showVoiceNames);score.dataset.voiceNames=options.showVoiceNames?'show':'hide';
+    part('player').hidden=!options.showPlayback;part('tempo').hidden=!options.showTempo;part('volume').hidden=!options.showVolume;part('note-size').hidden=!options.showNoteSize;part('lyric-size').hidden=!options.showLyricSize;part('voices').hidden=!options.showVoiceControls;part('progress').hidden=!options.showProgress;part('names').hidden=!options.showVoiceNamesToggle;
+    role('names').checked=Boolean(options.showVoiceNames);score.dataset.voiceNames=options.showVoiceNames?'show':'hide';setNoteSize(options.noteSize);setLyricSize(options.lyricSize);
   }
   api.ready=config.source==null?Promise.resolve({ok:false,empty:true}):load(config.source);
   return api;
