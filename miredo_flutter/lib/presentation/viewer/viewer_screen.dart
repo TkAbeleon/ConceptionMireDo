@@ -5,9 +5,12 @@
 /// (`parsePartition` / `mount` / `destroy`).
 library;
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../domain/model/partition.dart';
+import '../../domain/timeline/timeline.dart';
 import '../../services/audio/audio_service.dart';
 import '../score/score_painter.dart';
 
@@ -25,11 +28,74 @@ class _ViewerScreenState extends State<ViewerScreen> {
   int selectedCouplet = 1;
   bool showNames = true;
   double noteSize = 18;
+  StreamSubscription<PlaybackStatus>? _playbackSub;
+  int? cursorMeasure;
+  int? cursorUnit;
+  int _lastScrolledMeasure = -1;
+  final ScrollController scoreScroll = ScrollController();
+  final GlobalKey scoreKey = GlobalKey();
+  Set<String> repriseIssueIds = {};
 
   @override
   void initState() {
     super.initState();
     selectedCouplet = widget.partition.lyrics.couplets.firstOrNull?.id ?? 1;
+    _refreshRepriseIssues();
+  }
+
+  void _refreshRepriseIssues() {
+    try {
+      final timeline = buildTimeline(widget.partition);
+      repriseIssueIds = {
+        for (final issue in timeline.repriseIssues)
+          if (issue.id != null) issue.id!,
+      };
+    } catch (_) {
+      repriseIssueIds = {};
+    }
+  }
+
+  Future<void> _startPlayback() async {
+    _playbackSub?.cancel();
+    _playbackSub = audio.statusStream.listen((status) {
+      if (!mounted) return;
+      if (status.cursorMeasure != cursorMeasure || status.cursorUnit != cursorUnit) {
+        setState(() {
+          cursorMeasure = status.cursorMeasure;
+          cursorUnit = status.cursorUnit;
+        });
+        final measure = status.cursorMeasure;
+        if (measure != null && measure != _lastScrolledMeasure) {
+          _lastScrolledMeasure = measure;
+          _scrollToMeasure(measure);
+        }
+      }
+    });
+    await audio.play(widget.partition);
+  }
+
+  Future<void> _stopPlayback() async {
+    await audio.stop();
+    await _playbackSub?.cancel();
+    _playbackSub = null;
+    if (!mounted) return;
+    setState(() {
+      cursorMeasure = null;
+      cursorUnit = null;
+      _lastScrolledMeasure = -1;
+    });
+  }
+
+  void _scrollToMeasure(int measureIndex) {
+    final renderObject = scoreKey.currentContext?.findRenderObject();
+    if (renderObject is! RenderBox || !scoreScroll.hasClients) return;
+    final layout =
+        ScoreLayout.of(widget.partition, renderObject.size.width, ScoreStyle(noteSize: noteSize), 16);
+    final top = layout.systemTopOfMeasure(measureIndex);
+    if (top == null) return;
+    final target = (top - 100).clamp(0.0, scoreScroll.position.maxScrollExtent);
+    scoreScroll.animateTo(target,
+        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
   }
 
   @override
@@ -72,13 +138,20 @@ class _ViewerScreenState extends State<ViewerScreen> {
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Icon(Icons.headphones, size: 18),
                   const SizedBox(width: 8),
-                  IconButton(icon: const Icon(Icons.play_arrow), onPressed: () => audio.play(widget.partition)),
-                  IconButton(icon: const Icon(Icons.pause), onPressed: audio.pause),
-                  IconButton(icon: const Icon(Icons.stop), onPressed: audio.stop),
+                  IconButton(
+                      icon: const Icon(Icons.play_arrow),
+                      tooltip: 'Lire',
+                      onPressed: _startPlayback),
+                  IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: audio.pause),
+                  IconButton(
+                      icon: const Icon(Icons.stop), tooltip: 'Arrêter', onPressed: _stopPlayback),
                   const SizedBox(width: 12),
                   const Text('Couplet'),
                   DropdownButton<int>(
@@ -88,7 +161,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
                     ],
                     onChanged: (value) => setState(() => selectedCouplet = value ?? 1),
                   ),
-                  const Spacer(),
                   Text(
                     '${widget.partition.voices.length} voix · ${widget.partition.measures.length} mesures',
                     style: Theme.of(context).textTheme.labelSmall,
@@ -101,7 +173,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
             child: InteractiveViewer(
               maxScale: 4,
               child: SingleChildScrollView(
+                controller: scoreScroll,
                 child: SizedBox(
+                  key: scoreKey,
                   width: 900,
                   height: estimateScoreHeight(widget.partition, 900, style, 16),
                   child: CustomPaint(
@@ -109,6 +183,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
                       partition: widget.partition,
                       style: style,
                       selectedCouplet: selectedCouplet,
+                      cursorMeasure: cursorMeasure,
+                      cursorUnit: cursorUnit,
+                      repriseIssueIds: repriseIssueIds,
                     ),
                   ),
                 ),
@@ -122,6 +199,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   @override
   void dispose() {
+    _playbackSub?.cancel();
+    scoreScroll.dispose();
     _audioInstance?.dispose();
     super.dispose();
   }
