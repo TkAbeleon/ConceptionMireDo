@@ -399,11 +399,12 @@ body.mrd-preview-active { overflow: hidden; }
   font-size: 0.72em; font-weight: 700; line-height: 1.5; white-space: nowrap;
   color: var(--accent); background: #fff; cursor: pointer;
 }
+.reprise-mark.is-before { transform: translateX(calc(-100% + 1px)); border-left: 0; border-right: 2px solid var(--accent); }
 .reprise-mark sub { font-size: 0.75em; line-height: 1; }
-.reprise-mark.has-issue { color: var(--danger); border-left-color: var(--danger); text-decoration: underline wavy; }
+.reprise-mark.has-issue { color: var(--danger); border-color: var(--danger); text-decoration: underline wavy; }
 .reprise-mark:hover, .reprise-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .score-readonly .reprise-mark, [data-readonly="true"] .reprise-mark { cursor: default; }
-@media print { .reprise-mark { background: transparent; color: #000; border-left-color: #000; cursor: default; } }
+@media print { .reprise-mark { background: transparent; color: #000; border-color: #000; cursor: default; } }
 
 /* Fenêtre contextuelle de création des indications (éditeur). */
 .reprise-popover {

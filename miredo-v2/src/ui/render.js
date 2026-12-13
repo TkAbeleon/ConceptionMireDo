@@ -116,6 +116,37 @@ export function renderScore(partition, selection, elements, selectedCouplet = nu
   score.innerHTML = printTitle + ranges.map(([start, end], index) =>
     renderSystem(partition, start, end, index + 1, selection, context, transitions)
   ).join('');
+  layoutRepriseMarks(score);
+}
+
+// Placement mesuré des indications : le trait reste sur l'ancre, mais le texte
+// passe à sa gauche s'il dépasserait la partition, et deux textes qui se
+// recouvriraient sont empilés. Sans mise en page (tests Node), rien ne change.
+export function layoutRepriseMarks(root) {
+  const grids = root?.matches?.('.notation-system-rows')
+    ? [root] : root?.querySelectorAll?.('.notation-system-rows') ?? [];
+  for (const grid of grids) {
+    const marks = [...grid.querySelectorAll('.reprise-mark')];
+    if (!marks.length) continue;
+    const row = grid.querySelector('.notation-reprise-cell');
+    if (!row?.getBoundingClientRect().width) continue;
+    for (const mark of marks) { mark.classList.remove('is-before'); mark.style.top = ''; }
+    const right = Math.max(...[...grid.children].map((cell) => cell.getBoundingClientRect().right));
+    for (const mark of marks) {
+      if (mark.getBoundingClientRect().right > right + 0.5) mark.classList.add('is-before');
+    }
+    const lanes = [];
+    const boxes = marks.map((mark) => ({ mark, box: mark.getBoundingClientRect() }))
+      .sort((a, b) => a.box.left - b.box.left);
+    const height = Math.ceil(Math.max(...boxes.map(({ box }) => box.height)));
+    for (const { mark, box } of boxes) {
+      let lane = lanes.findIndex((end) => end <= box.left - 2);
+      if (lane < 0) lane = lanes.length;
+      lanes[lane] = box.right;
+      mark.style.top = `${lane * height}px`;
+    }
+    row.style.minHeight = lanes.length > 1 ? `${lanes.length * height}px` : '';
+  }
 }
 
 function minUnitEm(mode) {
@@ -657,6 +688,7 @@ export function resizeSystemGrid(grid) {
     if (track.type === 'brace') return `${BRACE_EM}em`;
     return trackFor(track.type, track.em);
   }).join(' ');
+  layoutRepriseMarks(grid);
 }
 
 // Couplets affichés : null = tous ; un identifiant = un seul couplet.

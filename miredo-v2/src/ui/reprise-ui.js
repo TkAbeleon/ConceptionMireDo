@@ -46,9 +46,16 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
     return index >= 0 ? measureDisplayNumber(partition, index) : '?';
   };
 
+  // Sous le système cliqué : la fenêtre ne doit masquer aucune cellule des
+  // voix en cours de saisie.
   function place(point) {
-    popover.style.left = `${Math.max(8, (point?.pageX ?? 40))}px`;
-    popover.style.top = `${(point?.pageY ?? 40) + 12}px`;
+    const win = doc.defaultView;
+    const system = point?.target?.closest?.('.notation-system');
+    const bottom = system?.getBoundingClientRect().bottom;
+    const width = doc.documentElement.clientWidth || 0;
+    const left = Math.min(point?.pageX ?? 40, width ? width - 330 : Infinity);
+    popover.style.left = `${Math.max(8, left)}px`;
+    popover.style.top = `${bottom ? bottom + (win?.scrollY ?? 0) + 4 : (point?.pageY ?? 40) + 12}px`;
   }
 
   function close() {
@@ -211,6 +218,9 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
     showCommand(event, partition, measure.id, Number(target.dataset.unit));
   };
   scoreElement.addEventListener('click', onScoreClick);
+  // Dès que la saisie ou la navigation au clavier reprend, la commande s'efface.
+  const onScoreKeydown = (event) => { if (!popover.hidden && event.key !== 'Shift') close(); };
+  scoreElement.addEventListener('keydown', onScoreKeydown);
   const onDocumentClick = (event) => {
     // composedPath : le rendu peut remplacer la cible avant ce gestionnaire.
     const path = typeof event.composedPath === 'function' ? event.composedPath() : [event.target];
@@ -238,6 +248,6 @@ export function createRepriseUi({ getPartition, scoreElement, onChange, onMessag
       popover.hidden = false;
       showForm();
     },
-    destroy() { popover.remove(); doc.removeEventListener('click', onDocumentClick); scoreElement.removeEventListener('click', onScoreClick); },
+    destroy() { popover.remove(); doc.removeEventListener('click', onDocumentClick); scoreElement.removeEventListener('click', onScoreClick); scoreElement.removeEventListener('keydown', onScoreKeydown); },
   };
 }

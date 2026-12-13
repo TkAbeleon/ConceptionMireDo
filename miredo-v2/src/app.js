@@ -589,11 +589,25 @@ elements.score.addEventListener('keydown', (event) => {
   if (event.key === ':' || event.key === '!') {
     event.preventDefault();
     commitUnitCell(cell);
+    const measure = partition.measures[measureIndex];
+    const unitCount = measure?.units.length ?? 0;
+    // À la dernière unité d'une mesure complète, le séparateur ne fait que
+    // passer à la mesure suivante : ajouter une unité fausserait la partition.
+    // Une anacrouse et sa mesure finale complémentaire sont plus courtes.
+    const isShortMeasure = partition.measures[0]?.isPickup === true
+      && (measureIndex === 0 || measureIndex === partition.measures.length - 1);
+    const closesMeasure = unitIndex + 1 >= (isShortMeasure
+      ? unitCount : Math.max(unitCount, Number(measure?.signature?.numerator) || 4));
     let targetMeasure = measureIndex;
     let targetUnit = unitIndex + 1;
     if (targetUnit >= (partition.measures[measureIndex]?.units.length ?? 0)) {
       targetMeasure += 1;
       targetUnit = 0;
+    }
+    if (closesMeasure) {
+      focusCell(editorCells().find((item) => item.dataset.voice === cell.dataset.voice
+        && item.dataset.measure === String(targetMeasure) && item.dataset.unit === '0'));
+      return;
     }
     // Les séparateurs : et ! structurent la mesure commune :
     // une action depuis une voix est propagée à toutes les voix.
