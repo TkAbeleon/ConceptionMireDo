@@ -1,0 +1,126 @@
+# Suivi de portage MireDo v2 → Flutter
+
+Journal tenu au fil du travail, conformément à la consigne
+(`docs/FLUTTER_PORTING_PROGRESS.md`). Branche : `feat/flutter-multiplatform`.
+
+## Phase 1 — Audit (terminée)
+
+- Exploration du dépôt (`miredo-v2/`, `02 - Notation Tonic Sol-fa/`,
+  `04 - Architecture/Format de fichier MireDo/`).
+- Lecture complète des modules du domaine (`pitch.js`, `notation.js`,
+  `model.js`, `timeline.js`, `lyrics-layout.js`, `json-files.js`),
+  lecture partielle documentée de `player.js`, `render.js`, `app.js`.
+- Analyse de `partition-446.mrd` (0.2, voix imbriquées) et comparaison avec
+  `partition-446.mrd.json` / `446_…Raiko.mrd` (0.1) et `partition-446-erreur.mrd`.
+- Tests JavaScript exécutés : **136/136 réussis** (`npm test`, Node v24.23.0).
+- Livrable : `docs/FLUTTER_PORTING_AUDIT.md` (commit `321b75c`).
+
+## Phase 2 — Modèle de données et moteur musical (terminée)
+
+Portage sans dépendance Flutter (purement Dart, testable sans widget) :
+
+- `core/fractions/fraction.dart` : fractions exactes, `rescale` pour le
+  dénominateur commun conservé par unité.
+- `domain/pitch/pitch.dart` : table chromatique, formes ascendantes/rares,
+  octaves (`d1`, `d_1`, `d'`), codes (`-1`/-2/`≤-3`→`+2`), `formatPitch`,
+  références tonales (dièses → bémols).
+- `domain/notation/notation.dart` : parseur complet (`|`, `||`, `:`, `!`,
+  `.`, `,`, `-`, `[ ]`, `(X)` diagnostiqué), répartition implicite,
+  triolet/sextolet, dénominateur commun, `replaceUnitSource`,
+  `replaceUnitSeparator`, `serializeVoiceMeasures`, `automaticTransitions`,
+  `repriseAnchorPositions`.
+- `domain/model/partition.dart` : modèle complet + opérations (mesures, voix,
+  paroles, couplets, anacrouse, modulations, reprises avec `checkAnchor`,
+  `linkSegnos`) + `rebuildPartitionFromNotation` porté ligne à ligne.
+- `domain/timeline/timeline.dart` : `buildTimeline` complet — meta mesures
+  (anacrouse/compensation), notes MIDI (`60 + offset + staffOffset +
+  coordinateFromCode`), segments de reprise (sauts pris une fois), table de
+  tempo séquentielle, répétition par couplets (`coupletPass`).
+- `domain/lyrics/lyrics_layout.dart` : dispositions communes/groupes/
+  partial/independent, sections, inférence.
+- `data/mrd/mrd_codec.dart` : `serialize`/`hydrate` (0.2 + 0.1),
+  normalisation des annotations par famille, `importKeyChanges`,
+  fusion des paroles à sous-positions, `reconstructSource`, conservation des
+  champs inconnus (`extra`).
+- Tests : **58 tests Dart** (`flutter test`) — hauteurs, parseur,
+  chronologie, round-trip sur les fichiers réels, reprises, paroles.
+  **Résultat : 58/58 réussis.**
+
+## Phase 3 — Compatibilité `.mrd` (terminée)
+
+- Round-trips testés : `partition-446.mrd`, `partition-1.mrd` (fichier réel
+  0.2 récent fourni), `nouvelle-partition.mrd` (fichier réel 0.2),
+  `partition-446-v01.mrd` (0.1), `partition-446-erreur.mrd` (diagnostics).
+- Vérifications : ids, voix, mesures, unités, séparateurs, événements (code,
+  kind, label, octave), graphies, paroles (3 couplets de `partition-1`),
+  annotations, layout, `sourceByVoice`.
+
+## Phase 4 — Rendu Flutter (terminée en première version)
+
+- `presentation/score/score_painter.dart` : `CustomPainter` — systèmes avec
+  retours à la ligne (`layout.lineBreaks` ou découpe par unités), colonnes
+  partagées entre voix, séparateurs `:`/`!`, barres de mesure traversant le
+  système, doubles barres, accolade, exposants/indices d'octave, mélismes
+  soulignés, silences, fenêtre d'anacrouse (`unitClipWindow`), paroles par
+  groupes de voix et couplets.
+
+## Phase 5 — Éditeur (première version fonctionnelle)
+
+- `presentation/editor/editor_screen.dart` : ouverture/enregistrement `.mrd`
+  (sélecteur de fichiers), édition des sources Sol-fa par voix +
+  reconstruction, diagnostics affichés, éditeur de paroles par cellule avec
+  navigation clavier (Tab/Maj+Tab, ←/→, ↑/↓), couplets + second passage,
+  infos (titre, référence tonale, signature, anacrouse, mesures).
+- Visualiseur lecture seule (`presentation/viewer/viewer_screen.dart`) :
+  rendu + lecteur, choix du couplet, taille des notes, noms de voix.
+- Restant : ruban complet, palette d'informations supplémentaires,
+  sélection/édition directe dans le rendu (clic sur note), mode notes au
+  clavier unité par unité.
+
+## Phase 6 — Lecteur audio (terminée en première version)
+
+- `services/audio/wav_generator.dart` : synthèse PCM 16 bits depuis la
+  chronologie (timbres et enveloppes calés sur `player.js`), N couplets =
+  N lectures complètes.
+- `services/audio/audio_service.dart` : transport lire/pause/arrêt, volume,
+  voix muettes, vitesse, flux d'état pour l'interface ; mise en cache du
+  rendu tant que la partition ne change pas.
+- Vérifié par les tests de chronologie (positions MIDI, durées, tempo,
+  segments de reprise, répétitions) ; la sortie audio elle-même reste à
+  valider sur appareil réel.
+
+## Phase 7 — Visualiseur portable (terminée en première version)
+
+- `ViewerScreen` : lecture seule, sans outils d'édition, lecteur intégré,
+  choix du couplet, options de taille et de noms de voix (parité avec les
+  réglages du visualiseur JS).
+
+## Phase 8 — Multiplateforme et CI (partiellement vérifiée)
+
+- `flutter analyze` : 0 erreur (infos restantes sans impact).
+- `flutter test` : 58/58.
+- `flutter build web --release` : réussi (vérifié localement).
+- Workflows GitHub Actions ajoutés : AppImage Linux, APK Android, Web ;
+  déclenchement `workflow_dispatch` + push `feat/**` + PR `main` avec filtres
+  de chemins ; artefacts nommés `miredo-linux-appimage`,
+  `miredo-android-apk`, `miredo-web-release` (rétention 14 jours) ;
+  fichiers explicites `MireDo-linux-x86_64.AppImage`,
+  `MireDo-android-release.apk`, `MireDo-web.zip`.
+- Compilations Linux/Android locales impossibles (pas de GTK/SDK Android dans
+  l'environnement) : la vérification réelle se fait dans la CI ; les logs des
+  exécutions doivent être relus après chaque poussée.
+
+## Décisions notables
+
+1. **Audio PCM/WAV + `audioplayers`** plutôt qu'un port direct de Web Audio :
+   portable sur toutes les cibles, aucune logique musicale dans le plugin ;
+   le scheduling temps réel fin (reprise à la position exacte) reste à
+   améliorer si besoin.
+2. **Champs inconnus du `.mrd` conservés** (`extra`) pour un round-trip sans
+   perte, règle absolue du format.
+3. **`sourceByVoice` reste la vérité éditoriale** : l'édition modifie la
+   source puis reconstruit le modèle (`rebuildPartitionFromNotation`).
+4. Comportements fidèles au JS, même quand ils surprennent : mesure vide
+   ajoutée après une anacrouse sérialisée `:d:d||m|` (double barre), ancre de
+   reprise refusée dans la partie masquée par la levée, `emptyMeasureNotation`
+   avec marqueur de début `:`.

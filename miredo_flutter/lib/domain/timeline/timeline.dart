@@ -15,7 +15,6 @@ library;
 
 import 'dart:math' as math;
 
-import '../../core/fractions/fraction.dart';
 import '../model/events.dart';
 import '../model/partition.dart';
 import '../pitch/pitch.dart';

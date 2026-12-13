@@ -11,7 +11,6 @@ import 'dart:math' show Random, max;
 import 'dart:math' show Random, max;
 
 import '../../core/fractions/fraction.dart';
-import '../lyrics/lyrics_layout.dart';
 import '../notation/notation.dart';
 import '../pitch/pitch.dart';
 import 'events.dart';

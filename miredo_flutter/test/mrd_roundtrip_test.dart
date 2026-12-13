@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:miredo_flutter/data/mrd/mrd_codec.dart';
 import 'package:miredo_flutter/domain/model/partition.dart';
-import 'package:miredo_flutter/domain/notation/notation.dart';
 
 Map<String, dynamic> loadJson(String path) =>
     jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;

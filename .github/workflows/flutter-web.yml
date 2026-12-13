@@ -1,0 +1,83 @@
+name: Build Web
+
+# Compile l'application Flutter pour le Web en mode release. Le résultat est
+# un site statique exploitable sur un serveur HTTP classique, sans backend
+# distant : tout le moteur musical (parseur, chronologie, audio PCM) s'exécute
+# dans le navigateur.
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_href:
+        description: 'Chemin de base du site (ex. /ConceptionMireDo/ pour GitHub Pages, / pour un hébergement classique)'
+        required: false
+        default: '/'
+  push:
+    branches:
+      - 'feat/**'
+    paths:
+      - 'miredo_flutter/**'
+      - '.github/workflows/flutter-web.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'miredo_flutter/**'
+      - '.github/workflows/flutter-web.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Flutter Web release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - name: Récupérer les dépendances
+        working-directory: miredo_flutter
+        run: flutter pub get
+
+      - name: Exécuter les tests
+        working-directory: miredo_flutter
+        run: flutter test
+
+      - name: Compiler pour le Web
+        working-directory: miredo_flutter
+        run: |
+          BASE_HREF='${{ github.event.inputs.base_href || '/' }}'
+          flutter build web --release --base-href "$BASE_HREF"
+
+      - name: Vérifier le site généré
+        run: |
+          test -f miredo_flutter/build/web/index.html
+          test -f miredo_flutter/build/web/flutter.js || test -f miredo_flutter/build/web/flutter_bootstrap.js
+          test -d miredo_flutter/build/web/assets
+          ls -la miredo_flutter/build/web
+
+      - name: Archiver le dossier build/web
+        run: |
+          cd miredo_flutter/build/web
+          zip -r ../MireDo-web.zip .
+          cd ..
+          test -f MireDo-web.zip
+          ls -la MireDo-web.zip
+
+      - name: Publier l'artefact Web
+        uses: actions/upload-artifact@v4
+        with:
+          name: miredo-web-release
+          path: miredo_flutter/build/MireDo-web.zip
+          retention-days: 14
+          if-no-files-found: error
