@@ -8,7 +8,8 @@ import '../domain/model/partition.dart';
 
 class MireDoApp extends StatelessWidget {
   final Partition? initialPartition;
-  const MireDoApp({super.key, this.initialPartition});
+  final String? loadError;
+  const MireDoApp({super.key, this.initialPartition, this.loadError});
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +21,7 @@ class MireDoApp extends StatelessWidget {
         useMaterial3: true,
         fontFamily: 'Roboto',
       ),
-      home: EditorScreen(initialPartition: initialPartition),
+      home: EditorScreen(initialPartition: initialPartition, initialError: loadError),
     );
   }
 }

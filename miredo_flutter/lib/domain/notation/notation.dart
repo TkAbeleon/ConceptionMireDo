@@ -10,6 +10,7 @@ library;
 
 import '../../core/fractions/fraction.dart';
 import '../model/events.dart';
+import '../model/partition.dart';
 import '../pitch/pitch.dart';
 
 final RegExp noteRe = RegExp(r"^([drmfslt](?:i|a|e|o)?)((?:'+|_?\d+)?)");
@@ -400,7 +401,7 @@ void compact(
 /// Points d'ancrage de reprise : frontières APRÈS l'événement rythmique.
 /// Un silence final ne porte pas de reprise ; un silence intérieur délimite
 /// bien le début suivant.
-List<String> repriseAnchorPositions(dynamic partition, String measureId, int unitIndex) {
+List<String> repriseAnchorPositions(Partition partition, String measureId, int unitIndex) {
   final measureIndex = partition.measures.indexWhere((item) => item.id == measureId);
   if (measureIndex < 0) return [];
   final measure = partition.measures[measureIndex];
@@ -438,9 +439,9 @@ String noteDisplay(Event event) => traditionalPitch(event);
 
 /// Équivalences de transition calculées pour le rendu (jamais stockées).
 /// Clé : `voiceId:measureId:unitIndex:position` → graphie équivalente.
-Map<String, String> automaticTransitions(dynamic partition) {
+Map<String, String> automaticTransitions(Partition partition) {
   final changes = [
-    for (final item in (partition.annotations as List<Map<String, dynamic>>))
+    for (final item in partition.annotations)
       if (item['type'] == 'modulation')
         {
           ...item,

@@ -7,6 +7,8 @@
 /// mesure et jusqu'à la section suivante.
 library;
 
+import '../model/partition.dart';
+
 const List<String> lyricModes = ['common', 'groups', 'partial', 'independent'];
 const List<String> lyricPositions = ['below', 'between'];
 
@@ -34,8 +36,11 @@ class LyricLayoutResult {
 }
 
 /// Normalise une spécification de disposition (`normalizeLyricSpec`).
-Map<String, dynamic> normalizeLyricSpec(dynamic spec, List<dynamic> voices) {
-  final ids = voices.map((v) => v.id as String).toList();
+/// Typage fort exigé : jamais `dynamic` pour le domaine MireDo (les fermetures
+/// non typées provoquent des erreurs de sous-typage en AOT, voir
+/// `tool/aot_smoke.dart`).
+Map<String, dynamic> normalizeLyricSpec(dynamic spec, List<Voice> voices) {
+  final ids = voices.map((v) => v.id).toList();
   final mode = spec is Map && lyricModes.contains(spec['mode']) ? spec['mode'] as String : 'common';
   final normalized = <String, dynamic>{'mode': mode};
   if (mode == 'common') {
@@ -52,8 +57,8 @@ Map<String, dynamic> normalizeLyricSpec(dynamic spec, List<dynamic> voices) {
 /// Groupes de voix partageant une ligne de paroles (`buildLyricGroups`).
 /// Chaque voix appartient à exactement un groupe ; `after` est la voix sous
 /// laquelle la ligne est écrite.
-List<LyricGroup> buildLyricGroups(List<dynamic> voices, dynamic spec) {
-  final ids = voices.map((v) => v.id as String).toList();
+List<LyricGroup> buildLyricGroups(List<Voice> voices, dynamic spec) {
+  final ids = voices.map((v) => v.id).toList();
   final count = ids.length;
   if (count == 0) return [];
   final normalized = normalizeLyricSpec(spec, voices);
@@ -93,7 +98,7 @@ List<LyricGroup> buildLyricGroups(List<dynamic> voices, dynamic spec) {
   return [LyricGroup(ids, after, after)];
 }
 
-Set<String> _voicesWithText(dynamic partition) {
+Set<String> _voicesWithText(Partition partition) {
   final withText = <String>{};
   for (final couplet in partition.lyrics.couplets) {
     if (couplet.entries.any((entry) => (entry.text ?? '').trim().isNotEmpty)) {
@@ -104,7 +109,7 @@ Set<String> _voicesWithText(dynamic partition) {
 }
 
 /// Disposition déduite pour un fichier sans section déclarée.
-Map<String, dynamic> inferLyricSpec(dynamic partition) {
+Map<String, dynamic> inferLyricSpec(Partition partition) {
   final owners = _voicesWithText(partition)
       .where((id) => partition.voices.any((v) => v.id == id))
       .toList();
@@ -113,9 +118,9 @@ Map<String, dynamic> inferLyricSpec(dynamic partition) {
   return {'mode': 'partial', 'independent': owners};
 }
 
-List<Map<String, dynamic>> lyricLayoutSections(dynamic partition) {
+List<Map<String, dynamic>> lyricLayoutSections(Partition partition) {
   final sections = [
-    for (final item in partition.lyrics.layouts) {...Map<String, dynamic>.from(item as Map)}
+    for (final item in partition.lyrics.layouts) {...item}
   ]..sort((a, b) => (a['from'] as int).compareTo(b['from'] as int));
   if (sections.isEmpty || (sections.first['from'] as int) > 1) {
     sections.insert(0, {'from': 1, ...inferLyricSpec(partition), 'inferred': true});
@@ -123,7 +128,7 @@ List<Map<String, dynamic>> lyricLayoutSections(dynamic partition) {
   return sections;
 }
 
-String _groupOwner(dynamic partition, LyricGroup group, int fromMeasure, int toMeasure) {
+String _groupOwner(Partition partition, LyricGroup group, int fromMeasure, int toMeasure) {
   bool hasText(String voiceId) => partition.lyrics.couplets.any((couplet) =>
       couplet.voice == voiceId &&
       couplet.entries.any((entry) =>
@@ -134,7 +139,7 @@ String _groupOwner(dynamic partition, LyricGroup group, int fromMeasure, int toM
 }
 
 /// Disposition en vigueur à la mesure `measureNumber` (1-based).
-LyricLayoutResult resolveLyricLayout(dynamic partition, int measureNumber) {
+LyricLayoutResult resolveLyricLayout(Partition partition, int measureNumber) {
   final sections = lyricLayoutSections(partition);
   var index = 0;
   for (var i = 0; i < sections.length; i++) {
@@ -152,7 +157,7 @@ LyricLayoutResult resolveLyricLayout(dynamic partition, int measureNumber) {
 }
 
 /// Voix qui porte le texte visible sous `voiceId` à la mesure donnée.
-String lyricOwnerFor(dynamic partition, int measureNumber, String voiceId) {
+String lyricOwnerFor(Partition partition, int measureNumber, String voiceId) {
   final layout = resolveLyricLayout(partition, measureNumber);
   for (final group in layout.groups) {
     if (group.voices.contains(voiceId)) return group.owner;
@@ -160,7 +165,7 @@ String lyricOwnerFor(dynamic partition, int measureNumber, String voiceId) {
   return voiceId;
 }
 
-Map<String, dynamic> setLyricLayout(dynamic partition, int from, dynamic spec) {
+Map<String, dynamic> setLyricLayout(Partition partition, int from, dynamic spec) {
   final start = from < 1 ? 1 : from;
   final normalized = {'from': start, ...normalizeLyricSpec(spec, partition.voices)};
   if (partition.lyrics.layouts.isEmpty && start > 1) {
@@ -174,14 +179,14 @@ Map<String, dynamic> setLyricLayout(dynamic partition, int from, dynamic spec) {
   return normalized;
 }
 
-void removeLyricLayout(dynamic partition, int from) {
+void removeLyricLayout(Partition partition, int from) {
   partition.lyrics.layouts = [
     for (final item in partition.lyrics.layouts) if (item['from'] != from) item
   ];
 }
 
 /// Portage de `normalizeLyricLayouts` (hybridation des fichiers).
-List<Map<String, dynamic>> normalizeLyricLayouts(dynamic source, List<dynamic> voices) {
+List<Map<String, dynamic>> normalizeLyricLayouts(dynamic source, List<Voice> voices) {
   if (source is! List) return [];
   final seen = <int>{};
   final result = <Map<String, dynamic>>[];
@@ -196,7 +201,7 @@ List<Map<String, dynamic>> normalizeLyricLayouts(dynamic source, List<dynamic> v
   return result;
 }
 
-String describeLyricSpec(Map<String, dynamic> spec, List<dynamic> voices) {
+String describeLyricSpec(Map<String, dynamic> spec, List<Voice> voices) {
   if (spec['mode'] == 'common') {
     return spec['position'] == 'between' && voices.length > 1
         ? 'Communes, entre les voix hautes et basses'

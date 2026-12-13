@@ -24,7 +24,8 @@ import '../viewer/viewer_screen.dart';
 
 class EditorScreen extends StatefulWidget {
   final Partition? initialPartition;
-  const EditorScreen({super.key, this.initialPartition});
+  final String? initialError;
+  const EditorScreen({super.key, this.initialPartition, this.initialError});
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
@@ -32,7 +33,14 @@ class EditorScreen extends StatefulWidget {
 
 class _EditorScreenState extends State<EditorScreen> {
   Partition partition = createPartition();
-  final MireDoAudioService audio = MireDoAudioService();
+  MireDoAudioService? _audioInstance;
+  int coupletCount = 1;
+  final Set<String> mutedVoices = {};
+
+  /// Service audio créé paresseusement à la première lecture : le démarrage
+  /// de l'application n'initialise pas le moteur audio (utile aussi bien sur
+  /// appareil que dans les tests de widgets).
+  MireDoAudioService get audio => _audioInstance ??= MireDoAudioService();
   final ScrollController scoreScroll = ScrollController();
   final Map<String, TextEditingController> sourceControllers = {};
   final List<TextEditingController> lyricControllers = [];
@@ -49,9 +57,16 @@ class _EditorScreenState extends State<EditorScreen> {
     super.initState();
     if (widget.initialPartition != null) {
       partition = widget.initialPartition!;
-      statusMessage = 'Partition « ${partition.title} » chargée.';
+      statusMessage = widget.initialError ?? 'Partition « ${partition.title} » chargée.';
+    } else {
+      statusMessage = widget.initialError ?? 'Partition vide.';
     }
     _syncControllers();
+    // Marqueur de démarrage pour les tests de fumée CI (logcat Android,
+    // sortie standard Linux) : la première trame a été construite.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      debugPrint('MireDoReady: ${partition.measures.length} mesures, ${partition.voices.length} voix');
+    });
   }
 
   void _syncControllers() {
@@ -278,31 +293,46 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   Widget _buildPlayerBar() {
+    final theme = Theme.of(context);
     return Container(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: theme.colorScheme.surfaceContainerHighest,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
+      // Wrap : la barre s'enroule sur les écrans étroits (mobile) au lieu de
+      // déborder.
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          IconButton(icon: const Icon(Icons.play_arrow), tooltip: 'Lire', onPressed: () => audio.play(partition)),
+          IconButton(
+              icon: const Icon(Icons.play_arrow),
+              tooltip: 'Lire',
+              onPressed: () {
+                audio.setCoupletCount(coupletCount);
+                audio.play(partition);
+              }),
           IconButton(icon: const Icon(Icons.pause), tooltip: 'Pause', onPressed: audio.pause),
           IconButton(icon: const Icon(Icons.stop), tooltip: 'Arrêter', onPressed: audio.stop),
           const SizedBox(width: 8),
-          Text('Couplets', style: Theme.of(context).textTheme.labelSmall),
+          Text('Couplets', style: theme.textTheme.labelSmall),
           DropdownButton<int>(
-            value: audio.coupletCount.clamp(1, 9),
+            value: coupletCount.clamp(1, 9),
             items: [for (var i = 1; i <= 9; i++) DropdownMenuItem(value: i, child: Text('$i'))],
-            onChanged: (value) => setState(() => audio.setCoupletCount(value ?? 1)),
+            onChanged: (value) => setState(() => coupletCount = value ?? 1),
           ),
           const SizedBox(width: 8),
-          Text('Tempo ×${audio.volume == 0 ? '1.0' : '1.0'}', style: Theme.of(context).textTheme.labelSmall),
-          const Spacer(),
           for (final voice in partition.voices)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: FilterChip(
                 label: Text(voice.name, style: const TextStyle(fontSize: 11)),
-                selected: !audio.mutedVoices.contains(voice.id),
-                onSelected: (_) => setState(() => audio.toggleMutedVoice(voice.id)),
+                selected: !mutedVoices.contains(voice.id),
+                onSelected: (_) => setState(() {
+                  if (!mutedVoices.add(voice.id)) {
+                    mutedVoices.remove(voice.id);
+                  }
+                  audio.toggleMutedVoice(voice.id);
+                }),
               ),
             ),
         ],
@@ -314,19 +344,15 @@ class _EditorScreenState extends State<EditorScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Row(
-          children: [
-            FilledButton.icon(
-              onPressed: _rebuild,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reconstruire la partition'),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'La source Tonic Sol-fa est la vérité éditoriale : `:` unités, `!` groupes, `.`/`,` divisions, `-` prolongations, `[ ]` mélismes.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+        FilledButton.icon(
+          onPressed: _rebuild,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Reconstruire la partition'),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'La source Tonic Sol-fa est la vérité éditoriale : `:` unités, `!` groupes, `.`/`,` divisions, `-` prolongations, `[ ]` mélismes.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
         for (final voice in partition.voices)
@@ -382,7 +408,10 @@ class _EditorScreenState extends State<EditorScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               DropdownButton<int>(
                 value: ids.contains(selectedCouplet) ? selectedCouplet : ids.firstOrNull,
@@ -396,7 +425,6 @@ class _EditorScreenState extends State<EditorScreen> {
                   });
                 },
               ),
-              const SizedBox(width: 12),
               DropdownButton<String>(
                 value: partition.voices.any((v) => v.id == selectedVoiceId)
                     ? selectedVoiceId
@@ -411,7 +439,6 @@ class _EditorScreenState extends State<EditorScreen> {
                   });
                 },
               ),
-              const SizedBox(width: 12),
               SegmentedButton<int>(
                 segments: const [
                   ButtonSegment(value: 1, label: Text('Passage 1')),
@@ -425,7 +452,6 @@ class _EditorScreenState extends State<EditorScreen> {
                   });
                 },
               ),
-              const Spacer(),
               FilledButton.tonal(
                 onPressed: () {
                   setState(() {
@@ -569,7 +595,7 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   void dispose() {
-    audio.dispose();
+    _audioInstance?.dispose();
     scoreScroll.dispose();
     for (final controller in sourceControllers.values) {
       controller.dispose();

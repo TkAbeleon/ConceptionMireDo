@@ -202,7 +202,11 @@ class ScorePainter extends CustomPainter {
               final centerY = systemTop + v * rowHeight + rowHeight / 2 + 2;
               final span = (clip[1] - clip[0]).clamp(0.0001, 1.0);
               for (final key in within) {
-                final event = data!.events[key]!;
+                // Un événement null est un placeholder de mesure fraîche
+                // (cf. createMeasure) : le rendu JS ne dessine rien pour une
+                // cellule sans jeton — idem ici.
+                final event = data!.events[key];
+                if (event == null) continue;
                 final startFraction = Fraction.parse(key).value;
                 final relative = ((startFraction - clip[0]) / span).clamp(0.0, 1.0);
                 final eventX = x + relative * columnWidth * 0.8;

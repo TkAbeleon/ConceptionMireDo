@@ -1,8 +1,13 @@
 name: Build Android APK
 
-# Compile un APK release installable. Sans configuration de signature
-# personnalisée, l'APK est signé avec la clé de debug Flutter (installable
-# sur un appareil, non destiné à la publication Play Store) ; voir
+# Compile un APK release installable puis le teste réellement sur un
+# émulateur Android (KVM) : installation, lancement, capture d'écran et
+# journal logcat. Une compilation réussie n'est pas une preuve de
+# fonctionnement — l'écran blanc de la v1 était une exception AOT à la
+# première trame, invisible dans les logs de compilation.
+#
+# Sans configuration de signature personnalisée, l'APK est signé avec la clé
+# de debug Flutter (installable, non destiné au Play Store) ; voir
 # miredo_flutter/README.md pour la configuration des secrets de signature.
 
 on:
@@ -46,8 +51,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # L'Android SDK est préinstallé sur les runners ubuntu-latest ; on
-      # accepte simplement les licences nécessaires dans l'environnement CI.
       - name: Vérifier l'environnement Android et accepter les licences
         run: |
           flutter doctor -v
@@ -57,9 +60,15 @@ jobs:
         working-directory: miredo_flutter
         run: flutter pub get
 
-      - name: Exécuter les tests
+      - name: Tests du moteur (JIT)
         working-directory: miredo_flutter
         run: flutter test
+
+      - name: Test de fumée AOT (erreurs de sous-typage runtime)
+        working-directory: miredo_flutter
+        run: |
+          dart compile exe tool/aot_smoke.dart -o /tmp/aot_smoke
+          /tmp/aot_smoke
 
       - name: Compiler l'APK release
         working-directory: miredo_flutter
@@ -92,3 +101,88 @@ jobs:
           path: miredo_flutter/build/MireDo-android-release.apk
           retention-days: 14
           if-no-files-found: error
+
+  smoke:
+    name: Test réel sur émulateur Android
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Récupérer l'APK construit
+        uses: actions/download-artifact@v4
+        with:
+          name: miredo-android-apk
+
+      - name: Configurer le JDK (émulateur)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Lancer l'application sur l'émulateur et capturer
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics
+          disable-animations: true
+          script: |
+            set -e
+            adb install -r MireDo-android-release.apk
+            # Capture du lanceur (preuve que l'émulateur est vivant).
+            sleep 5
+            adb exec-out screencap -p > miredo-android-home.png
+            adb logcat -c
+            adb shell am start -n com.miredo.miredo_flutter/.MainActivity
+            # Attendre le marqueur de première trame (jusqu'à 60 s).
+            ready=1
+            for i in $(seq 1 60); do
+              if adb logcat -d | grep -q "MireDoReady"; then ready=0; break; fi
+              sleep 1
+            done
+            sleep 4
+            adb exec-out screencap -p > miredo-android-app.png
+            adb logcat -d > miredo-android-logcat.txt
+            echo "=== logcat flutter ==="
+            grep -E "flutter|MireDo" miredo-android-logcat.txt | tail -30
+            if [ "$ready" -ne 0 ]; then
+              echo "ERREUR : MireDoReady absent du logcat — écran blanc probable."
+              exit 1
+            fi
+            if grep -qE "FATAL EXCEPTION|not a subtype" miredo-android-logcat.txt; then
+              echo "ERREUR : exception fatale détectée."
+              exit 1
+            fi
+
+      - name: Vérifier que la capture n'est pas blanche
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import sys
+          img = Image.open('miredo-android-app.png').convert('L')
+          pixels = list(img.getdata())
+          total = len(pixels)
+          non_white = sum(1 for p in pixels if p < 245)
+          distinct = len(set(pixels))
+          print(f'Pixels non blancs : {100*non_white/total:.1f} %, '
+                f'niveaux de gris distincts : {distinct}')
+          if non_white / total < 0.03 or distinct < 16:
+              print('ERREUR : la capture semble vide/blanche.')
+              sys.exit(1)
+          print('Capture non vide : interface rendue sur Android.')
+          PY
+
+      - name: Publier les preuves d'exécution
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: miredo-android-proof
+          path: |
+            miredo-android-home.png
+            miredo-android-app.png
+            miredo-android-logcat.txt
+          retention-days: 14
+          if-no-files-found: warn

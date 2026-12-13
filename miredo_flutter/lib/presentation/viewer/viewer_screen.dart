@@ -20,7 +20,8 @@ class ViewerScreen extends StatefulWidget {
 }
 
 class _ViewerScreenState extends State<ViewerScreen> {
-  final MireDoAudioService audio = MireDoAudioService();
+  MireDoAudioService? _audioInstance;
+  MireDoAudioService get audio => _audioInstance ??= MireDoAudioService();
   int selectedCouplet = 1;
   bool showNames = true;
   double noteSize = 18;
@@ -121,7 +122,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   @override
   void dispose() {
-    audio.dispose();
+    _audioInstance?.dispose();
     super.dispose();
   }
 }

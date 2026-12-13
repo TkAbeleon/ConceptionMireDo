@@ -1,8 +1,15 @@
 name: Build Linux AppImage
 
-# Construit une véritable AppImage Linux autonome à partir du bundle Flutter.
-# `flutter build linux` produit un bundle ; l'empaquetage AppImage est réalisé
-# avec linuxdeploy + appimagetool (méthode maintenue et documentée).
+# Construit une véritable AppImage Linux autonome :
+# 1. le bundle `flutter build linux --release` ;
+# 2. l'empaquetage avec linuxdeploy + plugins GTK et GStreamer, qui embarque
+#    la fermeture complète des dépendances (GTK 3, GStreamer, pixbuf…),
+#    contrairement à un simple copier-coller du bundle ;
+# 3. un test de fumée réel : l'AppImage est exécutée sous Xvfb (EGL Mesa
+#    logiciel) et une capture d'écran prouve que l'interface s'affiche.
+#
+# Exigence système documentée : OpenGL ES via EGL (libEGL.so.1, fournie par
+# Mesa sur tous les bureaux standards) ; glibc >= 2.39 (ubuntu-24.04).
 
 on:
   workflow_dispatch:
@@ -27,7 +34,7 @@ jobs:
   appimage:
     name: Flutter Linux AppImage
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
@@ -39,23 +46,24 @@ jobs:
           flutter-version: 3.50.3
           cache: true
 
-      - name: Vérifier l'environnement Linux
-        run: |
-          flutter doctor -v
-          uname -m
-
       - name: Récupérer les dépendances
         working-directory: miredo_flutter
         run: flutter pub get
 
-      - name: Exécuter les tests
+      - name: Tests du moteur (JIT)
         working-directory: miredo_flutter
         run: flutter test
 
-      - name: Installer les dépendances de compilation Linux
+      - name: Test de fumée AOT (erreurs de sous-typage runtime)
+        working-directory: miredo_flutter
+        run: |
+          dart compile exe tool/aot_smoke.dart -o /tmp/aot_smoke
+          /tmp/aot_smoke
+
+      - name: Installer la chaîne Linux
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev patchelf
 
       - name: Activer la cible Linux
         run: flutter config --enable-linux-desktop
@@ -69,66 +77,166 @@ jobs:
           test -f miredo_flutter/build/linux/x64/release/bundle/miredo_flutter
           ls -la miredo_flutter/build/linux/x64/release/bundle
 
-      - name: Préparer l'AppDir
+      - name: Préparer l'AppDir (bundle + bibliothèques système)
         run: |
           set -e
+          BUNDLE=miredo_flutter/build/linux/x64/release/bundle
           APPDIR=miredo_flutter/build/MireDo.AppDir
-          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
-          cp -r miredo_flutter/build/linux/x64/release/bundle/* "$APPDIR/usr/bin/"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" \
+                   "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          cp -r "$BUNDLE"/* "$APPDIR/usr/bin/"
+          # Le binaire Flutter a RUNPATH $ORIGIN/../lib : les libs du bundle
+          # doivent donc aussi vivre dans usr/lib, où linuxdeploy déposera la
+          # fermeture des dépendances système.
+          cp "$BUNDLE"/lib/*.so "$APPDIR/usr/lib/"
           cat > "$APPDIR/miredo.desktop" <<'EOF'
           [Desktop Entry]
           Type=Application
           Name=MireDo
           GenericName=Éditeur Tonic Sol-fa
           Comment=Éditeur de partitions Tonic Sol-fa MireDo
-          Exec=AppRun
+          Exec=miredo_flutter
           Icon=miredo
           Categories=Music;Education;
           Terminal=false
           EOF
-          cat > "$APPDIR/AppRun" <<'EOF'
-          #!/bin/bash
-          HERE="$(dirname "$(readlink -f "${0}")")"
-          export LD_LIBRARY_PATH="${HERE}/usr/bin/lib:${LD_LIBRARY_PATH}"
-          exec "${HERE}/usr/bin/miredo_flutter" "$@"
-          EOF
-          chmod +x "$APPDIR/AppRun"
-          # Icône simple (promptoire MireDo) générée localement.
-          python3 - <<'PY'
-          try:
-              from PIL import Image, ImageDraw
-          except ImportError:
-              raise SystemExit(0)
-          img = Image.new('RGB', (256, 256), '#3F51B5')
-          d = ImageDraw.Draw(img)
-          d.rectangle([48, 60, 208, 196], outline='white', width=8)
-          d.text((92, 112), 'Md', fill='white')
-          img.save('miredo_flutter/build/MireDo.AppDir/usr/share/icons/hicolor/256x256/apps/miredo.png')
-          img.save('miredo_flutter/build/MireDo.AppDir/miredo.png')
-          PY
+          # Icône MireDo (portée partition) embarquée en base64 : déterministe,
+          # sans dépendance à Pillow.
+          echo 'iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAYAAABccqhmAAADVklEQVR42u3dTU6EQBCAUTHcC9bs4KDsYM3NmK2JGRMzDXR1vbdVocSej8af2A3zdn4BKX27BCAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAP/XRBj7WyVeNqo3LbgcACAAgAIAAAAIACAAgAIAAAAIA3Kdv9ROL9NtYxNDib6HaAYBHAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAQAEAAAAEABAAEwCUAAQAEABAAQAAAAQAEABAAQAAAAQAEABAAIJTeJbjesU5v3zYuu/nNLwCZXvTv3q+mxWh+AeDChffXxz65EM2fKwS+B1DJ4rviOOaPNb8dQPIX/lN3I/Pn3Q3YAVR+t3D8to8vAIAAuPvffx7z2wUIQJBFUfp85hcBAQCPAES5G/gxXftbcgEABAAQANv/wuc3PwIACAAIACAAgAAAAgAIAL88/ffhn57f/AgAIAAgAITZhpY6r/kRAEAAotyFSp/P/HYdAhBkUVx1HvN75BAA8AhArXcHx2/7+E/zj0EKLpKSf6t+58Izf74Xvh1AxXcLP6bLOb8dQPLdQA0Lz/y5CMANd6OI/5/e/AKA50nz+x4AIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAAgAIACAAAACAALgEoAAAAIACAAgAEDb+lY/sWOdfHXBDgAQAEAAAAEABAAEABAAQAAAAQDa1w3zdroMYAcACAAgAIAAAAIACAAgAIAAAAIACAAgAIAAAAIACAAgAIAAAAIACAAgAIAAAAIACAAgAIAAAAIACAAgAIAAAP/XZ78AxzpZBcmNy24HAAgAIACAAAACAAgAIACAAAACAMTVDfN2ugxgBwAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgAAAAgAIACAAgACAAAACAAgAkMQLDo3Xcg7DXA0AAAAASUVORK5CYII=' | base64 -d > "$APPDIR/miredo.png"
+          cp "$APPDIR/miredo.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/miredo.png"
 
-      - name: Construire l'AppImage
+      - name: Télécharger linuxdeploy et ses plugins (versions épinglées)
         run: |
           set -e
           cd miredo_flutter/build
+          curl -fsSL -o linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          # Plugins GTK 3 et GStreamer : scripts shell des dépôts officiels,
+          # épinglés à un commit pour la reproductibilité.
+          curl -fsSL -o linuxdeploy-plugin-gtk https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/7a3fbc31a9e5075073ff8790f26effbac5f84453/linuxdeploy-plugin-gtk.sh
+          curl -fsSL -o linuxdeploy-plugin-gstreamer https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gstreamer/432af639725bc8b99df12351e86bb2e8a6b3585f/linuxdeploy-plugin-gstreamer.sh
+          chmod +x linuxdeploy linuxdeploy-plugin-gtk linuxdeploy-plugin-gstreamer
+
+      - name: Empaqueter avec linuxdeploy (GTK + GStreamer embarqués)
+        working-directory: miredo_flutter/build
+        env:
+          DEPLOY_GTK_VERSION: '3'
+        run: |
+          set -e
+          PATH="$PWD:$PATH" ./linuxdeploy --appimage-extract-and-run \
+            --appdir MireDo.AppDir \
+            --plugin gtk --plugin gstreamer
+
+      - name: AppRun (hooks GTK/GStreamer + lancement)
+        working-directory: miredo_flutter/build
+        run: |
+          set -e
+          cat > MireDo.AppDir/AppRun <<'EOF'
+          #!/bin/bash
+          # AppRun MireDo : charge les hooks linuxdeploy (GTK, GStreamer) puis
+          # lance l'application Flutter.
+          APPDIR="$(dirname "$(readlink -f "${0}")")"
+          export APPDIR
+          for hook in "$APPDIR"/apprun-hooks/*.sh; do
+            [ -f "$hook" ] && . "$hook"
+          done
+          export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/bin/lib:${LD_LIBRARY_PATH}"
+          exec "${APPDIR}/usr/bin/miredo_flutter" "$@"
+          EOF
+          chmod a+rx MireDo.AppDir/AppRun
+          chmod -R a+rX MireDo.AppDir
+
+      - name: Construire l'AppImage (appimagetool)
+        working-directory: miredo_flutter/build
+        run: |
+          set -e
           curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool
-          # --appimage-extract-and-run évite de dépendre de FUSE dans la CI.
           ./appimagetool --appimage-extract-and-run --no-appstream MireDo.AppDir MireDo-linux-x86_64.AppImage
           test -f MireDo-linux-x86_64.AppImage
 
       - name: Vérifier l'AppImage générée
+        working-directory: miredo_flutter/build
         run: |
-          ls -la miredo_flutter/build/MireDo-linux-x86_64.AppImage
-          file miredo_flutter/build/MireDo-linux-x86_64.AppImage
-          chmod +x miredo_flutter/build/MireDo-linux-x86_64.AppImage
-          # L'AppImage est exécutable et bien signée du format AppImage.
-          head -c 4 miredo_flutter/build/MireDo-linux-x86_64.AppImage | od -c | head -1
+          ls -la MireDo-linux-x86_64.AppImage
+          file MireDo-linux-x86_64.AppImage
+          # Le nombre de bibliothèques embarquées doit être élevé (fermeture
+          # complète des dépendances GTK/GStreamer), pas seulement le bundle.
+          count=$(ls MireDo.AppDir/usr/lib/*.so* | wc -l)
+          echo "Bibliothèques embarquées : $count"
+          test "$count" -gt 50
+
+      - name: Test de fumée — exécution réelle sous Xvfb + capture
+        working-directory: miredo_flutter/build
+        run: |
+          set -e
+          sudo apt-get install -y xvfb imagemagick mesa-utils libegl1 libegl-mesa0 libgles2 libgl1
+          Xvfb :99 -screen 0 1280x800x24 &
+          XVFB_PID=$!
+          sleep 3
+          chmod +x MireDo-linux-x86_64.AppImage
+          DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 \
+            timeout 120 ./MireDo-linux-x86_64.AppImage --appimage-extract-and-run \
+            > miredo-run.log 2>&1 &
+          APP_PID=$!
+          # Attendre le marqueur de première trame (jusqu'à 60 s).
+          ready=1
+          for i in $(seq 1 60); do
+            if grep -q "MireDoReady" miredo-run.log; then ready=0; break; fi
+            sleep 1
+          done
+          sleep 3
+          DISPLAY=:99 import -window root miredo-linux-proof.png
+          sleep 2
+          DISPLAY=:99 import -window root miredo-linux-proof-2.png
+          kill $APP_PID 2>/dev/null || true
+          pkill -f miredo_flutter 2>/dev/null || true
+          kill $XVFB_PID 2>/dev/null || true
+          echo "=== Journal d'exécution (extraits) ==="
+          cat miredo-run.log | head -40
+          if [ "$ready" -ne 0 ]; then
+            echo "ERREUR : marqueur MireDoReady absent — l'application n'a pas démarré."
+            exit 1
+          fi
+          if grep -qE "Unhandled exception|Aborted|not a subtype" miredo-run.log; then
+            echo "ERREUR : exception détectée dans le journal d'exécution."
+            exit 1
+          fi
+
+      - name: Vérifier que la capture n'est pas blanche
+        working-directory: miredo_flutter/build
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import sys
+          img = Image.open('miredo-linux-proof.png').convert('L')
+          pixels = list(img.getdata())
+          total = len(pixels)
+          non_white = sum(1 for p in pixels if p < 245)
+          distinct = len(set(pixels))
+          print(f'Pixels non blancs : {100*non_white/total:.1f} %, '
+                f'niveaux de gris distincts : {distinct}')
+          if non_white / total < 0.03 or distinct < 16:
+              print('ERREUR : la capture semble vide/blanche.')
+              sys.exit(1)
+          print('Capture non vide : interface rendue.')
+          PY
 
       - name: Publier l'artefact AppImage
         uses: actions/upload-artifact@v4
         with:
           name: miredo-linux-appimage
           path: miredo_flutter/build/MireDo-linux-x86_64.AppImage
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publier les preuves d'exécution
+        uses: actions/upload-artifact@v4
+        with:
+          name: miredo-linux-proof
+          path: |
+            miredo_flutter/build/miredo-linux-proof.png
+            miredo_flutter/build/miredo-linux-proof-2.png
+            miredo_flutter/build/miredo-run.log
           retention-days: 14
           if-no-files-found: error
