@@ -122,11 +122,15 @@ jobs:
       - name: Lancer l'application sur l'émulateur et capturer
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          # aosp_atd : image « Android Test Device » conçue pour la CI,
+          # sans interface système lourde — démarrage nettement plus rapide
+          # que l'image par défaut (qui a dépassé le timeout de démarrage).
           api-level: 34
           arch: x86_64
-          target: default
+          target: aosp_atd
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -no-metrics -memory 3072
+          emulator-boot-timeout: 25
           disable-animations: true
           script: |
             set -e
