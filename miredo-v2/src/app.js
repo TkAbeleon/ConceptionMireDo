@@ -632,8 +632,14 @@ elements.score.addEventListener('keydown', (event) => {
 elements.score.addEventListener('blur', (event) => {
   const cell = event.target.closest('[data-edit-unit]');
   if (cell) {
+    // Ne pas reconstruire toute la partition au blur : le blur se produit
+    // précisément pendant le déplacement du focus vers la cellule suivante.
+    // Remplacer score.innerHTML ici détache la cellule cible avant qu'elle
+    // puisse recevoir le focus, ce qui casse Tab / ← / → / ↑ / ↓.
+    // La source a déjà été enregistrée et la partition reconstruite par
+    // commitUnitCell ; le rendu complet sera fait lors d'un vrai changement
+    // de mode ou d'une action structurelle.
     commitUnitCell(cell);
-    renderScore(partition, selection, elements, null, scorePassForRender());
     return;
   }
   const lyricCell = event.target.closest('[data-lyric-unit]');
