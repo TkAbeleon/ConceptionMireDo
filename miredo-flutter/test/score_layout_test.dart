@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:miredo_flutter/mrd/frac.dart';
 import 'package:miredo_flutter/mrd/model.dart';
 import 'package:miredo_flutter/score/score_layout.dart';
 
@@ -30,6 +31,34 @@ void main() {
     expect(voiceAbbreviation('Soprano'), 'S');
     expect(voiceAbbreviation('Voix 1'), 'V1');
     expect(voiceAbbreviation(''), '·');
+  });
+
+  test('la largeur musicale tient compte des marques de transition', () {
+    final voice = UnitVoiceData(
+      tokens: const [
+        RhythmicToken(type: 'note', written: 'd', label: 'd', index: 0),
+        RhythmicToken(type: 'hold', written: '–', index: 1),
+        RhythmicToken(type: 'note', written: 'm', label: 'm', index: 2),
+      ],
+      slots: [
+        RhythmicSlot(
+          tokenIndex: 0,
+          kind: 'note',
+          start: Frac.zero,
+          duration: Frac(1, 2),
+          position: '0/1',
+        ),
+      ],
+    );
+    final plainWidth = noteEm(voice, 0, 1);
+    final markedWidth = noteEm(
+      voice,
+      0,
+      1,
+      transitions: const {'voice:measure:0:0/1': '♯'},
+      transitionPrefix: 'voice:measure:0:',
+    );
+    expect(markedWidth, greaterThan(plainWidth));
   });
 
   test('buildScoreSystems produit des systèmes cohérents', () {

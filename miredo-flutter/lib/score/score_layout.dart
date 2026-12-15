@@ -6,6 +6,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:collection/collection.dart';
 import 'package:flutter/painting.dart';
 
 import '../mrd/model.dart';
@@ -24,8 +25,6 @@ const double kBraceEm = 1.25;
 const double kBarEm = 0.95;
 const double kSepEm = 0.95;
 const double kLyricScale = 0.78;
-const double kMarkScale = 0.65;
-const double kTransitionEm = 0.6;
 const double kMinUnitEm = 2.2;
 
 /// Largeur (em) minimale d'une unité en mode rendu.
@@ -265,18 +264,34 @@ bool hasLyrics(
 double _lyricEm(String text) => text.isEmpty ? 0 : textEm(text, kLyricScale) + 0.8;
 
 /// Largeur (em) des événements musicaux d'une unité pour une voix.
-double noteEm(UnitVoiceData? voiceData, double clipStart, double clipEnd) {
+double noteEm(
+  UnitVoiceData? voiceData,
+  double clipStart,
+  double clipEnd, {
+  Map<String, String> transitions = const {},
+  String transitionPrefix = '',
+}) {
   final tokens = visibleUnitTokens(voiceData, clipStart, clipEnd);
   if (tokens.isEmpty) return 0;
   var sum = 0.0;
   for (final token in tokens) {
     if (token.type == 'note') {
-      sum += math.max(0.9, textEm(noteDisplayForToken(token))) + 0.15;
+      final slot = voiceData?.slots
+          .where((slot) => slot.tokenIndex == token.index)
+          .firstOrNull;
+      final transition = slot == null
+          ? null
+          : transitions['$transitionPrefix${slot.position}'];
+      sum += math.max(0.9, textEm(noteDisplayForToken(token))) +
+          (transition == null ? 0 : textEm(transition, 0.68)) +
+          0.2;
     } else {
-      sum += token.type == 'hold' ? 0.75 : 0.4;
+      sum += token.type == 'hold'
+          ? textEm('–') + 0.12
+          : textEm(token.written, 0.9) + 0.12;
     }
   }
-  return sum + 0.8;
+  return sum + 0.9;
 }
 
 /// Graphie affichée d'un token de note (label + octave typographique).
@@ -420,18 +435,17 @@ double unitContentEm(
     final voice = partition.voices[voiceIndex];
     var extra = 0.0;
     final prefix = '${voice.id}:${measure.id}:$unitIndex:';
-    for (final key in context.transitions.keys) {
-      if (key.startsWith(prefix)) {
-        extra += kTransitionEm;
-        break;
-      }
-    }
     if (voiceIndex == 0 && unitMarks.isNotEmpty) {
       extra += unitMarks.fold<double>(
-          0, (sum, item) => sum + textEm(repriseText(item), kMarkScale) + 0.7);
+          0, (sum, item) => sum + textEm(repriseText(item), 0.72) + 0.6);
     }
     final base = noteEm(
-        measure.units[unitIndex].voices[voice.id], clipStart, clipEnd);
+      measure.units[unitIndex].voices[voice.id],
+      clipStart,
+      clipEnd,
+      transitions: context.transitions,
+      transitionPrefix: prefix,
+    );
     if (base > 0) {
       notes = math.max(notes, base + extra);
     } else {

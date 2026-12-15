@@ -205,9 +205,13 @@ class _ScoreSystemCard extends StatelessWidget {
             ),
           ),
           // Grille.
-          SizedBox(
-            height: totalHeight,
-            child: Stack(
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: math.max(x, constraints.maxWidth),
+                height: totalHeight,
+                child: Stack(
               clipBehavior: Clip.none,
               children: [
                 // Rangées.
@@ -249,6 +253,8 @@ class _ScoreSystemCard extends StatelessWidget {
                     ),
                   ),
               ],
+                ),
+              ),
             ),
           ),
         ],
@@ -565,39 +571,53 @@ class _RepriseCell extends StatelessWidget {
     final marks = cell.marks ?? const <AnnotationMark>[];
     if (marks.isEmpty) return const SizedBox.shrink();
     final issueIds = cell.issueIds ?? const <String>{};
+    final placements = <({AnnotationMark mark, double left})>[];
+    var previousRight = 0.0;
+    for (final mark in marks) {
+      final markWidth = _repriseMarkWidth(mark, fontSize);
+      var left = (mark.fractionOffset * width - 1)
+          .clamp(0.0, math.max(0.0, width - markWidth))
+          .toDouble();
+      if (left < previousRight + 2) left = previousRight + 2;
+      previousRight = left + markWidth;
+      placements.add((mark: mark, left: left));
+    }
     return SizedBox(
       width: width,
       height: fontSize * 1.5,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final mark in marks)
-            _RepriseMarkWidget(mark: mark, width: width, fontSize: fontSize, hasIssue: issueIds.contains(mark.id)),
+          for (final placement in placements)
+            _RepriseMarkWidget(
+              mark: placement.mark,
+              fontSize: fontSize,
+              left: placement.left,
+              hasIssue: issueIds.contains(placement.mark.id),
+            ),
         ],
       ),
     );
   }
 }
 
+double _repriseMarkWidth(AnnotationMark mark, double fontSize) =>
+    textEm(mark.plain, 0.72) * fontSize + fontSize * 0.4 + 2;
+
 class _RepriseMarkWidget extends StatelessWidget {
   final AnnotationMark mark;
-  final double width;
   final double fontSize;
+  final double left;
   final bool hasIssue;
   const _RepriseMarkWidget({
     required this.mark,
-    required this.width,
     required this.fontSize,
+    required this.left,
     required this.hasIssue,
   });
 
   @override
   Widget build(BuildContext context) {
-    final markWidth = textEm(mark.plain, 1) * fontSize * 0.72 + fontSize * 0.4;
-    var left = mark.fractionOffset * width - 1;
-    // Comme `is-before` : si le texte dépasserait, il passe à gauche de l'ancre.
-    if (left + markWidth > width) left = width - markWidth;
-    if (left < 0) left = 0;
     final color = hasIssue ? kDanger : kAccent;
     return Positioned(
       left: left,

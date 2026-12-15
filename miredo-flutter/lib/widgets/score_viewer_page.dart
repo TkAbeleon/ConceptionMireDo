@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../audio/miredo_player.dart';
 import '../mrd/model.dart';
 import '../mrd/notation.dart';
+import '../score/score_layout.dart';
 import '../score/score_view.dart';
 import 'rhythmic_generator_page.dart';
 
@@ -141,6 +142,23 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
                 TextButton(onPressed: _player.reset, child: const Text('Réessayer')),
               ],
             ),
+          if (partition != null)
+            _TransportBar(
+              player: _player,
+              partition: partition,
+              showNames: _showNames,
+              onToggleNames: () => setState(() => _showNames = !_showNames),
+              coupletIds: _coupletIds,
+              selectedCouplet: _selectedCouplet,
+              onSelectCouplet: (v) => setState(() => _selectedCouplet = v),
+              lyricPass: _lyricPass,
+              hasSecondPass: _hasSecondPass,
+              onSelectPass: (v) => setState(() => _lyricPass = v),
+              noteSize: _noteSize,
+              onNoteSizeChanged: (v) => setState(() => _noteSize = v),
+              lyricSize: _lyricSize,
+              onLyricSizeChanged: (v) => setState(() => _lyricSize = v),
+            ),
           Expanded(
             child: partition == null
                 ? _EmptyState(onOpen: _openFile)
@@ -153,23 +171,6 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
                     noteSize: _noteSize,
                     lyricSize: _lyricSize,
                   ),
-          ),
-          if (partition != null) _TransportBar(player: _player),
-          if (partition != null) _SettingsPanel(
-            player: _player,
-            partition: partition,
-            showNames: _showNames,
-            onToggleNames: () => setState(() => _showNames = !_showNames),
-            coupletIds: _coupletIds,
-            selectedCouplet: _selectedCouplet,
-            onSelectCouplet: (v) => setState(() => _selectedCouplet = v),
-            lyricPass: _lyricPass,
-            hasSecondPass: _hasSecondPass,
-            onSelectPass: (v) => setState(() => _lyricPass = v),
-            noteSize: _noteSize,
-            onNoteSizeChanged: (v) => setState(() => _noteSize = v),
-            lyricSize: _lyricSize,
-            onLyricSizeChanged: (v) => setState(() => _lyricSize = v),
           ),
         ],
       ),
@@ -214,96 +215,6 @@ class _EmptyState extends StatelessWidget {
 
 class _TransportBar extends StatelessWidget {
   final MireDoPlayer player;
-  const _TransportBar({required this.player});
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: player,
-      builder: (context, _) {
-        final state = player.state;
-        final totalSeconds = player.totalSeconds;
-        return Material(
-          color: kCard,
-          elevation: 8,
-          child: SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      IconButton.filledTonal(
-                        tooltip: state.playing ? 'Pause' : 'Lecture',
-                        icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
-                        onPressed: state.hasNotes
-                            ? () async {
-                                if (state.playing) {
-                                  await player.pause();
-                                } else {
-                                  await player.play();
-                                }
-                              }
-                            : null,
-                      ),
-                      IconButton(
-                        tooltip: 'Arrêter',
-                        icon: const Icon(Icons.stop),
-                        onPressed: state.hasNotes ? () => player.stop() : null,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _positionLabel(state),
-                        style: const TextStyle(fontSize: 12, color: kInkSoft),
-                      ),
-                      Expanded(
-                        child: Slider(
-                          value: state.progress.clamp(0.0, 1.0),
-                          onChanged: state.hasNotes && totalSeconds > 0
-                              ? (v) => player.previewSeek(v * state.totalBeats)
-                              : null,
-                          onChangeEnd: state.hasNotes && totalSeconds > 0
-                              ? (v) => player.seekToBeat(v * state.totalBeats)
-                              : null,
-                        ),
-                      ),
-                      Text(
-                        _format(totalSeconds),
-                        style: const TextStyle(fontSize: 12, color: kInkSoft),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  String _format(double seconds) {
-    final s = seconds.round();
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
-
-  String _positionLabel(MireDoPlayerState state) {
-    final parts = <String>[];
-    if (state.measureIndex != null) {
-      parts.add('Mesure ${state.measureIndex! + 1}');
-    }
-    if (state.unitNumber != null) parts.add('Unité ${state.unitNumber}');
-    if (state.passNumber > 1) parts.add('Passage ${state.passNumber}');
-    return parts.join(' · ');
-  }
-}
-
-// ---- Panneau de réglages ----------------------------------------------------------
-
-class _SettingsPanel extends StatelessWidget {
-  final MireDoPlayer player;
   final Partition partition;
   final bool showNames;
   final VoidCallback onToggleNames;
@@ -318,7 +229,7 @@ class _SettingsPanel extends StatelessWidget {
   final double lyricSize;
   final ValueChanged<double> onLyricSizeChanged;
 
-  const _SettingsPanel({
+  const _TransportBar({
     required this.player,
     required this.partition,
     required this.showNames,
@@ -341,223 +252,292 @@ class _SettingsPanel extends StatelessWidget {
       animation: player,
       builder: (context, _) {
         final state = player.state;
+        final totalSeconds = player.totalSeconds;
+        final compact = MediaQuery.sizeOf(context).width < 780;
+        final playButton = IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: state.playing ? 'Pause' : 'Lecture',
+          icon: Icon(state.playing ? Icons.pause : Icons.play_arrow),
+          onPressed: state.hasNotes
+              ? () async {
+                  if (state.playing) {
+                    await player.pause();
+                  } else {
+                    await player.play();
+                  }
+                }
+              : null,
+        );
+        final stopButton = IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Arrêter',
+          icon: const Icon(Icons.stop),
+          onPressed: state.hasNotes ? () => player.stop() : null,
+        );
+        Widget progressSlider() => Slider(
+              value: state.progress.clamp(0.0, 1.0),
+              onChanged: state.hasNotes && totalSeconds > 0
+                  ? (v) => player.previewSeek(v * state.totalBeats)
+                  : null,
+              onChangeEnd: state.hasNotes && totalSeconds > 0
+                  ? (v) => player.seekToBeat(v * state.totalBeats)
+                  : null,
+              activeColor: kAccent,
+            );
+        Widget volumeSlider(double width) => SizedBox(
+              width: width,
+              child: Slider(
+                value: state.volume,
+                onChanged: player.setVolume,
+                activeColor: kAccent,
+                semanticFormatterCallback: (value) => '${(value * 100).round()}%',
+              ),
+            );
+        Widget tempoSlider(double width) => SizedBox(
+              width: width,
+              child: Slider(
+                value: state.bpm.clamp(30, 208),
+                min: 30,
+                max: 208,
+                onChanged: player.setBpm,
+                activeColor: kAccent,
+                semanticFormatterCallback: (value) => '${value.round()} BPM',
+              ),
+            );
+        final resetTempoButton = IconButton(
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Tempo de la partition',
+          icon: const Icon(Icons.restart_alt, size: 17),
+          onPressed: player.resetBpm,
+        );
+        final selectedCoupletValue = selectedCouplet?.toString() ?? 'all';
+        final secondaryControls = SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              const Tooltip(
+                message: 'Instrument',
+                child: Icon(Icons.piano, size: 17, color: kInkSoft),
+              ),
+              DropdownButton<String>(
+                value: player.instrumentId,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: [
+                  for (final instrument in kAvailableInstruments)
+                    DropdownMenuItem(
+                      value: instrument.id,
+                      child: Text(instrument.name, style: const TextStyle(fontSize: 12)),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) player.setInstrument(value);
+                },
+              ),
+              const SizedBox(width: 8),
+              const Tooltip(
+                message: 'Taille des notes',
+                child: Icon(Icons.text_fields, size: 17, color: kInkSoft),
+              ),
+              SizedBox(
+                width: 92,
+                child: Slider(
+                  value: noteSize,
+                  min: 10,
+                  max: 36,
+                  onChanged: onNoteSizeChanged,
+                  activeColor: kAccent,
+                  semanticFormatterCallback: (value) => 'Notes ${value.round()}',
+                ),
+              ),
+              Text('${noteSize.round()}', style: const TextStyle(fontSize: 10, color: kInkSoft)),
+              const SizedBox(width: 8),
+              const Tooltip(
+                message: 'Taille des paroles',
+                child: Icon(Icons.textsms_outlined, size: 17, color: kInkSoft),
+              ),
+              SizedBox(
+                width: 92,
+                child: Slider(
+                  value: lyricSize,
+                  min: 8,
+                  max: 30,
+                  onChanged: onLyricSizeChanged,
+                  activeColor: kAccent,
+                  semanticFormatterCallback: (value) => 'Paroles ${value.round()}',
+                ),
+              ),
+              Text('${lyricSize.round()}', style: const TextStyle(fontSize: 10, color: kInkSoft)),
+              const SizedBox(width: 8),
+              for (final voice in partition.voices)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: FilterChip(
+                    tooltip: voice.name,
+                    visualDensity: VisualDensity.compact,
+                    label: Text(voiceAbbreviation(voice.name)),
+                    selected: !state.mutedVoices.contains(voice.id),
+                    onSelected: (active) => player.setVoiceMuted(voice.id, !active),
+                    selectedColor: kAccentSoft,
+                    checkmarkColor: kAccent,
+                    labelStyle: const TextStyle(fontSize: 11, color: kInk),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              const Tooltip(
+                message: 'Couplet affiché',
+                child: Icon(Icons.format_list_numbered, size: 17, color: kInkSoft),
+              ),
+              DropdownButton<String>(
+                value: selectedCoupletValue,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: [
+                  const DropdownMenuItem(value: 'all', child: Text('Tous')),
+                  for (final id in coupletIds)
+                    DropdownMenuItem(value: '$id', child: Text('$id')),
+                ],
+                onChanged: (value) => onSelectCouplet(
+                  value == null || value == 'all' ? null : int.tryParse(value),
+                ),
+              ),
+              if (hasSecondPass) ...[
+                const SizedBox(width: 8),
+                const Tooltip(
+                  message: 'Passage des paroles',
+                  child: Icon(Icons.repeat, size: 17, color: kInkSoft),
+                ),
+                DropdownButton<int>(
+                  value: lyricPass,
+                  isDense: true,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('1ʳᵉ')),
+                    DropdownMenuItem(value: 2, child: Text('2ᵉ')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) onSelectPass(value);
+                  },
+                ),
+              ],
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Afficher les noms complets des voix',
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  isSelected: showNames,
+                  tooltip: 'Afficher les noms des voix',
+                  icon: const Icon(Icons.badge_outlined, size: 18),
+                  onPressed: onToggleNames,
+                ),
+              ),
+            ],
+          ),
+        );
+        final currentTime = _format(totalSeconds * state.progress);
+        final duration = _format(totalSeconds);
         return Material(
           color: kCard,
           child: SafeArea(
             top: false,
-            child: ExpansionTile(
-              initiallyExpanded: true,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-              title: const Text('Réglages de lecture', style: TextStyle(fontSize: 14)),
-              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              children: [
-                // Tempo.
-                Row(
-                  children: [
-                    const Icon(Icons.speed, size: 18, color: kInkSoft),
-                    const SizedBox(width: 8),
-                    const Text('Tempo', style: TextStyle(fontSize: 13)),
-                    Expanded(
-                      child: Slider(
-                        value: state.bpm.clamp(30, 208),
-                        min: 30,
-                        max: 208,
-                        divisions: 178,
-                        label: '${state.bpm.round()}',
-                        onChanged: (v) => player.setBpm(v),
-                      ),
-                    ),
-                    SizedBox(
-                      width: 44,
-                      child: Text('${state.bpm.round()}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13)),
-                    ),
-                    IconButton(
-                      tooltip: 'Tempo de la partition',
-                      icon: const Icon(Icons.restart_alt, size: 18),
-                      onPressed: player.resetBpm,
-                    ),
-                  ],
-                ),
-                // Volume global.
-                Row(
-                  children: [
-                    const Icon(Icons.volume_up, size: 18, color: kInkSoft),
-                    const SizedBox(width: 8),
-                    const Text('Volume', style: TextStyle(fontSize: 13)),
-                    Expanded(
-                      child: Slider(
-                        value: state.volume,
-                        onChanged: player.setVolume,
-                      ),
-                    ),
-                  ],
-                ),
-                // Instrument.
-                Row(
-                  children: [
-                    const Icon(Icons.piano, size: 18, color: kInkSoft),
-                    const SizedBox(width: 8),
-                    const Text('Instrument', style: TextStyle(fontSize: 13)),
-                    const SizedBox(width: 8),
-                    DropdownButton<String>(
-                      value: player.instrumentId,
-                      isDense: true,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final inst in kAvailableInstruments)
-                          DropdownMenuItem(
-                            value: inst.id,
-                            child: Text(inst.name, style: const TextStyle(fontSize: 13)),
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 12, 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (compact) ...[
+                    Row(children: [
+                          playButton,
+                          stopButton,
+                          Expanded(
+                            child: Text(
+                              _positionLabel(state).isEmpty ? 'Prêt' : _positionLabel(state),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, color: kInkSoft),
+                            ),
                           ),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) player.setInstrument(v);
-                      },
-                    ),
-                  ],
-                ),
-                // Taille des notes.
-                Row(
-                  children: [
-                    const Icon(Icons.text_fields, size: 18, color: kInkSoft),
-                    const SizedBox(width: 8),
-                    const Text('Notes', style: TextStyle(fontSize: 13)),
-                    Expanded(
-                      child: Slider(
-                        value: noteSize,
-                        min: 10,
-                        max: 36,
-                        divisions: 26,
-                        label: '${noteSize.round()}',
-                        onChanged: onNoteSizeChanged,
+                          Text('$currentTime / $duration',
+                              style: const TextStyle(fontSize: 10, color: kInkSoft)),
+                    ]),
+                    Row(children: [
+                          Expanded(child: progressSlider()),
+                          const Tooltip(
+                            message: 'Volume',
+                            child: Icon(Icons.volume_up, size: 17, color: kInkSoft),
+                          ),
+                          volumeSlider(64),
+                          const Tooltip(
+                            message: 'Tempo en battements par minute',
+                            child: Icon(Icons.speed, size: 17, color: kInkSoft),
+                          ),
+                          SizedBox(
+                            width: 30,
+                            child: Text('${state.bpm.round()}',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 10, color: kInkSoft)),
+                          ),
+                          tempoSlider(60),
+                          resetTempoButton,
+                    ]),
+                  ] else
+                    Row(
+                      children: [
+                      playButton,
+                      stopButton,
+                      SizedBox(
+                        width: 150,
+                        child: Text(_positionLabel(state),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: kInkSoft)),
                       ),
-                    ),
-                    SizedBox(
-                      width: 40,
-                      child: Text('${noteSize.round()}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13)),
-                    ),
-                  ],
-                ),
-                // Taille des paroles.
-                Row(
-                  children: [
-                    const Icon(Icons.music_note, size: 18, color: kInkSoft),
-                    const SizedBox(width: 8),
-                    const Text('Paroles', style: TextStyle(fontSize: 13)),
-                    Expanded(
-                      child: Slider(
-                        value: lyricSize,
-                        min: 8,
-                        max: 30,
-                        divisions: 22,
-                        label: '${lyricSize.round()}',
-                        onChanged: onLyricSizeChanged,
-                      ),
-                    ),
-                    SizedBox(
-                      width: 40,
-                      child: Text('${lyricSize.round()}',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13)),
-                    ),
-                  ],
-                ),
-                // Voix : muet uniquement.
-                const Divider(height: 16),
-                for (final voice in partition.voices)
-                  _VoiceRow(
-                    voice: voice,
-                    player: player,
-                    state: state,
-                  ),
-                const Divider(height: 16),
-                // Couplet + passage de paroles.
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text('Couplet', style: TextStyle(fontSize: 13)),
-                    ChoiceChip(
-                      label: const Text('Tous'),
-                      selected: selectedCouplet == null,
-                      onSelected: (_) => onSelectCouplet(null),
-                    ),
-                    for (final id in coupletIds)
-                      ChoiceChip(
-                        label: Text('$id'),
-                        selected: selectedCouplet == id,
-                        onSelected: (_) => onSelectCouplet(id),
-                      ),
-                    if (hasSecondPass) ...[
+                      Expanded(child: progressSlider()),
+                      Text('$currentTime / $duration',
+                          style: const TextStyle(fontSize: 11, color: kInkSoft)),
                       const SizedBox(width: 8),
-                      const Text('Paroles', style: TextStyle(fontSize: 13)),
-                      ChoiceChip(
-                        label: const Text('1ʳᵉ'),
-                        selected: lyricPass == 1,
-                        onSelected: (_) => onSelectPass(1),
+                      const Tooltip(
+                        message: 'Volume',
+                        child: Icon(Icons.volume_up, size: 17, color: kInkSoft),
                       ),
-                      ChoiceChip(
-                        label: const Text('2ᵉ'),
-                        selected: lyricPass == 2,
-                        onSelected: (_) => onSelectPass(2),
+                      volumeSlider(88),
+                      const Tooltip(
+                        message: 'Tempo en battements par minute',
+                        child: Icon(Icons.speed, size: 17, color: kInkSoft),
                       ),
-                    ],
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: const Text('Noms des voix'),
-                      selected: showNames,
-                      onSelected: (_) => onToggleNames(),
+                      SizedBox(
+                        width: 34,
+                        child: Text('${state.bpm.round()}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 11, color: kInkSoft)),
+                      ),
+                      tempoSlider(92),
+                      resetTempoButton,
+                      ],
                     ),
-                  ],
-                ),
-              ],
+                  SizedBox(height: 36, child: secondaryControls),
+                ],
+              ),
             ),
           ),
         );
       },
     );
   }
-}
 
-class _VoiceRow extends StatelessWidget {
-  final MrdVoice voice;
-  final MireDoPlayer player;
-  final MireDoPlayerState state;
-  const _VoiceRow({required this.voice, required this.player, required this.state});
+  String _format(double seconds) {
+    final s = seconds.round();
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final muted = state.mutedVoices.contains(voice.id);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              voice.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                color: muted ? kInkSoft : kInk,
-                decoration: muted ? TextDecoration.lineThrough : null,
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: muted ? 'Réactiver la voix' : 'Couper la voix',
-            icon: Icon(muted ? Icons.volume_off : Icons.volume_up,
-                size: 18, color: muted ? kInkSoft : kAccent),
-            onPressed: () => player.setVoiceMuted(voice.id, !muted),
-          ),
-        ],
-      ),
-    );
+  String _positionLabel(MireDoPlayerState state) {
+    final parts = <String>[];
+    if (state.measureIndex != null) {
+      parts.add('Mesure ${state.measureIndex! + 1}');
+    }
+    if (state.unitNumber != null) parts.add('Unité ${state.unitNumber}');
+    if (state.passNumber > 1) parts.add('Passage ${state.passNumber}');
+    return parts.join(' · ');
   }
 }

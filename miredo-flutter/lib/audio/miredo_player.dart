@@ -53,7 +53,7 @@ class VoiceChannel {
   late final Bus bus;
   double _volume = 1.0;
   bool _muted = false;
-  final List<({SoundFontVoice voice, Duration start})> _scheduled = [];
+  final List<({SoundFontVoice voice, Duration start, Duration end})> _scheduled = [];
 
   VoiceChannel({required this.voiceId, required this.index, required SoundFontFile soundFont, required Preset preset}) {
     player = SoundFontPlayer(soundFont: soundFont);
@@ -87,8 +87,12 @@ class VoiceChannel {
     }
   }
 
-  void track(SoundFontVoice voice, Duration start) {
-    _scheduled.add((voice: voice, start: start));
+  void track(SoundFontVoice voice, Duration start, Duration end) {
+    _scheduled.add((voice: voice, start: start, end: end));
+  }
+
+  void pruneFinished(Duration now) {
+    _scheduled.removeWhere((entry) => entry.end <= now);
   }
 
   /// Relâche toutes les notes schedulées/sonnant de cette voix.
@@ -179,6 +183,7 @@ class MireDoPlayer extends ChangeNotifier {
   Timer? _uiTicker;
   bool _engineReady = false;
   bool _loading = false;
+  int _playbackGeneration = 0;
 
   bool _playing = false;
   bool _ended = false;
@@ -308,6 +313,10 @@ class MireDoPlayer extends ChangeNotifier {
   /// audio : sur le Web, SoLoud exige un geste utilisateur — l'initialisation
   /// a lieu dans [play] (ou [ensureEngine] appelé depuis un geste).
   Future<void> loadPartition(Partition partition) async {
+    _playbackGeneration++;
+    _scheduler?.cancel();
+    _scheduler = null;
+    await _silenceAllChannels();
     _partition = partition;
     _bpm = 0;
     // Libère les canaux de voix absents de la nouvelle partition.
@@ -353,6 +362,8 @@ class MireDoPlayer extends ChangeNotifier {
     _tempoScale = _bpm / timeline.initialTempo;
     if (_playing) return true;
 
+    _playbackGeneration++;
+
     final resumeBeat = currentBeat();
     final originBeat = resumeBeat >= timeline.totalBeats - 1e-9 ? 0.0 : resumeBeat;
     _originScoreSeconds = timeline.secondsAtBeat(originBeat);
@@ -377,6 +388,7 @@ class MireDoPlayer extends ChangeNotifier {
 
   Future<void> pause() async {
     if (!_playing) return;
+    _playbackGeneration++;
     _pausedBeat = currentBeat();
     _playing = false;
     _scheduler?.cancel();
@@ -386,6 +398,7 @@ class MireDoPlayer extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _playbackGeneration++;
     final wasPlaying = _playing;
     _pausedBeat = 0;
     _previewBeat = null;
@@ -481,6 +494,9 @@ class MireDoPlayer extends ChangeNotifier {
     final timeline = _timeline;
     if (!_playing || timeline == null || !_engineReady) return;
     final now = _engineNow;
+    for (final channel in _channels.values) {
+      channel.pruneFinished(now);
+    }
     final ahead = now + Duration(microseconds: (_scheduleAheadSeconds * 1e6).round());
     while (_nextNoteIndex < timeline.notes.length) {
       final note = timeline.notes[_nextNoteIndex];
@@ -489,7 +505,7 @@ class MireDoPlayer extends ChangeNotifier {
       final channel = _channelFor(note.voiceId);
       _nextNoteIndex++;
       if (channel == null || channel.muted) continue;
-      _scheduleNote(note, channel, startEngine, now);
+      _scheduleNote(note, channel, startEngine, now, _playbackGeneration);
     }
     if (_nextNoteIndex >= timeline.notes.length &&
         now >= _beatToEngine(timeline.totalBeats) + const Duration(milliseconds: 60)) {
@@ -497,7 +513,13 @@ class MireDoPlayer extends ChangeNotifier {
     }
   }
 
-  void _scheduleNote(TimelineNote note, VoiceChannel channel, Duration startEngine, Duration now) {
+  void _scheduleNote(
+    TimelineNote note,
+    VoiceChannel channel,
+    Duration startEngine,
+    Duration now,
+    int generation,
+  ) {
     final timeline = _timeline;
     if (timeline == null) return;
     final rawEnd = _beatToEngine(note.startBeats + note.durationBeats);
@@ -520,7 +542,17 @@ class MireDoPlayer extends ChangeNotifier {
           duration: Duration(microseconds: durationMicros),
         )
         .then((v) {
-      if (v.handles.isNotEmpty) channel.track(v, at);
+      if (v.handles.isNotEmpty) {
+        if (generation != _playbackGeneration || !_playing) {
+          for (final handle in v.handles) {
+            if (SoLoud.instance.getIsValidVoiceHandle(handle)) {
+              SoLoud.instance.stopScheduled(handle, SoLoud.instance.getEngineTime());
+            }
+          }
+        } else {
+          channel.track(v, at, rawEnd);
+        }
+      }
       return v;
     }).catchError((Object e) {
       debugPrint('noteOn failed: $e');
@@ -599,6 +631,7 @@ class MireDoPlayer extends ChangeNotifier {
   bool isVoiceMuted(String voiceId) => _mutedVoices.contains(voiceId);
 
   void reset() {
+    _playbackGeneration++;
     _partition = null;
     _timeline = null;
     _pausedBeat = 0;
@@ -694,6 +727,7 @@ class MireDoPlayer extends ChangeNotifier {
 
   @override
   Future<void> dispose() async {
+    _playbackGeneration++;
     _scheduler?.cancel();
     _uiTicker?.cancel();
     await _silenceAllChannels();
