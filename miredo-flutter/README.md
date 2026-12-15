@@ -51,3 +51,31 @@ flutter run -d chrome      # web
 flutter run -d linux       # linux
 flutter run                 # android (appareil/émulateur)
 ```
+
+## Lecteur de partitions (.mrd)
+
+L'application ouvre les partitions MireDo `.mrd` en lecture seule et les
+rejoue en temps réel :
+
+```
+.mrd → hydrate/notation (lib/mrd) → buildTimeline (lib/mrd/timeline.dart)
+    → événements note on/off → SoundFontPlayer (soundfont_kit)
+    → bus de mixage par voix → sortie audio (flutter_soloud)
+```
+
+- `lib/mrd/` : port Dart du domaine MireDo v2 (`model.js`, `notation.js`,
+  `pitch.js`, `timeline.js`, `lyrics-layout.js`).
+- `lib/score/` : rendu de la partition (port de `render.js` + CSS), grille en
+  `em`, systèmes de 4 mesures max, anacrouse, reprises D.C./S_x/D.S._x,
+  couplets et surlignage des notes jouées.
+- `lib/audio/miredo_player.dart` : moteur de lecture — un
+  `SoundFontPlayer` par voix sur un bus SoLoud dédié (volume/coupe par voix),
+  ordonnanceur à fenêtre glissante de 180 ms sur l'horloge moteur
+  (`getEngineTime`), tempo 30–208 BPM, pause/reprise/seek sans notes bloquées.
+
+### SoundFont
+
+`assets/soundfonts/miredo.sf2` — **TimGM6mb.sf2** (6,0 Mo), banque General MIDI
+complète dérivée de Timidity++ / MuseScore 1, licence **GPLv2** (Timothy
+M. Gerber). Le preset par défaut est le programme 52 « Choir Aahs »
+(`kDefaultPresetProgram` dans `lib/audio/miredo_player.dart`).
