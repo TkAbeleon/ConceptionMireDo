@@ -1,0 +1,2803 @@
+{
+  "document": {
+    "format": "mrd",
+    "version": "0.2",
+    "partition": {
+      "id": "ffpm-753",
+      "title": "753",
+      "metadata": {
+        "referenceTone": "D",
+        "key": "D",
+        "keyLabel": "Do dia D",
+        "poet": "FFPM",
+        "composer": "FFPM",
+        "poeticMeter": "7.7.7.7.7.7.",
+        "timeSignature": {
+          "numerator": 4,
+          "denominator": 4
+        }
+      },
+      "voices": [
+        {
+          "id": "soprano",
+          "name": "Soprano",
+          "referencePortee": {
+            "mode": "numeric",
+            "value": 0
+          }
+        },
+        {
+          "id": "alto",
+          "name": "Alto",
+          "referencePortee": {
+            "mode": "numeric",
+            "value": 0
+          }
+        },
+        {
+          "id": "tenor",
+          "name": "Ténor",
+          "referencePortee": {
+            "mode": "numeric",
+            "value": -1
+          }
+        },
+        {
+          "id": "bass",
+          "name": "Basse",
+          "referencePortee": {
+            "mode": "numeric",
+            "value": -1
+          }
+        }
+      ],
+      "measures": [
+        {
+          "id": "bba3cfd2-861d-4dc4-8227-11eb2b09bb02",
+          "index": 1,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/2": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "0e3c741b-b666-41f0-88ec-a0838a530748",
+          "index": 2,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/4": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  },
+                  "2/4": {
+                    "code": -11,
+                    "kind": "note",
+                    "label": "ri",
+                    "octave": -1,
+                    "written": "ri_1",
+                    "melisma": null
+                  },
+                  "3/4": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/4": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  },
+                  "2/4": {
+                    "code": -11,
+                    "kind": "note",
+                    "label": "ri",
+                    "octave": -1,
+                    "written": "ri_1",
+                    "melisma": null
+                  },
+                  "3/4": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/4": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "2/4": {
+                    "code": -12,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": -1,
+                    "written": "r_1",
+                    "melisma": null
+                  },
+                  "3/4": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": -1,
+                    "kind": "silence"
+                  },
+                  "1/2": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "07fd5ea6-0005-4e21-87c7-7a267a27f46e",
+          "index": 3,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -1,
+                    "kind": "silence"
+                  },
+                  "1/2": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 1,
+                    "kind": "note",
+                    "label": "di",
+                    "octave": 0,
+                    "written": "di",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/4": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  },
+                  "2/4": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  },
+                  "3/4": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -6,
+                    "kind": "note",
+                    "label": "si",
+                    "octave": -1,
+                    "written": "si_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -6,
+                    "kind": "note",
+                    "label": "si",
+                    "octave": -1,
+                    "written": "si_1",
+                    "melisma": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "93e85d51-ee26-40a8-9e74-b7908017d406",
+          "index": 4,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/2": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -6,
+                    "kind": "note",
+                    "label": "si",
+                    "octave": -1,
+                    "written": "si_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -6,
+                    "kind": "note",
+                    "label": "si",
+                    "octave": -1,
+                    "written": "si_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/2": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "1/2": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/4": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "2/4": {
+                    "code": -9,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": -1,
+                    "written": "f_1",
+                    "melisma": null
+                  },
+                  "3/4": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "951a8d5b-99f4-4c60-8866-03d7d0816730",
+          "index": 5,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 9,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": 0,
+                    "written": "l",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 3,
+                    "kind": "note",
+                    "label": "ri",
+                    "octave": 0,
+                    "written": "ri",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "c14e8978-4f5b-4aec-a4e3-3ae6ab1a4f99",
+          "index": 6,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "4fbe4fb0-009f-429c-8ba7-f09d0e0d3134",
+          "index": 7,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -3,
+                    "kind": "note",
+                    "label": "t",
+                    "octave": -1,
+                    "written": "t_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "db55be2e-b554-4d2e-85b6-d0f8e9176fb5",
+          "index": 8,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -5,
+                    "kind": "note",
+                    "label": "l",
+                    "octave": -1,
+                    "written": "l_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "cf79bfb6-3613-47d9-99f4-fccd6c9b2c2b",
+          "index": 9,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/4": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  },
+                  "2/4": {
+                    "code": -12,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": -1,
+                    "written": "r_1",
+                    "melisma": null
+                  },
+                  "3/4": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  },
+                  "1/2": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "a2ed7bc4-6856-4b40-923a-bef42dbe494e",
+          "index": 10,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 5,
+                    "kind": "note",
+                    "label": "f",
+                    "octave": 0,
+                    "written": "f",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -2,
+                    "kind": "prolongation",
+                    "written": "-"
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "19dc0125-dca5-4324-a601-6cf6b5d59f62",
+          "index": 11,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": 0,
+                    "written": "s",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": -7,
+                    "kind": "note",
+                    "label": "s",
+                    "octave": -1,
+                    "written": "s_1",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "964a841e-e4d9-446e-a55a-b5c0fe62621d",
+          "index": 12,
+          "isPickup": false,
+          "signature": {
+            "numerator": 4,
+            "denominator": 4,
+            "display": "4/4"
+          },
+          "leadingColon": true,
+          "syntheticLeadingColon": false,
+          "syntheticLeadingColonByVoice": {},
+          "endBar": "|",
+          "units": [
+            {
+              "index": 0,
+              "separatorBefore": "start",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 0,
+                    "kind": "note",
+                    "label": "d",
+                    "octave": 0,
+                    "written": "d",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 1,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 2,
+                    "kind": "note",
+                    "label": "r",
+                    "octave": 0,
+                    "written": "r",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 2,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 3,
+                    "kind": "note",
+                    "label": "ri",
+                    "octave": 0,
+                    "written": "ri",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            },
+            {
+              "index": 3,
+              "separatorBefore": ":",
+              "phraseBarBefore": false,
+              "voices": {
+                "soprano": {
+                  "0/1": {
+                    "code": 4,
+                    "kind": "note",
+                    "label": "m",
+                    "octave": 0,
+                    "written": "m",
+                    "melisma": null
+                  }
+                },
+                "alto": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "tenor": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                },
+                "bass": {
+                  "0/1": {
+                    "code": -1,
+                    "kind": "silence"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "lyrics": {
+        "mode": "under_notes",
+        "couplets": [
+          {
+            "id": 1,
+            "voice": "soprano",
+            "entries": [
+              {
+                "measure": 1,
+                "unit": 3,
+                "position": "0/1",
+                "text": "Tia"
+              },
+              {
+                "measure": 1,
+                "unit": 4,
+                "position": "0/1",
+                "text": "d"
+              },
+              {
+                "measure": 2,
+                "unit": 1,
+                "position": "0/1",
+                "text": "d"
+              },
+              {
+                "measure": 2,
+                "unit": 2,
+                "position": "0/1",
+                "text": "r"
+              },
+              {
+                "measure": 2,
+                "unit": 4,
+                "position": "0/1",
+                "text": "|"
+              },
+              {
+                "measure": 3,
+                "unit": 2,
+                "position": "0/1",
+                "text": "–.s"
+              },
+              {
+                "measure": 3,
+                "unit": 3,
+                "position": "0/1",
+                "text": "Jeso"
+              },
+              {
+                "measure": 3,
+                "unit": 4,
+                "position": "0/1",
+                "text": "Tompo-"
+              },
+              {
+                "measure": 4,
+                "unit": 1,
+                "position": "0/1",
+                "text": "d'.d'"
+              },
+              {
+                "measure": 4,
+                "unit": 2,
+                "position": "0/1",
+                "text": "r'.,r'"
+              },
+              {
+                "measure": 4,
+                "unit": 3,
+                "position": "0/1",
+                "text": "|"
+              },
+              {
+                "measure": 4,
+                "unit": 4,
+                "position": "0/1",
+                "text": "m'"
+              },
+              {
+                "measure": 5,
+                "unit": 1,
+                "position": "0/1",
+                "text": ":-.r',d'"
+              },
+              {
+                "measure": 5,
+                "unit": 2,
+                "position": "0/1",
+                "text": "r'.d'"
+              },
+              {
+                "measure": 5,
+                "unit": 3,
+                "position": "0/1",
+                "text": ":d'.,d'|"
+              },
+              {
+                "measure": 6,
+                "unit": 1,
+                "position": "0/1",
+                "text": "d'"
+              },
+              {
+                "measure": 6,
+                "unit": 3,
+                "position": "0/1",
+                "text": "r'"
+              },
+              {
+                "measure": 6,
+                "unit": 4,
+                "position": "0/1",
+                "text": "d'"
+              },
+              {
+                "measure": 7,
+                "unit": 1,
+                "position": "0/1",
+                "text": "t"
+              },
+              {
+                "measure": 7,
+                "unit": 2,
+                "position": "0/1",
+                "text": "|"
+              },
+              {
+                "measure": 7,
+                "unit": 3,
+                "position": "0/1",
+                "text": "l"
+              },
+              {
+                "measure": 7,
+                "unit": 4,
+                "position": "0/1",
+                "text": "s"
+              },
+              {
+                "measure": 8,
+                "unit": 1,
+                "position": "0/1",
+                "text": "f"
+              },
+              {
+                "measure": 8,
+                "unit": 2,
+                "position": "0/1",
+                "text": "m"
+              },
+              {
+                "measure": 8,
+                "unit": 3,
+                "position": "0/1",
+                "text": "nara-diaA-"
+              },
+              {
+                "measure": 8,
+                "unit": 4,
+                "position": "0/1",
+                "text": "nao"
+              },
+              {
+                "measure": 9,
+                "unit": 1,
+                "position": "0/1",
+                "text": "i"
+              },
+              {
+                "measure": 9,
+                "unit": 2,
+                "position": "0/1",
+                "text": "zaynofani-ria-"
+              },
+              {
+                "measure": 9,
+                "unit": 3,
+                "position": "0/1",
+                "text": "ko"
+              },
+              {
+                "measure": 9,
+                "unit": 4,
+                "position": "0/1",
+                "text": "Hi-"
+              },
+              {
+                "measure": 10,
+                "unit": 1,
+                "position": "0/1",
+                "text": "fi-"
+              },
+              {
+                "measure": 10,
+                "unit": 3,
+                "position": "0/1",
+                "text": "ki-"
+              },
+              {
+                "measure": 10,
+                "unit": 4,
+                "position": "0/1",
+                "text": "tra"
+              },
+              {
+                "measure": 11,
+                "unit": 1,
+                "position": "0/1",
+                "text": "aminao"
+              },
+              {
+                "measure": 11,
+                "unit": 2,
+                "position": "0/1",
+                "text": "a-"
+              },
+              {
+                "measure": 11,
+                "unit": 3,
+                "position": "0/1",
+                "text": "ho"
+              },
+              {
+                "measure": 11,
+                "unit": 4,
+                "position": "0/1",
+                "text": "Je-soa"
+              }
+            ]
+          }
+        ],
+        "shared": [],
+        "layouts": []
+      },
+      "annotations": [],
+      "layout": {
+        "barline": {
+          "style": "single",
+          "start": "|",
+          "end": "|",
+          "showBracket": true,
+          "showModulation": true,
+          "showPhraseBars": true
+        }
+      }
+    }
+  }
+}

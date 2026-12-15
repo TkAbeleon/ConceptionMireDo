@@ -33,7 +33,7 @@ export async function chooseJsonFile() {
   if (!window.showOpenFilePicker) return null;
   const [handle] = await window.showOpenFilePicker({
     multiple: false,
-    types: [{ description: 'Partition MireDo JSON', accept: { 'application/json': ['.json'] } }],
+    types: [{ description: 'Partition MireDo (JSON/MRD)', accept: { 'application/json': ['.json', '.mrd'] } }],
   });
   fileHandle = handle;
   const file = await handle.getFile();
@@ -51,7 +51,7 @@ export async function saveJson(partition, suggestedName) {
   if (window.showSaveFilePicker) {
     fileHandle = await window.showSaveFilePicker({
       suggestedName,
-      types: [{ description: 'Partition MireDo JSON', accept: { 'application/json': ['.json'] } }],
+      types: [{ description: 'Partition MireDo (JSON/MRD)', accept: { 'application/json': ['.json', '.mrd'] } }],
     });
     const writable = await fileHandle.createWritable();
     await writable.write(content);

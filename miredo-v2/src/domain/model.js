@@ -779,7 +779,7 @@ function reconstructSource(partition) {
     });
     const separators = units.map((_, index) =>
       index > 0 ? (measure.units[index].separatorBefore ?? defaultSeparatorForSignature(measure.signature ?? { numerator: units.length, denominator: 4 }, index)) : '');
-    return `|${units.map((unit, index) => `${separators[index]}${unit}`).join('')}|`;
+    return `|:${units.map((unit, index) => `${separators[index]}${unit}`).join('')}|`;
   }).join('')]));
 }
 
