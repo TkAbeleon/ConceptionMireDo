@@ -81,7 +81,9 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
     final ids = <int>{};
     for (final couplet in (_partition?.lyrics['couplets'] as List? ?? [])) {
       if (couplet is Map) {
-        final id = (couplet['id'] as num?)?.toInt() ?? int.tryParse('${couplet['id']}');
+        final id =
+            (couplet['id'] as num?)?.toInt() ??
+            int.tryParse('${couplet['id']}');
         if (id != null) ids.add(id);
       }
     }
@@ -108,9 +110,11 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: Text(partition == null
-            ? 'MireDo — Lecteur de partitions'
-            : (partition.title.isNotEmpty ? partition.title : _fileName)),
+        title: Text(
+          partition == null
+              ? 'MireDo — Lecteur de partitions'
+              : (partition.title.isNotEmpty ? partition.title : _fileName),
+        ),
         actions: [
           IconButton(
             tooltip: 'Ouvrir une partition .mrd',
@@ -132,14 +136,20 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
             MaterialBanner(
               content: Text(_loadError!),
               actions: [
-                TextButton(onPressed: () => setState(() => _loadError = null), child: const Text('OK')),
+                TextButton(
+                  onPressed: () => setState(() => _loadError = null),
+                  child: const Text('OK'),
+                ),
               ],
             ),
           if (_player.error != null)
             MaterialBanner(
               content: Text(_player.error!),
               actions: [
-                TextButton(onPressed: _player.reset, child: const Text('Réessayer')),
+                TextButton(
+                  onPressed: _player.reset,
+                  child: const Text('Réessayer'),
+                ),
               ],
             ),
           if (partition != null)
@@ -275,35 +285,29 @@ class _TransportBar extends StatelessWidget {
           onPressed: state.hasNotes ? () => player.stop() : null,
         );
         Widget progressSlider() => Slider(
-              value: state.progress.clamp(0.0, 1.0),
-              onChanged: state.hasNotes && totalSeconds > 0
-                  ? (v) => player.previewSeek(v * state.totalBeats)
-                  : null,
-              onChangeEnd: state.hasNotes && totalSeconds > 0
-                  ? (v) => player.seekToBeat(v * state.totalBeats)
-                  : null,
-              activeColor: kAccent,
-            );
-        Widget volumeSlider(double width) => SizedBox(
-              width: width,
-              child: Slider(
-                value: state.volume,
-                onChanged: player.setVolume,
-                activeColor: kAccent,
-                semanticFormatterCallback: (value) => '${(value * 100).round()}%',
-              ),
-            );
-        Widget tempoSlider(double width) => SizedBox(
-              width: width,
-              child: Slider(
-                value: state.bpm.clamp(30, 208),
-                min: 30,
-                max: 208,
-                onChanged: player.setBpm,
-                activeColor: kAccent,
-                semanticFormatterCallback: (value) => '${value.round()} BPM',
-              ),
-            );
+          value: state.progress.clamp(0.0, 1.0),
+          onChanged: state.hasNotes && totalSeconds > 0
+              ? (v) => player.previewSeek(v * state.totalBeats)
+              : null,
+          onChangeEnd: state.hasNotes && totalSeconds > 0
+              ? (v) => player.seekToBeat(v * state.totalBeats)
+              : null,
+          activeColor: kAccent,
+        );
+        Widget volumeField() => _NumericSetting(
+          label: 'Volume %',
+          value: state.volume * 100,
+          min: 0,
+          max: 100,
+          onChanged: (value) => player.setVolume(value / 100),
+        );
+        Widget tempoField() => _NumericSetting(
+          label: 'Tempo BPM',
+          value: state.bpm,
+          min: 30,
+          max: 208,
+          onChanged: player.setBpm,
+        );
         final resetTempoButton = IconButton(
           visualDensity: VisualDensity.compact,
           tooltip: 'Tempo de la partition',
@@ -311,128 +315,123 @@ class _TransportBar extends StatelessWidget {
           onPressed: player.resetBpm,
         );
         final selectedCoupletValue = selectedCouplet?.toString() ?? 'all';
-        final secondaryControls = SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              const Tooltip(
-                message: 'Instrument',
-                child: Icon(Icons.piano, size: 17, color: kInkSoft),
+        final secondaryControls = Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          children: [
+            volumeField(),
+            tempoField(),
+            resetTempoButton,
+            const Tooltip(
+              message: 'Instrument',
+              child: Icon(Icons.piano, size: 17, color: kInkSoft),
+            ),
+            DropdownButton<String>(
+              value: player.instrumentId,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final instrument in kAvailableInstruments)
+                  DropdownMenuItem(
+                    value: instrument.id,
+                    child: Text(
+                      instrument.name,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) player.setInstrument(value);
+              },
+            ),
+            const SizedBox(width: 8),
+            const Tooltip(
+              message: 'Taille des notes',
+              child: Icon(Icons.text_fields, size: 17, color: kInkSoft),
+            ),
+            _NumericSetting(
+              label: 'Notes',
+              value: noteSize,
+              min: 10,
+              max: 36,
+              onChanged: onNoteSizeChanged,
+            ),
+            const Tooltip(
+              message: 'Taille des paroles',
+              child: Icon(Icons.textsms_outlined, size: 17, color: kInkSoft),
+            ),
+            _NumericSetting(
+              label: 'Paroles',
+              value: lyricSize,
+              min: 8,
+              max: 30,
+              onChanged: onLyricSizeChanged,
+            ),
+            for (final voice in partition.voices)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: FilterChip(
+                  tooltip: voice.name,
+                  visualDensity: VisualDensity.compact,
+                  label: Text(voiceAbbreviation(voice.name)),
+                  selected: !state.mutedVoices.contains(voice.id),
+                  onSelected: (active) =>
+                      player.setVoiceMuted(voice.id, !active),
+                  selectedColor: kAccentSoft,
+                  checkmarkColor: kAccent,
+                  labelStyle: const TextStyle(fontSize: 11, color: kInk),
+                ),
               ),
-              DropdownButton<String>(
-                value: player.instrumentId,
+            const Tooltip(
+              message: 'Couplet affiché',
+              child: Icon(
+                Icons.format_list_numbered,
+                size: 17,
+                color: kInkSoft,
+              ),
+            ),
+            DropdownButton<String>(
+              value: selectedCoupletValue,
+              isDense: true,
+              underline: const SizedBox.shrink(),
+              items: [
+                const DropdownMenuItem(value: 'all', child: Text('Tous')),
+                for (final id in coupletIds)
+                  DropdownMenuItem(value: '$id', child: Text('$id')),
+              ],
+              onChanged: (value) => onSelectCouplet(
+                value == null || value == 'all' ? null : int.tryParse(value),
+              ),
+            ),
+            if (hasSecondPass) ...[
+              const Tooltip(
+                message: 'Passage des paroles',
+                child: Icon(Icons.repeat, size: 17, color: kInkSoft),
+              ),
+              DropdownButton<int>(
+                value: lyricPass,
                 isDense: true,
                 underline: const SizedBox.shrink(),
-                items: [
-                  for (final instrument in kAvailableInstruments)
-                    DropdownMenuItem(
-                      value: instrument.id,
-                      child: Text(instrument.name, style: const TextStyle(fontSize: 12)),
-                    ),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('1ʳᵉ')),
+                  DropdownMenuItem(value: 2, child: Text('2ᵉ')),
                 ],
                 onChanged: (value) {
-                  if (value != null) player.setInstrument(value);
+                  if (value != null) onSelectPass(value);
                 },
               ),
-              const SizedBox(width: 8),
-              const Tooltip(
-                message: 'Taille des notes',
-                child: Icon(Icons.text_fields, size: 17, color: kInkSoft),
-              ),
-              SizedBox(
-                width: 92,
-                child: Slider(
-                  value: noteSize,
-                  min: 10,
-                  max: 36,
-                  onChanged: onNoteSizeChanged,
-                  activeColor: kAccent,
-                  semanticFormatterCallback: (value) => 'Notes ${value.round()}',
-                ),
-              ),
-              Text('${noteSize.round()}', style: const TextStyle(fontSize: 10, color: kInkSoft)),
-              const SizedBox(width: 8),
-              const Tooltip(
-                message: 'Taille des paroles',
-                child: Icon(Icons.textsms_outlined, size: 17, color: kInkSoft),
-              ),
-              SizedBox(
-                width: 92,
-                child: Slider(
-                  value: lyricSize,
-                  min: 8,
-                  max: 30,
-                  onChanged: onLyricSizeChanged,
-                  activeColor: kAccent,
-                  semanticFormatterCallback: (value) => 'Paroles ${value.round()}',
-                ),
-              ),
-              Text('${lyricSize.round()}', style: const TextStyle(fontSize: 10, color: kInkSoft)),
-              const SizedBox(width: 8),
-              for (final voice in partition.voices)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: FilterChip(
-                    tooltip: voice.name,
-                    visualDensity: VisualDensity.compact,
-                    label: Text(voiceAbbreviation(voice.name)),
-                    selected: !state.mutedVoices.contains(voice.id),
-                    onSelected: (active) => player.setVoiceMuted(voice.id, !active),
-                    selectedColor: kAccentSoft,
-                    checkmarkColor: kAccent,
-                    labelStyle: const TextStyle(fontSize: 11, color: kInk),
-                  ),
-                ),
-              const SizedBox(width: 8),
-              const Tooltip(
-                message: 'Couplet affiché',
-                child: Icon(Icons.format_list_numbered, size: 17, color: kInkSoft),
-              ),
-              DropdownButton<String>(
-                value: selectedCoupletValue,
-                isDense: true,
-                underline: const SizedBox.shrink(),
-                items: [
-                  const DropdownMenuItem(value: 'all', child: Text('Tous')),
-                  for (final id in coupletIds)
-                    DropdownMenuItem(value: '$id', child: Text('$id')),
-                ],
-                onChanged: (value) => onSelectCouplet(
-                  value == null || value == 'all' ? null : int.tryParse(value),
-                ),
-              ),
-              if (hasSecondPass) ...[
-                const SizedBox(width: 8),
-                const Tooltip(
-                  message: 'Passage des paroles',
-                  child: Icon(Icons.repeat, size: 17, color: kInkSoft),
-                ),
-                DropdownButton<int>(
-                  value: lyricPass,
-                  isDense: true,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('1ʳᵉ')),
-                    DropdownMenuItem(value: 2, child: Text('2ᵉ')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) onSelectPass(value);
-                  },
-                ),
-              ],
-              const SizedBox(width: 8),
-              Tooltip(
-                message: 'Afficher les noms complets des voix',
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  isSelected: showNames,
-                  tooltip: 'Afficher les noms des voix',
-                  icon: const Icon(Icons.badge_outlined, size: 18),
-                  onPressed: onToggleNames,
-                ),
-              ),
             ],
-          ),
+            Tooltip(
+              message: 'Afficher les noms complets des voix',
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                isSelected: showNames,
+                tooltip: 'Afficher les noms des voix',
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                onPressed: onToggleNames,
+              ),
+            ),
+          ],
         );
         final currentTime = _format(totalSeconds * state.progress);
         final duration = _format(totalSeconds);
@@ -447,76 +446,69 @@ class _TransportBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (compact) ...[
-                    Row(children: [
-                          playButton,
-                          stopButton,
-                          Expanded(
-                            child: Text(
-                              _positionLabel(state).isEmpty ? 'Prêt' : _positionLabel(state),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, color: kInkSoft),
+                    Row(
+                      children: [
+                        playButton,
+                        stopButton,
+                        Expanded(
+                          child: Text(
+                            _positionLabel(state).isEmpty
+                                ? 'Prêt'
+                                : _positionLabel(state),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kInkSoft,
                             ),
                           ),
-                          Text('$currentTime / $duration',
-                              style: const TextStyle(fontSize: 10, color: kInkSoft)),
-                    ]),
-                    Row(children: [
-                          Expanded(child: progressSlider()),
-                          const Tooltip(
-                            message: 'Volume',
-                            child: Icon(Icons.volume_up, size: 17, color: kInkSoft),
-                          ),
-                          volumeSlider(64),
-                          const Tooltip(
-                            message: 'Tempo en battements par minute',
-                            child: Icon(Icons.speed, size: 17, color: kInkSoft),
-                          ),
-                          SizedBox(
-                            width: 30,
-                            child: Text('${state.bpm.round()}',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(fontSize: 10, color: kInkSoft)),
-                          ),
-                          tempoSlider(60),
-                          resetTempoButton,
-                    ]),
+                        ),
+                        Text(
+                          '$currentTime / $duration',
+                          style: const TextStyle(fontSize: 10, color: kInkSoft),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        Expanded(child: progressSlider()),
+                        Text(
+                          '$currentTime / $duration',
+                          style: const TextStyle(fontSize: 10, color: kInkSoft),
+                        ),
+                      ],
+                    ),
                   ] else
                     Row(
                       children: [
-                      playButton,
-                      stopButton,
-                      SizedBox(
-                        width: 150,
-                        child: Text(_positionLabel(state),
+                        playButton,
+                        stopButton,
+                        SizedBox(
+                          width: 150,
+                          child: Text(
+                            _positionLabel(state),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: kInkSoft)),
-                      ),
-                      Expanded(child: progressSlider()),
-                      Text('$currentTime / $duration',
-                          style: const TextStyle(fontSize: 11, color: kInkSoft)),
-                      const SizedBox(width: 8),
-                      const Tooltip(
-                        message: 'Volume',
-                        child: Icon(Icons.volume_up, size: 17, color: kInkSoft),
-                      ),
-                      volumeSlider(88),
-                      const Tooltip(
-                        message: 'Tempo en battements par minute',
-                        child: Icon(Icons.speed, size: 17, color: kInkSoft),
-                      ),
-                      SizedBox(
-                        width: 34,
-                        child: Text('${state.bpm.round()}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 11, color: kInkSoft)),
-                      ),
-                      tempoSlider(92),
-                      resetTempoButton,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: kInkSoft,
+                            ),
+                          ),
+                        ),
+                        Expanded(child: progressSlider()),
+                        Text(
+                          '$currentTime / $duration',
+                          style: const TextStyle(fontSize: 11, color: kInkSoft),
+                        ),
+                        volumeField(),
+                        tempoField(),
+                        resetTempoButton,
                       ],
                     ),
-                  SizedBox(height: 36, child: secondaryControls),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 4),
+                    child: secondaryControls,
+                  ),
                 ],
               ),
             ),
@@ -540,4 +532,90 @@ class _TransportBar extends StatelessWidget {
     if (state.passNumber > 1) parts.add('Passage ${state.passNumber}');
     return parts.join(' · ');
   }
+}
+
+class _NumericSetting extends StatefulWidget {
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final ValueChanged<double> onChanged;
+
+  const _NumericSetting({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+  });
+
+  @override
+  State<_NumericSetting> createState() => _NumericSettingState();
+}
+
+class _NumericSettingState extends State<_NumericSetting> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  String _display(double value) => value.round().toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: _display(widget.value));
+    _focusNode = FocusNode();
+  }
+
+  @override
+  void didUpdateWidget(covariant _NumericSetting oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focusNode.hasFocus && oldWidget.value != widget.value) {
+      _controller.text = _display(widget.value);
+    }
+  }
+
+  void _commit(String text) {
+    final parsed = double.tryParse(text.replaceAll(',', '.'));
+    if (parsed == null) {
+      _controller.text = _display(widget.value);
+      return;
+    }
+    final value = parsed.clamp(widget.min, widget.max).toDouble();
+    _controller.text = _display(value);
+    widget.onChanged(value);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 82,
+    child: TextField(
+      controller: _controller,
+      focusNode: _focusNode,
+      keyboardType: const TextInputType.numberWithOptions(decimal: false),
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 12),
+      decoration: InputDecoration(
+        labelText: widget.label,
+        labelStyle: const TextStyle(fontSize: 10, color: kInkSoft),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (text) {
+        final value = double.tryParse(text);
+        if (value != null) {
+          widget.onChanged(value.clamp(widget.min, widget.max).toDouble());
+        }
+      },
+      onSubmitted: _commit,
+      onEditingComplete: () => _commit(_controller.text),
+    ),
+  );
 }
