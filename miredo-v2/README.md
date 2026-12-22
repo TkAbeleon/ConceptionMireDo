@@ -130,7 +130,7 @@ Le parseur applique la convention documentée :
 - l’apostrophe traditionnelle est aussi acceptée : `d'` vaut `d1` (`d¹`, valeur 12 de la table chromatique documentée) et `d''` deux octaves ;
 - `.` divise l’unité en deux moitiés égales ; `,` subdivise une moitié déjà créée par le point ; les portions vides délimitées par une subdivision explicite représentent des silences ;
 - `:` sépare les unités natives ; `!` sépare les groupes égaux lorsque la disposition documentée le prévoit (4/4 et 6/4 et 6/8 après la 2e/3e unité, 9/8 après les 3e et 6e unités) ;
-- `|` termine une mesure ; `||` marque une double barre ;
+- `|` termine une mesure ; les mesures ordinaires utilisent une barre simple. Une double barre n'est conservée que si elle est explicitement demandée comme indication musicale, jamais ajoutée automatiquement à chaque mesure ;
 - `-` prolonge la note précédente ; une suite entre `[` et `]` est marquée comme mélisme ;
 - Les transitions de tonalité sont déterminées par les annotations de mesure et d’unité ; le rendu place l’équivalence en exposant à droite de la note concernée. Les anciens marqueurs saisis dans une note sont signalés et retirés de l’événement au chargement.
 

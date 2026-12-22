@@ -325,10 +325,9 @@ function splitSegment(from, to, fits) {
 }
 
 function hasLeadingSeparator(measure) {
-  if (measure.syntheticLeadingColon) return false;
-  return Object.entries(measure.leadingColonByVoice ?? {}).some(([voiceId, marked]) =>
-    Boolean(marked && !measure.syntheticLeadingColonByVoice?.[voiceId]))
-    || Boolean(measure.leadingColon && !Object.keys(measure.syntheticLeadingColonByVoice ?? {}).length);
+  // leadingColon preserves source syntax/empty initial units; the measure
+  // boundary itself is drawn as a barline, not as a musical ':' separator.
+  return false;
 }
 
 function separatorForBoundary(partition, measure, boundary) {
@@ -396,7 +395,7 @@ function renderSystem(partition, start, end, systemNumber, selection, context, t
         const showPhraseBar = phraseBar && partition.layout?.barline?.showPhraseBars !== false;
         const marker = separatorForBoundary(partition, measure, unitIndex + 1);
         columns.push(showPhraseBar
-          ? { type: 'bar', edge: 'phrase', double: true }
+          ? { type: 'bar', edge: 'phrase', double: false }
           : modulationBar
             ? { type: 'bar', edge: 'modulation' }
             : { type: 'separator', marker });

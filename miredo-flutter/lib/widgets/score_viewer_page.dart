@@ -6,6 +6,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,6 +78,72 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
     }
   }
 
+  Future<void> _openLibrary() async {
+    try {
+      final index = jsonDecode(
+        await rootBundle.loadString('assets/partitions_mrd/index.json'),
+      ) as List;
+      if (!mounted) return;
+      final selected = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        builder: (context) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.75,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Bibliothèque de partitions',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: index.length,
+                    itemBuilder: (context, i) {
+                      final name = index[i] as String;
+                      return ListTile(
+                        leading: const Icon(Icons.music_note),
+                        title: Text(
+                          name.replaceAll('.mrd', '').replaceAll('_', ' '),
+                        ),
+                        subtitle: Text(name),
+                        onTap: () => Navigator.pop(context, name),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (selected == null) return;
+      final source = await rootBundle.loadString(
+        'assets/partitions_mrd/$selected',
+      );
+      var partition = parsePartitionString(source);
+      if (partition.sourceByVoice.isNotEmpty) {
+        partition = rebuildPartitionFromNotation(partition);
+      }
+      await _player.stop();
+      await _player.loadPartition(partition);
+      if (!mounted) return;
+      setState(() {
+        _partition = partition;
+        _fileName = selected;
+        _loadError = null;
+        _selectedCouplet = null;
+        _lyricPass = 1;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadError = 'Impossible de charger la bibliothèque : $e');
+    }
+  }
+
   List<int> get _coupletIds {
     final ids = <int>{};
     for (final couplet in (_partition?.lyrics['couplets'] as List? ?? [])) {
@@ -116,6 +183,11 @@ class _ScoreViewerPageState extends State<ScoreViewerPage> {
               : (partition.title.isNotEmpty ? partition.title : _fileName),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Bibliothèque de partitions intégrée',
+            icon: const Icon(Icons.library_music),
+            onPressed: _openLibrary,
+          ),
           IconButton(
             tooltip: 'Ouvrir une partition .mrd',
             icon: const Icon(Icons.folder_open),

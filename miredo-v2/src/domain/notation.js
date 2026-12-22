@@ -63,7 +63,7 @@ export function parseVoiceNotation(source, voiceId) {
 
   for (let i = 0; i < source.length;) {
     const char = source[i];
-    if (char === '|' && source[i + 1] === '|') { closeMeasure('||'); i += 2; continue; }
+    if (char === '|' && source[i + 1] === '|') { closeMeasure('|'); i += 2; continue; }
     if (char === '|') { closeMeasure('|'); i += 1; continue; }
     if (char === ':' || char === '!') {
       if (!measure.units.length && !unitSource.trim() && separatorBefore === 'start' && !separatorPending && !measure.leadingColon) {

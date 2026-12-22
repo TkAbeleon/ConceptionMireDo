@@ -55,6 +55,8 @@ Lorsque le crochet est masqué :
 
 La barre de fermeture d'une ligne ne remplace pas le séparateur musical du début de la ligne suivante. Si le séparateur suivant est `||`, la ligne précédente se ferme par une barre simple et la double barre reste au début de la ligne suivante. La mise en page ne doit ni supprimer ce séparateur, ni le remplacer automatiquement par une barre initiale.
 
+Dans les fichiers MireDo, `leadingColon` est une information structurelle qui préserve la notation source et les unités initiales vides. Il ne représente pas un séparateur musical avant la première unité d'une mesure : le début et la fin de mesure sont matérialisés par les barres verticales. Les séparateurs `:` et `!` ne s'appliquent qu'entre unités. Les mesures ordinaires et les fichiers extraits utilisent une barre simple ; une double barre n'est conservée que si elle est explicitement inscrite comme indication musicale, et n'est jamais générée automatiquement à chaque mesure.
+
 Exemple schématique lorsque le crochet est masqué :
 
 ```text

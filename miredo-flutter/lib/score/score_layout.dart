@@ -28,8 +28,10 @@ const double kLyricScale = 0.78;
 const double kMinUnitEm = 2.2;
 
 /// Largeur (em) minimale d'une unité en mode rendu.
-double scoreFontSize(double width) =>
-    math.min(kMaxFont, math.max(kMinFont, 9 + (width > 0 ? width : 960) * 0.008));
+double scoreFontSize(double width) => math.min(
+  kMaxFont,
+  math.max(kMinFont, 9 + (width > 0 ? width : 960) * 0.008),
+);
 
 /// Abréviation d'une voix pour les petits écrans (S, A, T, B…).
 String voiceAbbreviation(String name) {
@@ -38,9 +40,12 @@ String voiceAbbreviation(String name) {
   final words = text.split(RegExp(r'\s+'));
   if (words.length > 1) {
     final initials = words
-        .map((w) => w.isEmpty
-            ? ''
-            : w[0].toUpperCase() + (RegExp(r'^\d+$').hasMatch(w) ? w.substring(1) : ''))
+        .map(
+          (w) => w.isEmpty
+              ? ''
+              : w[0].toUpperCase() +
+                    (RegExp(r'^\d+$').hasMatch(w) ? w.substring(1) : ''),
+        )
         .join();
     return initials.substring(0, math.min(3, initials.length));
   }
@@ -78,9 +83,15 @@ double textEm(String text, [double scale = 1]) {
 // ---- Fenêtres de découpe (anacrouse / mesure finale raccourcie) --------------
 
 /// Fenêtre [clipStart, clipEnd] visible d'une unité en mode rendu.
-List<double> unitClipWindow(Partition partition, int measureIndex, int unitIndex) {
+List<double> unitClipWindow(
+  Partition partition,
+  int measureIndex,
+  int unitIndex,
+) {
   final first = partition.measures.isNotEmpty ? partition.measures.first : null;
-  if (first == null || first.isPickup != true || partition.measures.length < 2) {
+  if (first == null ||
+      first.isPickup != true ||
+      partition.measures.length < 2) {
     return const [0, 1];
   }
   final pickupAt = pickupPositionValue(first);
@@ -108,7 +119,11 @@ List<double> unitClipWindow(Partition partition, int measureIndex, int unitIndex
 
 /// Tokens visibles dans la fenêtre de découpe (notes, prolongations et
 /// points/virgules accrochés à des notes visibles).
-List<RhythmicToken> visibleUnitTokens(UnitVoiceData? voiceData, double clipStart, double clipEnd) {
+List<RhythmicToken> visibleUnitTokens(
+  UnitVoiceData? voiceData,
+  double clipStart,
+  double clipEnd,
+) {
   final tokens = voiceData?.tokens ?? const <RhythmicToken>[];
   if (clipStart <= 1e-9 && clipEnd >= 1 - 1e-9) return tokens;
   final visible = <int>{};
@@ -124,12 +139,16 @@ List<RhythmicToken> visibleUnitTokens(UnitVoiceData? voiceData, double clipStart
       if ((tokens[index].type == 'note' || tokens[index].type == 'hold')
           ? visible.contains(index)
           : (tokens[index].type == 'dot' || tokens[index].type == 'comma') &&
-              _attachedToVisible(tokens, index, visible))
+                _attachedToVisible(tokens, index, visible))
         tokens[index],
   ];
 }
 
-bool _attachedToVisible(List<RhythmicToken> tokens, int index, Set<int> visible) {
+bool _attachedToVisible(
+  List<RhythmicToken> tokens,
+  int index,
+  Set<int> visible,
+) {
   var previous = index - 1;
   while (previous >= 0 &&
       tokens[previous].type != 'note' &&
@@ -156,7 +175,8 @@ List<int> displayedCoupletIds(Partition partition, int? selectedCouplet) {
   final ids = <int>{};
   for (final couplet in (partition.lyrics['couplets'] as List? ?? [])) {
     if (couplet is Map) {
-      final id = (couplet['id'] as num?)?.toInt() ?? int.tryParse('${couplet['id']}');
+      final id =
+          (couplet['id'] as num?)?.toInt() ?? int.tryParse('${couplet['id']}');
       if (id != null) ids.add(id);
     }
   }
@@ -165,13 +185,19 @@ List<int> displayedCoupletIds(Partition partition, int? selectedCouplet) {
 }
 
 /// Voix porteuse du texte d'un couplet dans un groupe.
-String coupletOwnerForGroup(Partition partition, LyricGroup group, int coupletId) {
+String coupletOwnerForGroup(
+  Partition partition,
+  LyricGroup group,
+  int coupletId,
+) {
   bool recordHasText(Map couplet) {
     if ((couplet['id'] as num?)?.toInt() != coupletId) return false;
-    return (couplet['entries'] as List? ?? []).any((e) =>
-        e is Map &&
-        ('${e['text'] ?? ''}'.trim().isNotEmpty ||
-            '${e['secondPassText'] ?? ''}'.trim().isNotEmpty));
+    return (couplet['entries'] as List? ?? []).any(
+      (e) =>
+          e is Map &&
+          ('${e['text'] ?? ''}'.trim().isNotEmpty ||
+              '${e['secondPassText'] ?? ''}'.trim().isNotEmpty),
+    );
   }
 
   final records = [
@@ -211,10 +237,12 @@ String lyricTextAt(
     if ('${couplet['voice']}' != voiceId) continue;
     for (final entry in (couplet['entries'] as List? ?? [])) {
       if (entry is! Map) continue;
-      final measure = (entry['measure'] as num?)?.toInt() ??
+      final measure =
+          (entry['measure'] as num?)?.toInt() ??
           int.tryParse('${entry['measure']}') ??
           0;
-      final unit = (entry['unit'] as num?)?.toInt() ??
+      final unit =
+          (entry['unit'] as num?)?.toInt() ??
           int.tryParse('${entry['unit']}') ??
           0;
       if (measure == measureNumber && unit == unitNumber) {
@@ -241,10 +269,12 @@ bool hasLyrics(
         if ('${couplet['voice']}' != voiceId) continue;
         for (final entry in (couplet['entries'] as List? ?? [])) {
           if (entry is! Map) continue;
-          final em = (entry['measure'] as num?)?.toInt() ??
+          final em =
+              (entry['measure'] as num?)?.toInt() ??
               int.tryParse('${entry['measure']}') ??
               0;
-          final eu = (entry['unit'] as num?)?.toInt() ??
+          final eu =
+              (entry['unit'] as num?)?.toInt() ??
               int.tryParse('${entry['unit']}') ??
               0;
           if (em == measure.index &&
@@ -261,7 +291,8 @@ bool hasLyrics(
 
 // ---- Largeurs -----------------------------------------------------------------
 
-double _lyricEm(String text) => text.isEmpty ? 0 : textEm(text, kLyricScale) + 0.8;
+double _lyricEm(String text) =>
+    text.isEmpty ? 0 : textEm(text, kLyricScale) + 0.8;
 
 /// Largeur (em) des événements musicaux d'une unité pour une voix.
 double noteEm(
@@ -282,7 +313,8 @@ double noteEm(
       final transition = slot == null
           ? null
           : transitions['$transitionPrefix${slot.position}'];
-      sum += math.max(0.9, textEm(noteDisplayForToken(token))) +
+      sum +=
+          math.max(0.9, textEm(noteDisplayForToken(token))) +
           (transition == null ? 0 : textEm(transition, 0.68)) +
           0.2;
     } else {
@@ -324,7 +356,11 @@ class ScoreLayoutContext {
   });
 }
 
-List<AnnotationMark> repriseMarksAt(Partition partition, String measureId, int unitIndex) {
+List<AnnotationMark> repriseMarksAt(
+  Partition partition,
+  String measureId,
+  int unitIndex,
+) {
   return [
     for (final item in partition.annotations)
       if (isRepriseType(item['type']) &&
@@ -350,11 +386,12 @@ class AnnotationMark {
   });
 
   factory AnnotationMark.from(Map<String, dynamic> item) => AnnotationMark(
-        type: '${item['type']}',
-        id: item['id']?.toString(),
-        number: (item['number'] as num?)?.toInt() ?? int.tryParse('${item['number']}'),
-        position: '${item['position'] ?? '0/1'}',
-      );
+    type: '${item['type']}',
+    id: item['id']?.toString(),
+    number:
+        (item['number'] as num?)?.toInt() ?? int.tryParse('${item['number']}'),
+    position: '${item['position'] ?? '0/1'}',
+  );
 
   /// Position horizontale relative dans l'unité (0–1).
   double get fractionOffset {
@@ -365,12 +402,18 @@ class AnnotationMark {
     return (n / d).clamp(0.0, 1.0);
   }
 
-  String get plain =>
-      type == 'daCapo' ? 'D.C.' : type == 'segno' ? 'S_$number' : 'D.S.$number';
+  String get plain => type == 'daCapo'
+      ? 'D.C.'
+      : type == 'segno'
+      ? 'S_$number'
+      : 'D.S.$number';
 
   /// Texte affiché (avec indice pour S_x / D.S._x).
-  String get displayText =>
-      type == 'daCapo' ? 'D.C.' : type == 'segno' ? 'S$number' : 'D.S.$number';
+  String get displayText => type == 'daCapo'
+      ? 'D.C.'
+      : type == 'segno'
+      ? 'S$number'
+      : 'D.S.$number';
 }
 
 String repriseText(AnnotationMark item) => item.plain;
@@ -390,13 +433,16 @@ Set<String> repriseIssueIds(Partition partition) {
 }
 
 bool hasLeadingSeparator(ScoreMeasure measure) {
-  if (measure.syntheticLeadingColon) return false;
-  return measure.leadingColonByVoice.entries.any((e) =>
-          e.value && !(measure.syntheticLeadingColonByVoice[e.key] ?? false)) ||
-      (measure.leadingColon && measure.syntheticLeadingColonByVoice.isEmpty);
+  // leadingColon is a source-format marker used to preserve empty initial
+  // units; measure boundaries are rendered by the barline, never by ':'.
+  return false;
 }
 
-String separatorForBoundary(Partition partition, ScoreMeasure measure, int boundary) {
+String separatorForBoundary(
+  Partition partition,
+  ScoreMeasure measure,
+  int boundary,
+) {
   final unit = boundary >= 0 && boundary < measure.units.length
       ? measure.units[boundary]
       : null;
@@ -407,14 +453,17 @@ String separatorForBoundary(Partition partition, ScoreMeasure measure, int bound
 }
 
 bool hasModulationBar(Partition partition, String measureId, int unitIndex) {
-  if ('${(partition.layout['barline'] as Map?)?['showModulation']}' == 'false' ||
+  if ('${(partition.layout['barline'] as Map?)?['showModulation']}' ==
+          'false' ||
       unitIndex <= 0) {
     return false;
   }
-  return partition.annotations.any((item) =>
-      item['type'] == 'modulation' &&
-      item['measureId'] == measureId &&
-      ((item['unitIndex'] as num?)?.toInt() ?? 0) == unitIndex);
+  return partition.annotations.any(
+    (item) =>
+        item['type'] == 'modulation' &&
+        item['measureId'] == measureId &&
+        ((item['unitIndex'] as num?)?.toInt() ?? 0) == unitIndex,
+  );
 }
 
 /// Largeur (em) d'une unité : notes + marques + paroles.
@@ -437,7 +486,9 @@ double unitContentEm(
     final prefix = '${voice.id}:${measure.id}:$unitIndex:';
     if (voiceIndex == 0 && unitMarks.isNotEmpty) {
       extra += unitMarks.fold<double>(
-          0, (sum, item) => sum + textEm(repriseText(item), 0.72) + 0.6);
+        0,
+        (sum, item) => sum + textEm(repriseText(item), 0.72) + 0.6,
+      );
     }
     final base = noteEm(
       measure.units[unitIndex].voices[voice.id],
@@ -462,9 +513,16 @@ double unitContentEm(
         for (final pass in [1, 2]) {
           lyrics = math.max(
             lyrics,
-            _lyricEm(lyricTextAt(partition, owner, coupletId, measure.index,
+            _lyricEm(
+              lyricTextAt(
+                partition,
+                owner,
+                coupletId,
+                measure.index,
                 unitIndex + 1,
-                pass: pass)),
+                pass: pass,
+              ),
+            ),
           );
         }
       }
@@ -475,7 +533,10 @@ double unitContentEm(
 }
 
 double measureWidthEm(
-    Partition partition, ScoreMeasure measure, ScoreLayoutContext context) {
+  Partition partition,
+  ScoreMeasure measure,
+  ScoreLayoutContext context,
+) {
   final layout = resolveLyricLayout(partition, measure.index);
   final measureIndex = partition.measures.indexOf(measure);
   var units = 0.0;
@@ -499,8 +560,11 @@ double labelWidthPx(ScoreLayoutContext context, bool showNames) {
 }
 
 /// Répartit les mesures en systèmes (fins de ligne imposées + largeur).
-List<List<int>> systemRanges(Partition partition, ScoreLayoutContext context,
-    {required bool showBrace}) {
+List<List<int>> systemRanges(
+  Partition partition,
+  ScoreLayoutContext context, {
+  required bool showBrace,
+}) {
   final limit = math.max(
     context.size * 11,
     context.innerWidth -
@@ -515,7 +579,8 @@ List<List<int>> systemRanges(Partition partition, ScoreLayoutContext context,
     if (after != null && after >= 1) breakBefore.add(after);
   }
   for (final section in lyricLayoutSections(partition)) {
-    final from = (section['from'] as num?)?.toInt() ??
+    final from =
+        (section['from'] as num?)?.toInt() ??
         int.tryParse('${section['from']}') ??
         1;
     if (from > 1) breakBefore.add(from - 1);
@@ -547,7 +612,10 @@ List<List<int>> systemRanges(Partition partition, ScoreLayoutContext context,
     }
 
     final lines = greedy().length;
-    if (lines <= 1) return [[from, to]];
+    if (lines <= 1)
+      return [
+        [from, to],
+      ];
     final base = ((to - from) / lines).floor();
     final extra = (to - from) % lines;
     final parts = <List<int>>[];
@@ -557,7 +625,9 @@ List<List<int>> systemRanges(Partition partition, ScoreLayoutContext context,
       parts.add([start, end]);
       start = end;
     }
-    return parts.every((p) => p[1] > p[0] && fits(p[0], p[1])) ? parts : greedy();
+    return parts.every((p) => p[1] > p[0] && fits(p[0], p[1]))
+        ? parts
+        : greedy();
   }
 
   final ranges = <List<int>>[];
@@ -646,6 +716,7 @@ class ScoreRow {
   final String? label;
   final String? labelTitle;
   final bool coupletLabel;
+
   /// Cellules indexées par colonne de grille (0-based, sans libellé/accolade).
   final Map<int, ScoreCell> cells;
   const ScoreRow({
@@ -707,7 +778,13 @@ ScoreSystemLayout buildSystemLayout(
 
   final columns = <ScoreColumn>[];
   if (showInitialBar) {
-    columns.add(const ScoreColumn(kind: ScoreColumnKind.bar, em: kBarEm, barEdge: 'start'));
+    columns.add(
+      const ScoreColumn(
+        kind: ScoreColumnKind.bar,
+        em: kBarEm,
+        barEdge: 'start',
+      ),
+    );
   }
 
   final measureMaps = <_MeasureColumnMap>[];
@@ -715,8 +792,13 @@ ScoreSystemLayout buildSystemLayout(
     final measure = measures[local];
     final map = _MeasureColumnMap();
     if (hasLeadingSeparator(measure)) {
-      columns.add(const ScoreColumn(
-          kind: ScoreColumnKind.separator, em: kSepEm, marker: ':'));
+      columns.add(
+        const ScoreColumn(
+          kind: ScoreColumnKind.separator,
+          em: kSepEm,
+          marker: ':',
+        ),
+      );
       map.leading = columns.length - 1;
     }
 
@@ -728,59 +810,95 @@ ScoreSystemLayout buildSystemLayout(
         if (unitIndex < measure.units.length - 1) map.separators.add(null);
         continue;
       }
-      final em = unitContentEm(partition, measure, unitIndex, context, lyricLayout);
-      columns.add(ScoreColumn(
-        kind: ScoreColumnKind.unit,
-        em: em,
-        measureIndex: start + local,
-        unitIndex: unitIndex,
-      ));
+      final em = unitContentEm(
+        partition,
+        measure,
+        unitIndex,
+        context,
+        lyricLayout,
+      );
+      columns.add(
+        ScoreColumn(
+          kind: ScoreColumnKind.unit,
+          em: em,
+          measureIndex: start + local,
+          unitIndex: unitIndex,
+        ),
+      );
       map.units.add(columns.length - 1);
 
       if (unitIndex < measure.units.length - 1) {
-        final nextClip = unitClipWindow(partition, start + local, unitIndex + 1);
+        final nextClip = unitClipWindow(
+          partition,
+          start + local,
+          unitIndex + 1,
+        );
         if (nextClip[1] <= nextClip[0]) {
           map.separators.add(null);
           continue;
         }
-        final modulationBar =
-            hasModulationBar(partition, measure.id, unitIndex + 1);
-        final phraseBar = unitIndex + 1 < measure.units.length &&
+        final modulationBar = hasModulationBar(
+          partition,
+          measure.id,
+          unitIndex + 1,
+        );
+        final phraseBar =
+            unitIndex + 1 < measure.units.length &&
             measure.units[unitIndex + 1].phraseBarBefore;
         final showPhraseBar =
-            phraseBar && '${(partition.layout['barline'] as Map?)?['showPhraseBars']}' != 'false';
+            phraseBar &&
+            '${(partition.layout['barline'] as Map?)?['showPhraseBars']}' !=
+                'false';
         final marker = separatorForBoundary(partition, measure, unitIndex + 1);
         if (showPhraseBar) {
-          columns.add(const ScoreColumn(
+          columns.add(
+            const ScoreColumn(
               kind: ScoreColumnKind.bar,
               em: kBarEm,
               barEdge: 'phrase',
-              doubleBar: true));
+              doubleBar: false,
+            ),
+          );
         } else if (modulationBar) {
-          columns.add(const ScoreColumn(
-              kind: ScoreColumnKind.bar, em: kBarEm, barEdge: 'modulation'));
+          columns.add(
+            const ScoreColumn(
+              kind: ScoreColumnKind.bar,
+              em: kBarEm,
+              barEdge: 'modulation',
+            ),
+          );
         } else {
-          columns.add(ScoreColumn(
-              kind: ScoreColumnKind.separator, em: kSepEm, marker: marker));
+          columns.add(
+            ScoreColumn(
+              kind: ScoreColumnKind.separator,
+              em: kSepEm,
+              marker: marker,
+            ),
+          );
         }
         map.separators.add(columns.length - 1);
       }
     }
 
     final phraseDouble = measure.endBar == '||';
-    final isCompensatingFinal = partition.measures.isNotEmpty &&
+    final isCompensatingFinal =
+        partition.measures.isNotEmpty &&
         partition.measures.first.isPickup &&
         partition.measures.length > 1 &&
         start + local == partition.measures.length - 1;
-    columns.add(ScoreColumn(
-      kind: ScoreColumnKind.bar,
-      em: kBarEm,
-      barEdge: 'end',
-      doubleBar: (phraseDouble &&
-              '${(partition.layout['barline'] as Map?)?['showPhraseBars']}' != 'false') ||
-          measure.endBar == 'final',
-      compensatingFinal: isCompensatingFinal,
-    ));
+    columns.add(
+      ScoreColumn(
+        kind: ScoreColumnKind.bar,
+        em: kBarEm,
+        barEdge: 'end',
+        doubleBar:
+            (phraseDouble &&
+                '${(partition.layout['barline'] as Map?)?['showPhraseBars']}' !=
+                    'false') ||
+            measure.endBar == 'final',
+        compensatingFinal: isCompensatingFinal,
+      ),
+    );
     map.endBar = columns.length - 1;
     measureMaps.add(map);
   }
@@ -825,8 +943,10 @@ ScoreSystemLayout buildSystemLayout(
       final map = measureMaps[local];
       // Séparateur de début de système.
       if (map.leading != null) {
-        final marked = measure.leadingColonByVoice[voice.id] ?? measure.leadingColon;
-        final visible = marked &&
+        final marked =
+            measure.leadingColonByVoice[voice.id] ?? measure.leadingColon;
+        final visible =
+            marked &&
             !measure.syntheticLeadingColon &&
             !(measure.syntheticLeadingColonByVoice[voice.id] ?? false);
         cells[map.leading!] = ScoreCell(
@@ -848,7 +968,9 @@ ScoreSystemLayout buildSystemLayout(
           measureId: measure.id,
           clipStart: clip[0],
           clipEnd: clip[1],
-          active: activeNoteKeys.contains('${voice.id}:$globalMeasure:$unitIndex'),
+          active: activeNoteKeys.contains(
+            '${voice.id}:$globalMeasure:$unitIndex',
+          ),
         );
         // Séparateur après l'unité.
         if (unitIndex < measure.units.length - 1 &&
@@ -865,33 +987,49 @@ ScoreSystemLayout buildSystemLayout(
         }
       }
     }
-    rows.add(ScoreRow(
-      kind: ScoreRowKind.voice,
-      label: context.showNames ? voice.name : voiceAbbreviation(voice.name),
-      labelTitle: voice.name,
-      cells: cells,
-    ));
+    rows.add(
+      ScoreRow(
+        kind: ScoreRowKind.voice,
+        label: context.showNames ? voice.name : voiceAbbreviation(voice.name),
+        labelTitle: voice.name,
+        cells: cells,
+      ),
+    );
 
     for (final group in lyricLayout.groups.where((g) => g.after == voice.id)) {
       final coupletIds = displayedCoupletIds(partition, selectedCouplet);
       for (final coupletId in coupletIds) {
         final owner = coupletOwnerForGroup(partition, group, coupletId);
-        if (!hasLyrics(partition, owner, measures, coupletId,
-            pass: selectedLyricPass)) {
+        if (!hasLyrics(
+          partition,
+          owner,
+          measures,
+          coupletId,
+          pass: selectedLyricPass,
+        )) {
           continue;
         }
         final lyricCells = <int, ScoreCell>{};
         for (var local = 0; local < measures.length; local++) {
           final measure = measures[local];
           final map = measureMaps[local];
-          for (var unitIndex = 0; unitIndex < measure.units.length; unitIndex++) {
+          for (
+            var unitIndex = 0;
+            unitIndex < measure.units.length;
+            unitIndex++
+          ) {
             final col = map.units[unitIndex];
             if (col == null) continue;
             final clip = unitClipWindow(partition, start + local, unitIndex);
             final text = clip[1] > clip[0]
-                ? lyricTextAt(partition, owner, coupletId, measure.index,
+                ? lyricTextAt(
+                    partition,
+                    owner,
+                    coupletId,
+                    measure.index,
                     unitIndex + 1,
-                    pass: selectedLyricPass)
+                    pass: selectedLyricPass,
+                  )
                 : '';
             lyricCells[col] = ScoreCell(
               kind: ScoreCellKind.lyric,
@@ -900,13 +1038,15 @@ ScoreSystemLayout buildSystemLayout(
             );
           }
         }
-        rows.add(ScoreRow(
-          kind: ScoreRowKind.lyric,
-          label: '$coupletId',
-          coupletLabel: true,
-          labelTitle: 'Couplet $coupletId',
-          cells: lyricCells,
-        ));
+        rows.add(
+          ScoreRow(
+            kind: ScoreRowKind.lyric,
+            label: '$coupletId',
+            coupletLabel: true,
+            labelTitle: 'Couplet $coupletId',
+            cells: lyricCells,
+          ),
+        );
       }
     }
   }
@@ -942,11 +1082,7 @@ ScoreSystemLayout buildSystemLayout(
         }
       }
     }
-    rows.add(ScoreRow(
-      kind: ScoreRowKind.info,
-      label: 'ℹ',
-      cells: cells,
-    ));
+    rows.add(ScoreRow(kind: ScoreRowKind.info, label: 'ℹ', cells: cells));
   }
 
   // Largeurs de colonnes en px.
@@ -978,7 +1114,9 @@ ScoreSystemLayout buildSystemLayout(
     // Itération de clamp : distribue le reste au prorata des em.
     for (var iter = 0; iter < 4; iter++) {
       final weightSum = active.fold<double>(
-          0, (s, i) => s + (assigned.containsKey(i) ? 0 : columns[i].em));
+        0,
+        (s, i) => s + (assigned.containsKey(i) ? 0 : columns[i].em),
+      );
       if (weightSum <= 0 || free <= 0) break;
       var changed = false;
       for (final i in active.toList()) {
@@ -1058,7 +1196,8 @@ List<ScoreSystemLayout> buildScoreSystems(
 }) {
   if (partition.measures.isEmpty) return const [];
   final size = noteSize ?? scoreFontSize(width);
-  final showBrace = '${(partition.layout['barline'] as Map?)?['showBracket']}' != 'false';
+  final showBrace =
+      '${(partition.layout['barline'] as Map?)?['showBracket']}' != 'false';
   final context = ScoreLayoutContext(
     size: size,
     innerWidth: math.max(0.0, width - kSystemPadding),
@@ -1092,8 +1231,11 @@ List<ScoreSystemLayout> buildScoreSystems(
 /// En-tête descriptif d'un système (signatures, voix, modulations).
 String systemSignatureText(Partition partition, int start, int end) {
   final measures = partition.measures.sublist(start, end);
-  final hasPickup = partition.measures.isNotEmpty && partition.measures.first.isPickup;
-  final double pickupAt = hasPickup ? pickupPositionValue(partition.measures.first) : 0.0;
+  final hasPickup =
+      partition.measures.isNotEmpty && partition.measures.first.isPickup;
+  final double pickupAt = hasPickup
+      ? pickupPositionValue(partition.measures.first)
+      : 0.0;
   String fmt(double v) {
     var s = v.toStringAsFixed(4).replaceAll('.', ',');
     s = s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r',+$'), '');
@@ -1104,10 +1246,13 @@ String systemSignatureText(Partition partition, int start, int end) {
   for (var i = 0; i < measures.length; i++) {
     final absolute = start + i;
     final measure = measures[i];
-    var base = 'M${measureDisplayNumber(partition, absolute)} ${measure.signature.display.isEmpty ? '${measure.signature.numerator}/${measure.signature.denominator}' : measure.signature.display}';
+    var base =
+        'M${measureDisplayNumber(partition, absolute)} ${measure.signature.display.isEmpty ? '${measure.signature.numerator}/${measure.signature.denominator}' : measure.signature.display}';
     if (hasPickup && absolute == 0) {
       base += ' · anacrouse à ${fmt(pickupAt)}';
-    } else if (hasPickup && partition.measures.length > 1 && absolute == partition.measures.length - 1) {
+    } else if (hasPickup &&
+        partition.measures.length > 1 &&
+        absolute == partition.measures.length - 1) {
       base += ' · fin à ${fmt(pickupAt)}';
     }
     parts.add(base);
@@ -1118,9 +1263,13 @@ String systemSignatureText(Partition partition, int start, int end) {
   for (final item in partition.annotations) {
     if (item['type'] != 'modulation') continue;
     if (!measures.any((m) => m.id == item['measureId'])) continue;
-    final measureIndex = partition.measures.indexWhere((m) => m.id == item['measureId']);
+    final measureIndex = partition.measures.indexWhere(
+      (m) => m.id == item['measureId'],
+    );
     final tone = (item['value'] as Map?)?['referenceTone']?.toString() ?? '';
-    changes.add('M${measureDisplayNumber(partition, measureIndex)} U${((item['unitIndex'] as num?)?.toInt() ?? 0) + 1} → $tone');
+    changes.add(
+      'M${measureDisplayNumber(partition, measureIndex)} U${((item['unitIndex'] as num?)?.toInt() ?? 0) + 1} → $tone',
+    );
   }
   if (changes.isNotEmpty) {
     changes.sort((a, b) {
